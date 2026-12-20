@@ -99,20 +99,7 @@ func Build(pr *project.Project, pl *plan.Plan, force bool) error {
 	}
 	out, err := hyperframes.Compile(hyperframes.Input{
 		Plan: pl, ProjectDir: pr.Dir, Words: words, Theme: th, Caption: cs,
-		AssetFile: func(id string) (string, error) {
-			a, ok := pl.Assets[id]
-			if !ok {
-				return "", fmt.Errorf("asset %q not in plan.assets", id)
-			}
-			p := a.File
-			if !filepath.IsAbs(p) {
-				p = pr.Abs(p)
-			}
-			if !fileExists(p) {
-				return "", fmt.Errorf("asset %q file %s is missing from the local cache", id, p)
-			}
-			return p, nil
-		},
+		AssetFile: func(id string) (string, error) { return assetFile(pr, pl, id) },
 	})
 	if err != nil {
 		return err
@@ -145,8 +132,10 @@ func Validate(pl *plan.Plan, final, allowUnverified bool) []validate.Issue {
 // Render builds and renders to renders/<name>.mp4 and writes credits.
 // quality is "draft" or "final".
 func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force bool) (string, error) {
-	if err := Build(pr, pl, force); err != nil {
-		return "", err
+	if Engine == "hyperframes" {
+		if err := Build(pr, pl, force); err != nil {
+			return "", err
+		}
 	}
 	if outPath == "" {
 		outPath = filepath.Join(pr.RendersDir(), slug(pl.Title)+".mp4")
@@ -155,11 +144,15 @@ func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force b
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return "", err
 	}
-	q := "draft"
-	if quality == "final" {
-		q = "delivery"
-	}
-	if err := run.Hyperframes(pr.BuildDir(), "render", "--quality", q, "-o", outPath); err != nil {
+	if Engine == "hyperframes" {
+		q := "draft"
+		if quality == "final" {
+			q = "delivery"
+		}
+		if err := run.Hyperframes(pr.BuildDir(), "render", "--quality", q, "-o", outPath); err != nil {
+			return "", fmt.Errorf("render: %w", err)
+		}
+	} else if err := renderStudio(pr, pl, quality == "final", outPath); err != nil {
 		return "", fmt.Errorf("render: %w", err)
 	}
 	credits := filepath.Join(pr.RendersDir(), "credits.md")

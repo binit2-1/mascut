@@ -1,5 +1,5 @@
 // Package run is the only place Mascut starts external programs: the
-// HyperFrames CLI (pinned), ffmpeg and ffprobe. Keeping side effects here
+// HyperFrames CLI (pinned), ffmpeg, ffprobe and headless Chrome. Keeping side effects here
 // keeps the rest of the code pure and testable.
 package run
 
@@ -74,6 +74,13 @@ func Probe(path string) (w, h int, dur float64, err error) {
 	}
 	dur, err = Duration(path)
 	return w, h, dur, err
+}
+
+// HasAudio reports whether a media file has an audio stream.
+func HasAudio(path string) bool {
+	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "a",
+		"-show_entries", "stream=index", "-of", "csv=p=0", path).Output()
+	return err == nil && strings.TrimSpace(string(out)) != ""
 }
 
 // Loudness measures integrated loudness (LUFS) and true peak (dBTP) with

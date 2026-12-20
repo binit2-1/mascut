@@ -1,0 +1,268 @@
+// Package studio compiles a plan into a render document for Mascut's own
+// renderer (gui/frontend/src/renderer). The same document drives the live
+// preview in the desktop app and the frame-by-frame export in headless
+// Chrome, so what you see while editing is what gets rendered.
+//
+//	index.html         export page: loads gsap, the renderer and doc.json
+//	doc.json           the render document (Doc)
+//	assets/            gsap, renderer, fonts, narration, media
+//
+// Output is deterministic: the same inputs give the same bytes.
+package studio
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"strings"
+
+	"github.com/wrenlyte/mascut"
+	"github.com/wrenlyte/mascut/internal/captions"
+	"github.com/wrenlyte/mascut/internal/compile"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/theme"
+	"github.com/wrenlyte/mascut/internal/transcript"
+)
+
+// DocVersion is bumped when the document shape changes in a way the
+// renderer must know about.
+const DocVersion = 1
+
+// FPS is the export frame rate.
+const FPS = 30
+
+// Input is everything the compiler needs. ProjectDir resolves relative paths.
+type Input struct {
+	Plan       *plan.Plan
+	ProjectDir string
+	Words      []transcript.Word // caption words (script text, Whisper timing)
+	Theme      *theme.Theme
+	Caption    *theme.CaptionStyle
+	// AssetFile resolves an asset id to an absolute file path (library cache).
+	AssetFile func(id string) (string, error)
+}
+
+// Doc is the render document. Field names match renderer/types.ts.
+type Doc struct {
+	Version   int               `json:"version"`
+	Title     string            `json:"title"`
+	Width     int               `json:"width"`
+	Height    int               `json:"height"`
+	FPS       int               `json:"fps"`
+	Duration  float64           `json:"duration"`
+	Colors    map[string]string `json:"colors"`
+	Fonts     map[string]Font   `json:"fonts"` // display, body, mono
+	Captions  *Captions         `json:"captions"`
+	Beats     []plan.Beat       `json:"beats"`
+	Media     map[string]Media  `json:"media"`
+	Narration string            `json:"narration"`
+}
+
+// Font is a family and, when it ships with the video, the file URL.
+type Font struct {
+	Family string `json:"family"`
+	URL    string `json:"url,omitempty"`
+}
+
+// Captions holds the resolved caption style and the timed lines.
+type Captions struct {
+	Style CaptionStyle `json:"style"`
+	Lines []Line       `json:"lines"`
+}
+
+// CaptionStyle is theme.CaptionStyle with colours resolved to hex values.
+type CaptionStyle struct {
+	FontSize    int     `json:"fontSize"`
+	FontWeight  int     `json:"fontWeight"`
+	Stroke      int     `json:"stroke"`
+	StrokeColor string  `json:"strokeColor"`
+	Uppercase   bool    `json:"uppercase"`
+	Fill        string  `json:"fill"`
+	Active      string  `json:"active"`
+	ActiveScale float64 `json:"activeScale"`
+	Box         bool    `json:"box"`
+}
+
+// Line is one caption line with its words.
+type Line struct {
+	Start float64           `json:"start"`
+	End   float64           `json:"end"`
+	Words []transcript.Word `json:"words"`
+}
+
+// Media is a local file the renderer can load.
+type Media struct {
+	URL  string `json:"url"`
+	Kind string `json:"kind"` // image | video
+}
+
+// Compile builds the render document and the files that go with it.
+func Compile(in Input) (*compile.Output, *Doc, error) {
+	p := in.Plan
+	if p.Duration() <= 0 {
+		return nil, nil, fmt.Errorf("plan has no timed beats: run `mascut plan sync` first")
+	}
+	out := compile.NewOutput()
+	for src, dst := range map[string]string{
+		"assets/vendor/gsap.min.js":        "assets/gsap.min.js",
+		"assets/renderer/mascut-render.js": "assets/mascut-render.js",
+	} {
+		if err := addEmbedded(out, src, dst); err != nil {
+			return nil, nil, err
+		}
+	}
+	w, h := p.Size()
+	doc := &Doc{
+		Version: DocVersion, Title: p.Title, Width: w, Height: h, FPS: FPS,
+		Duration: p.Duration(), Colors: map[string]string{}, Beats: p.Beats, Media: map[string]Media{},
+	}
+	for _, k := range theme.Required {
+		doc.Colors[k] = in.Theme.Colors[k]
+	}
+	fonts, err := fontsFor(in, out)
+	if err != nil {
+		return nil, nil, err
+	}
+	doc.Fonts = fonts
+	if p.Audio.Narration != "" {
+		doc.Narration = "assets/narration" + strings.ToLower(filepath.Ext(p.Audio.Narration))
+		out.Copies[doc.Narration] = abs(in.ProjectDir, p.Audio.Narration)
+	}
+	for _, b := range p.Beats {
+		if b.Visual.Asset == "" {
+			continue
+		}
+		if _, done := doc.Media[b.Visual.Asset]; done {
+			continue
+		}
+		if in.AssetFile == nil {
+			return nil, nil, fmt.Errorf("beat %s: asset %q: no asset library available", b.ID, b.Visual.Asset)
+		}
+		src, err := in.AssetFile(b.Visual.Asset)
+		if err != nil {
+			return nil, nil, fmt.Errorf("beat %s: %w", b.ID, err)
+		}
+		ext := strings.ToLower(filepath.Ext(src))
+		url := "assets/media/" + safeID(b.Visual.Asset) + ext
+		out.Copies[url] = src
+		doc.Media[b.Visual.Asset] = Media{URL: url, Kind: KindOf(ext)}
+	}
+	if p.Captions.Enabled && len(in.Words) > 0 {
+		cs, t := in.Caption, in.Theme
+		c := &Captions{Style: CaptionStyle{
+			FontSize: cs.FontSize, FontWeight: cs.FontWeight, Stroke: cs.Stroke, StrokeColor: t.Color(cs.StrokeColor),
+			Uppercase: cs.Uppercase, Fill: t.Color(cs.Fill), Active: t.Color(cs.Active), ActiveScale: cs.ActiveScale, Box: cs.Box,
+		}}
+		for _, ln := range captions.Group(in.Words, p.Captions.WordsPerLine, 0.7) {
+			c.Lines = append(c.Lines, Line{Start: ln.Start, End: ln.End, Words: ln.Words})
+		}
+		doc.Captions = c
+	}
+	data, err := json.MarshalIndent(doc, "", " ")
+	if err != nil {
+		return nil, nil, err
+	}
+	out.Files["doc.json"] = append(data, '\n')
+	out.Files["index.html"] = []byte(indexHTML)
+	return out, doc, nil
+}
+
+// KindOf maps a file extension to the renderer's media kind. GIFs are
+// expected to be converted to MP4 before they get here, because an animated
+// <img> cannot be seeked frame by frame.
+func KindOf(ext string) string {
+	switch strings.ToLower(ext) {
+	case ".mp4", ".webm", ".mov", ".m4v":
+		return "video"
+	}
+	return "image"
+}
+
+// indexHTML is the export page. The renderer reads doc.json, mounts into
+// #stage and exposes window.__mascut for the frame grabber.
+const indexHTML = `<!doctype html>
+<!-- Generated by mascut from plan.json. Edit the plan, not this file. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>mascut render</title>
+    <style>html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }</style>
+    <script src="assets/gsap.min.js"></script>
+    <script src="assets/mascut-render.js"></script>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script>
+      fetch("doc.json").then((r) => r.json()).then(async (doc) => {
+        const player = MascutRender.mount(document.getElementById("stage"), doc, { mode: "export" });
+        await player.ready();
+        window.__mascut = player;
+      }).catch((e) => { window.__mascutError = String(e); });
+    </script>
+  </body>
+</html>
+`
+
+func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
+	f := in.Plan.Fonts
+	roles := []struct {
+		name string
+		font *plan.Font
+		def  plan.Font
+	}{
+		{"display", f.Display, plan.Font{Family: "Geist"}},
+		{"body", f.Body, plan.Font{Family: "Geist"}},
+		{"mono", f.Mono, plan.Font{Family: "Geist Mono"}},
+	}
+	bundled := map[string]string{"Geist": "Geist-Variable.woff2", "Geist Mono": "GeistMono-Variable.woff2"}
+	res := map[string]Font{}
+	for _, r := range roles {
+		font := r.def
+		if r.font != nil && r.font.Family != "" {
+			font = *r.font
+		}
+		var url string
+		switch {
+		case font.File != "":
+			url = "assets/fonts/" + filepath.Base(font.File)
+			out.Copies[url] = abs(in.ProjectDir, font.File)
+		case bundled[font.Family] != "":
+			url = "assets/fonts/" + bundled[font.Family]
+			if err := addEmbedded(out, "assets/fonts/"+bundled[font.Family], url); err != nil {
+				return nil, err
+			}
+		}
+		res[r.name] = Font{Family: font.Family, URL: url}
+	}
+	return res, nil
+}
+
+func addEmbedded(out *compile.Output, src, dst string) error {
+	data, err := fs.ReadFile(mascut.Files, src)
+	if err != nil {
+		return fmt.Errorf("embedded %s: %w (run `make renderer`)", src, err)
+	}
+	out.Files[dst] = data
+	return nil
+}
+
+func abs(dir, p string) string {
+	if filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(dir, p)
+}
+
+func safeID(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('-')
+		}
+	}
+	return b.String()
+}

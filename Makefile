@@ -1,5 +1,5 @@
 # Mascut developer tasks. `make check` is what CI (or you) should run.
-.PHONY: build test fmt check golden-update install gui gui-dev
+.PHONY: build test fmt check golden-update install gui gui-dev renderer
 
 build:
 	go build -o bin/mascut ./cmd/mascut
@@ -25,6 +25,11 @@ check:
 # Rewrite compiler golden files after an intended output change.
 golden-update:
 	go test ./internal/compile/hyperframes -update
+
+# Rebuild the embedded renderer bundle (assets/renderer) after editing
+# gui/frontend/src/renderer.
+renderer:
+	cd gui/frontend && pnpm run build:renderer
 
 # Desktop GUI (Wails v2, needs gtk3-devel + webkit2gtk4.1-devel on Fedora).
 gui:

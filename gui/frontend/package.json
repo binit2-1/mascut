@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && vite build --config vite.renderer.config.ts",
     "fmt": "biome format --write .",
-    "check": "biome check ."
+    "check": "biome check .",
+    "build:renderer": "vite build --config vite.renderer.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
