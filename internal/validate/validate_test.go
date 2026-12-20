@@ -104,3 +104,16 @@ func TestCredits(t *testing.T) {
 		t.Fatalf("credits:\n%s", c)
 	}
 }
+
+func TestNonCommercialAndNoDerivativesWarn(t *testing.T) {
+	p := good()
+	p.Beats[1].Visual = plan.Visual{Type: "image", Asset: "nc"}
+	p.Assets = map[string]plan.Asset{"nc": {Kind: "image", Source: "openverse", SourceURL: "https://x", License: "CC BY-NC 2.0", Fetched: "2026-12-21"}}
+	if !has(Check(p, Defaults()), Warning, "non-commercial") {
+		t.Fatal("expected NC warning")
+	}
+	p.Assets["nc"] = plan.Asset{Kind: "image", Source: "openverse", SourceURL: "https://x", License: "CC BY-ND 2.0", Fetched: "2026-12-21"}
+	if !has(Check(p, Defaults()), Warning, "no-derivatives") {
+		t.Fatal("expected ND warning")
+	}
+}

@@ -198,6 +198,11 @@ func checkAssets(p *plan.Plan, r Rules) []Issue {
 			}
 			out = append(out, Issue{lvl, "", fmt.Sprintf("asset %q is unverified (%s)%s", id, a.SourceURL, extra)})
 		}
+		if lic := " " + strings.ToUpper(a.License) + " "; strings.Contains(lic, "-NC") || strings.Contains(lic, " NC ") {
+			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q is %s: non-commercial licenses do not fit a company or monetised channel", id, a.License)})
+		} else if strings.Contains(lic, "-ND") || strings.Contains(lic, " ND ") {
+			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q is %s: no-derivatives licenses forbid cropping, overlays or edits", id, a.License)})
+		}
 		if a.Source != "own" && (a.SourceURL == "" || a.License == "" || a.Fetched == "") {
 			out = append(out, Issue{Error, "", fmt.Sprintf("asset %q is missing provenance (sourceUrl, license, fetched)", id)})
 		}
