@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440">
+  <!-- antenna: blinking cursor -->
+  <line x1="200" y1="70" x2="200" y2="30" stroke="#1e1e2e" stroke-width="10" stroke-linecap="round"/>
+  <rect x="186" y="6" width="28" height="34" rx="4" fill="#f9e2af" stroke="#1e1e2e" stroke-width="8"/>
+  <!-- feet -->
+  <ellipse cx="140" cy="420" rx="46" ry="16" fill="#1e1e2e"/>
+  <ellipse cx="260" cy="420" rx="46" ry="16" fill="#1e1e2e"/>
+  <!-- body -->
+  <rect x="40" y="70" width="320" height="340" rx="70" fill="#89b4fa" stroke="#1e1e2e" stroke-width="12"/>
+  <!-- title bar dots -->
+  <circle cx="100" cy="112" r="11" fill="#f38ba8"/>
+  <circle cx="134" cy="112" r="11" fill="#f9e2af"/>
+  <circle cx="168" cy="112" r="11" fill="#a6e3a1"/>
+  <!-- screen face -->
+  <rect x="78" y="140" width="244" height="210" rx="40" fill="#1e1e2e"/>
+  <!-- cheeks -->
+  <ellipse cx="118" cy="290" rx="18" ry="10" fill="#f5c2e7" opacity="0.8"/>
+  <ellipse cx="282" cy="290" rx="18" ry="10" fill="#f5c2e7" opacity="0.8"/>
+  <path d="M128 218 Q150 232 172 218" stroke="#cdd6f4" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M228 218 Q250 232 272 218" stroke="#cdd6f4" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M170 280 Q200 280 230 280 Q228 326 200 328 Q172 326 170 280 Z" fill="#a6e3a1" stroke="#a6e3a1" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M182 312 Q200 300 218 312 Q210 324 200 324 Q190 324 182 312 Z" fill="#f38ba8"/>
+</svg>

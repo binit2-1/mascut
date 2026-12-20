@@ -1,0 +1,14 @@
+{
+  "name": "Pip",
+  "description": "Original placeholder mascot: a terminal-window creature with a cursor antenna.",
+  "sprites": {
+    "idle": "idle.svg",
+    "talk": "talk.svg",
+    "idle-blink": "idle-blink.svg",
+    "talk-blink": "talk-blink.svg"
+  },
+  "talkThresholdDb": -32,
+  "blinkEverySec": 3.2,
+  "blinkDurationSec": 0.12,
+  "bouncePx": 10
+}
