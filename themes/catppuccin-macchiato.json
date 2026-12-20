@@ -1,0 +1,21 @@
+{
+  "id": "catppuccin-macchiato",
+  "name": "Catppuccin Macchiato",
+  "dark": true,
+  "source": "@catppuccin/palette 1.8.0 (MIT)",
+  "colors": {
+    "bg": "#24273a",
+    "bgElevated": "#1e2030",
+    "surface": "#363a4f",
+    "border": "#494d64",
+    "fg": "#cad3f5",
+    "fgMuted": "#a5adcb",
+    "accent": "#c6a0f6",
+    "accent2": "#8aadf4",
+    "highlight": "#eed49f",
+    "success": "#a6da95",
+    "warning": "#f5a97f",
+    "danger": "#ed8796",
+    "onAccent": "#181926"
+  }
+}

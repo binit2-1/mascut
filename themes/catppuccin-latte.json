@@ -1,0 +1,21 @@
+{
+  "id": "catppuccin-latte",
+  "name": "Catppuccin Latte",
+  "dark": false,
+  "source": "@catppuccin/palette 1.8.0 (MIT); success=teal, highlight=maroon for WCAG AA on base",
+  "colors": {
+    "bg": "#eff1f5",
+    "bgElevated": "#e6e9ef",
+    "surface": "#ccd0da",
+    "border": "#bcc0cc",
+    "fg": "#4c4f69",
+    "fgMuted": "#5c5f77",
+    "accent": "#8839ef",
+    "accent2": "#1e66f5",
+    "highlight": "#e64553",
+    "success": "#179299",
+    "warning": "#fe640b",
+    "danger": "#d20f39",
+    "onAccent": "#eff1f5"
+  }
+}

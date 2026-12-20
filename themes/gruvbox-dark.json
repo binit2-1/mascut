@@ -1,0 +1,21 @@
+{
+  "id": "gruvbox-dark",
+  "name": "Gruvbox Dark",
+  "dark": true,
+  "source": "Tinted Theming base16 gruvbox-dark-medium (MIT)",
+  "colors": {
+    "bg": "#282828",
+    "bgElevated": "#1d2021",
+    "surface": "#3c3836",
+    "border": "#504945",
+    "fg": "#ebdbb2",
+    "fgMuted": "#bdae93",
+    "accent": "#fabd2f",
+    "accent2": "#83a598",
+    "highlight": "#fe8019",
+    "success": "#b8bb26",
+    "warning": "#fe8019",
+    "danger": "#fb4934",
+    "onAccent": "#282828"
+  }
+}

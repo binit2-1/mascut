@@ -1,0 +1,21 @@
+{
+  "id": "nord",
+  "name": "Nord",
+  "dark": true,
+  "source": "Tinted Theming base16 nord (MIT)",
+  "colors": {
+    "bg": "#2e3440",
+    "bgElevated": "#272c36",
+    "surface": "#3b4252",
+    "border": "#4c566a",
+    "fg": "#eceff4",
+    "fgMuted": "#d8dee9",
+    "accent": "#88c0d0",
+    "accent2": "#81a1c1",
+    "highlight": "#ebcb8b",
+    "success": "#a3be8c",
+    "warning": "#d08770",
+    "danger": "#bf616a",
+    "onAccent": "#2e3440"
+  }
+}

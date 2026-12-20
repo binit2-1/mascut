@@ -1,0 +1,21 @@
+{
+  "id": "catppuccin-frappe",
+  "name": "Catppuccin Frappé",
+  "dark": true,
+  "source": "@catppuccin/palette 1.8.0 (MIT)",
+  "colors": {
+    "bg": "#303446",
+    "bgElevated": "#292c3c",
+    "surface": "#414559",
+    "border": "#51576d",
+    "fg": "#c6d0f5",
+    "fgMuted": "#a5adce",
+    "accent": "#ca9ee6",
+    "accent2": "#8caaee",
+    "highlight": "#e5c890",
+    "success": "#a6d189",
+    "warning": "#ef9f76",
+    "danger": "#e78284",
+    "onAccent": "#232634"
+  }
+}

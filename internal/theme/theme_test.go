@@ -1,0 +1,54 @@
+package theme
+
+import (
+	"math"
+	"testing"
+)
+
+func TestContrastKnownValues(t *testing.T) {
+	r, _ := Contrast("#000000", "#ffffff")
+	if math.Abs(r-21) > 0.01 {
+		t.Fatalf("black/white = %v, want 21", r)
+	}
+	r, _ = Contrast("#777777", "#ffffff")
+	if math.Abs(r-4.48) > 0.01 {
+		t.Fatalf("#777/#fff = %v, want 4.48", r)
+	}
+}
+
+// TestAllThemesPassWCAGAA is the brief's per-theme accessibility gate.
+func TestAllThemesPassWCAGAA(t *testing.T) {
+	ids := List()
+	if len(ids) != 8 {
+		t.Fatalf("want 8 themes, got %v", ids)
+	}
+	for _, id := range ids {
+		th, err := Load(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range Required {
+			if th.Colors[k] == "" {
+				t.Errorf("%s: missing colour %q", id, k)
+			}
+		}
+		for _, f := range CheckAA(th) {
+			t.Errorf("%s: %s", id, f)
+		}
+	}
+}
+
+func TestCaptionStylesResolve(t *testing.T) {
+	th, _ := Load("catppuccin-mocha")
+	for _, id := range ListCaptions() {
+		cs, err := LoadCaption(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []string{cs.Fill, cs.Active} {
+			if got := th.Color(c); got == "#ff00ff" {
+				t.Errorf("caption %s: colour %q does not resolve", id, c)
+			}
+		}
+	}
+}

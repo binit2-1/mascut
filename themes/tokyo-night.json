@@ -1,0 +1,21 @@
+{
+  "id": "tokyo-night",
+  "name": "Tokyo Night",
+  "dark": true,
+  "source": "Tinted Theming base16 tokyo-night-dark + folke/tokyonight palette (MIT/Apache-2.0)",
+  "colors": {
+    "bg": "#1a1b26",
+    "bgElevated": "#16161e",
+    "surface": "#24283b",
+    "border": "#414868",
+    "fg": "#c0caf5",
+    "fgMuted": "#a9b1d6",
+    "accent": "#bb9af7",
+    "accent2": "#7aa2f7",
+    "highlight": "#e0af68",
+    "success": "#9ece6a",
+    "warning": "#ff9e64",
+    "danger": "#f7768e",
+    "onAccent": "#16161e"
+  }
+}
