@@ -26,3 +26,6 @@ This file records every deviation from the brief, and every default I picked wit
 | 20 | 2026-12-21 | Added Openverse (CC-licensed images, no key) as a licensed source. Tenor is not implemented yet. | Openverse is free and keyless, with clear licenses. Tenor needs a Google Cloud API key and duplicates Giphy for memes. |
 | 21 | 2026-12-21 | Catppuccin Latte maps `success` to teal and `highlight` to maroon instead of green and yellow. | Green (2.96:1) and yellow (2.31:1) fail WCAG AA 3:1 on Latte's base. The contrast test caught it. |
 | 22 | 2026-12-21 | The GUI uses Go bindings to the same `internal/` packages as the CLI and adds no separate state store. Theme choice persists in `~/.config/mascut/gui.json`. | One implementation, so GUI and CLI cannot drift. |
+| 23 | 2026-12-21 | GUI back to Wails v2 (2.17.4), built with `-tags webkit2_41`. Replaces decision 4. | Wails v3.1.0 on Linux needs GTK4 + WebKitGTK 6.0. The GTK3 + webkit2gtk-4.1 packages you installed are what v2 uses, so no second sudo install is needed. v2 is the long-stable line. |
+| 24 | 2026-12-21 | The GUI is in the main Go module (`gui/`, no separate go.mod) and calls `internal/gui`. | Go only allows `internal/` imports inside one module. This keeps GUI and CLI on the same code. |
+| 25 | 2026-12-21 | No mascot picker in the GUI yet. | The mascot is postponed (decision 15). |
