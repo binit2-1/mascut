@@ -1,0 +1,133 @@
+// The three steps that turn an empty project into a timed video: the script,
+// the narration and the sync. Every step writes the same files the CLI and the
+// agent use (script.txt, audio/, plan.json).
+import { CheckCircle, Circle, MicrophoneStage, Robot, Waveform } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { Api, errorText, type gui } from "../lib/api";
+
+type Props = { dir: string; onChanged: () => void };
+
+function Mark({ done }: { done: boolean }) {
+  return done ? (
+    <CheckCircle size={18} weight="fill" className="ok" />
+  ) : (
+    <Circle size={18} className="muted" />
+  );
+}
+
+export default function SetupPanel({ dir, onChanged }: Props) {
+  const [st, setSt] = useState<gui.Setup | null>(null);
+  const [script, setScript] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  const refresh = async () => {
+    const s = await Api.Setup(dir);
+    setSt(s);
+    return s;
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per project
+  useEffect(() => {
+    refresh()
+      .then((s) => setScript(s.script))
+      .catch((e) => setError(errorText(e)));
+  }, [dir]);
+
+  const step = async (label: string, fn: () => Promise<unknown>) => {
+    setError("");
+    setBusy(label);
+    try {
+      await fn();
+      await refresh();
+      onChanged();
+    } catch (e) {
+      const msg = errorText(e);
+      if (!/no file chosen/.test(msg)) setError(msg);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  if (!st) return null;
+  const savedScript = st.beats > 0 && script === st.script;
+
+  return (
+    <div className="setup">
+      <section>
+        <h2>
+          <Mark done={savedScript} /> 1. Script
+        </h2>
+        <p className="muted">
+          What the narrator says. Each sentence becomes a beat (one visual). Your agent can write this too.
+        </p>
+        <textarea
+          value={script}
+          onChange={(e) => setScript(e.target.value)}
+          rows={8}
+          placeholder="Rust promises memory safety without a garbage collector. But how does it actually do that?"
+        />
+        <div className="row">
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!script.trim() || busy !== "" || savedScript}
+            onClick={() => step("script", () => Api.SaveScript(dir, script))}
+          >
+            {busy === "script" ? "Saving…" : st.beats > 0 ? "Update beats" : "Save script"}
+          </button>
+          {st.beats > 0 && (
+            <span className="muted">
+              {st.beats} beats{st.transcribed ? ", timed to the narration" : ", timing estimated"}
+            </span>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <h2>
+          <Mark done={st.narration} /> 2. Voice-over
+        </h2>
+        <p className="muted">Import your recording, or make a quick robot voice to check timing.</p>
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy !== ""}
+            onClick={() => step("import", () => Api.ImportNarration(dir))}
+          >
+            <MicrophoneStage size={16} /> {busy === "import" ? "Importing…" : "Import recording…"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy !== "" || st.beats === 0}
+            onClick={() => step("voice", () => Api.GenerateVoice(dir))}
+          >
+            <Robot size={16} /> {busy === "voice" ? "Generating…" : "Generate robot voice"}
+          </button>
+          {st.narration && <span className="muted">Cleaned to -14 LUFS</span>}
+        </div>
+      </section>
+
+      <section>
+        <h2>
+          <Mark done={st.transcribed} /> 3. Sync
+        </h2>
+        <p className="muted">
+          Listens to the narration on this computer and lines every beat and caption up with the spoken words.
+          The first run downloads the speech model, so it takes a minute.
+        </p>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy !== "" || !st.narration || st.beats === 0}
+          onClick={() => step("sync", () => Api.SyncToNarration(dir))}
+        >
+          <Waveform size={16} /> {busy === "sync" ? "Syncing…" : "Sync to narration"}
+        </button>
+      </section>
+      {error && <pre className="notice error">{error}</pre>}
+    </div>
+  );
+}

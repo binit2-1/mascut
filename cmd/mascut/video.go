@@ -15,7 +15,7 @@ import (
 )
 
 func init() {
-	register("new", "<dir> [--title T] [--format vertical|landscape] [--script file]  create a video project", cmdNew)
+	register("new", "<dir> [--title T] [--format vertical|landscape|portrait|square] [--script file]  create a video project", cmdNew)
 	register("make", "<narration> <script.txt> [-o out.mp4] [--title T] [--format F]  one command: audio + script → MP4", cmdMake)
 	register("transcribe", "[dir] [--model base.en]  word timings with local whisper.cpp", cmdTranscribe)
 	register("plan", "init|sync|freeze|validate|credits [dir]  work with plan.json", cmdPlan)
@@ -29,7 +29,7 @@ func init() {
 func cmdNew(args []string) error {
 	fs := flags("new")
 	title := fs.String("title", "", "video title")
-	format := fs.String("format", "vertical", "vertical (1080x1920) or landscape (1920x1080)")
+	format := fs.String("format", "vertical", "vertical 9:16, landscape 16:9, portrait 4:5 or square 1:1")
 	script := fs.String("script", "", "script file to copy in and split into beats")
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -39,17 +39,6 @@ func cmdNew(args []string) error {
 		return errors.New("need a directory name")
 	}
 	dir := pos[0]
-	if _, err := os.Stat(filepath.Join(dir, "plan.json")); err == nil {
-		return fmt.Errorf("%s already has a plan.json", dir)
-	}
-	for _, d := range []string{"audio", "fonts"} {
-		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
-			return err
-		}
-	}
-	if *title == "" {
-		*title = filepath.Base(dir)
-	}
 	text := ""
 	if *script != "" {
 		b, err := os.ReadFile(*script)
@@ -58,14 +47,8 @@ func cmdNew(args []string) error {
 		}
 		text = string(b)
 	}
-	pl := plan.FromScript(*title, *format, text)
-	if err := os.WriteFile(filepath.Join(dir, "script.txt"), []byte(text), 0o644); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(project.Gitignore), 0o644); err != nil {
-		return err
-	}
-	if err := plan.Save(filepath.Join(dir, "plan.json"), pl); err != nil {
+	_, pl, err := project.Create(dir, *title, *format, text)
+	if err != nil {
 		return err
 	}
 	fmt.Printf("created %s (%s, %s)\nnext: put narration in %s/audio/narration.wav, then `mascut transcribe %s && mascut plan sync %s`\n",

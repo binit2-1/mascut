@@ -252,21 +252,6 @@ dl.facts dd {
   margin: 0;
 }
 
-.lesson {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
-  align-items: start;
-}
-.lesson + .lesson {
-  margin-top: 10px;
-}
-.lesson input {
-  margin-top: 3px;
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
-}
 .diff {
   margin: 8px 0 0;
   padding: 8px 10px;
@@ -408,28 +393,279 @@ dl.facts dd {
 }
 
 /* Quick theme switcher at the bottom of the sidebar. */
-.quick-theme {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  color: var(--fg-muted);
-}
-.quick-theme select {
-  flex: 1;
-  min-width: 0;
-  background: var(--surface);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 3px 6px;
-  font: inherit;
-  font-size: 12px;
-}
 .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* ---- Form fields ---- */
+input,
+select,
+textarea {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+/* ---- Projects home ---------------------------------------------------- */
+.projects {
+  width: 100%;
+}
+.projects-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.save-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.save-folder .path {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl; /* keep the end of long paths visible */
+  text-align: left;
+}
+button.btn.icon {
+  padding: 6px;
+}
+button.btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.new-project {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+}
+.new-project label {
+  display: grid;
+  gap: 4px;
+  color: var(--fg-muted);
+}
+.new-project input {
+  width: 320px;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
+}
+.project-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.project-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+}
+.project-list li + li {
+  border-top: 1px solid var(--border);
+}
+.project-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(160px, 1.4fr) 1.2fr 0.8fr 2fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.project-row:hover {
+  background: var(--surface);
+}
+.project-row code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Editor ----------------------------------------------------------- */
+.main.main-full {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.empty {
+  padding: 28px 36px;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.editor > .notice {
+  margin: 8px 16px 0;
+}
+.editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+.editor-bar .title {
+  margin-right: 8px;
+}
+.editor-bar select {
+  max-width: 240px;
+}
+.editor-bar .spacer {
+  flex: 1;
+}
+.export-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.editor-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 0;
+}
+.beats {
+  overflow: auto;
+  border-right: 1px solid var(--border);
+}
+.beat-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.beat-row:hover {
+  background: var(--surface);
+}
+.beat-row[aria-current="true"] {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.beat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.beat-text {
+  color: var(--fg-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.player {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.player-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 70%, black);
+}
+.player-frame {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+.safe-guide {
+  position: absolute;
+  border: 1px dashed var(--warning);
+  pointer-events: none;
+}
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.timecode {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.scrub {
+  flex: 1;
+  accent-color: var(--accent);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+button.link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ---- Script & voice steps -------------------------------------------- */
+.setup {
+  overflow: auto;
+  padding: 20px 28px;
+  max-width: 860px;
+}
+.setup section + section {
+  margin-top: 22px;
+}
+.setup h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+}
+.setup textarea {
+  margin: 8px 0;
+}
+.ok {
+  color: var(--success);
 }

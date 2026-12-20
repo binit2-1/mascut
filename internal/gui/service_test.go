@@ -59,32 +59,6 @@ func TestSetCaptionStyleLeavesVideoThemeAlone(t *testing.T) {
 	}
 }
 
-func TestLessonsReviewAndApply(t *testing.T) {
-	s, dir := setup(t)
-	r, err := s.Lessons(dir)
-	if err != nil || len(r.Lessons) != 1 || r.Lessons[0].Key != "overlays:more" {
-		t.Fatalf("review %+v %v", r, err)
-	}
-	if msg, err := s.ApplyDecision(dir, Decision{}); err != nil || msg == "" {
-		t.Fatal(err)
-	}
-	r, _ = s.Lessons(dir)
-	if len(r.Current) != 0 {
-		t.Fatal("nothing approved, nothing written")
-	}
-	// New edit so the pair is new again, then approve.
-	p, _ := plan.Load(filepath.Join(dir, "plan.json"))
-	p.Title = "Vid 2"
-	plan.Save(filepath.Join(dir, "plan.json"), p)
-	if _, err := s.ApplyDecision(dir, Decision{Approve: []string{"overlays:more"}, SaveGolden: true}); err != nil {
-		t.Fatal(err)
-	}
-	r, _ = s.Lessons(dir)
-	if len(r.Current) != 1 || r.Current[0].Key != "overlays:more" {
-		t.Fatalf("current %+v", r.Current)
-	}
-}
-
 func TestAllThemesListedWithAA(t *testing.T) {
 	s, _ := setup(t)
 	ts, err := s.Themes()

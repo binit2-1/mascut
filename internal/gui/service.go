@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/wrenlyte/mascut/internal/learn"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/theme"
@@ -19,6 +18,7 @@ import (
 // Service holds the GUI's state: just where settings live.
 type Service struct {
 	SettingsPath string
+	preview      preview
 }
 
 // New uses ~/.config/mascut/gui.json for settings.
@@ -29,9 +29,14 @@ func New() *Service {
 
 // Settings are the GUI's own preferences (not part of any video).
 type Settings struct {
-	Theme       string `json:"theme"`
-	LastProject string `json:"lastProject"`
+	Theme       string   `json:"theme"`
+	LastProject string   `json:"lastProject"`
+	Recent      []string `json:"recent"`     // project folders, newest first
+	SaveFolder  string   `json:"saveFolder"` // where exports go; empty = ask each time
 }
+
+// maxRecent is how many projects the home screen remembers.
+const maxRecent = 20
 
 func (s *Service) Settings() Settings {
 	st := Settings{Theme: "catppuccin-mocha"}
@@ -100,6 +105,19 @@ type ProjectInfo struct {
 }
 
 func (s *Service) OpenProject(dir string) (ProjectInfo, error) {
+	info, err := describe(dir)
+	if err != nil {
+		return info, err
+	}
+	st := s.Settings()
+	st.LastProject = info.Dir
+	st.Recent = remember(st.Recent, info.Dir)
+	_ = s.SaveSettings(st)
+	return info, nil
+}
+
+// describe reads a project's summary without touching settings.
+func describe(dir string) (ProjectInfo, error) {
 	pr, err := project.Open(dir)
 	if err != nil {
 		return ProjectInfo{}, err
@@ -113,9 +131,6 @@ func (s *Service) OpenProject(dir string) (ProjectInfo, error) {
 	_, err = os.Stat(pr.DraftPath())
 	info.HasDraft = err == nil
 	info.SkillDir, _ = skill.Dir(pr.Dir)
-	st := s.Settings()
-	st.LastProject = pr.Dir
-	_ = s.SaveSettings(st)
 	return info, nil
 }
 
@@ -152,95 +167,4 @@ func (s *Service) Background() (r, g, b uint8) {
 		return x, y, z
 	}
 	return
-}
-
-// LessonProposal is one lesson for the review screen.
-type LessonProposal struct {
-	Key      string   `json:"key"`
-	Text     string   `json:"text"`
-	Evidence []string `json:"evidence"`
-	Diff     string   `json:"diff"`
-}
-
-type LessonReview struct {
-	Changes        []string         `json:"changes"`
-	Lessons        []LessonProposal `json:"lessons"`
-	Promotable     []learn.Entry    `json:"promotable"`
-	AlreadyLearned bool             `json:"alreadyLearned"`
-	Current        []learn.Entry    `json:"current"` // lessons already in lessons.md
-}
-
-func (s *Service) open(dir string) (*learn.Session, error) {
-	sd, err := skill.Dir(dir)
-	if err != nil {
-		return nil, err
-	}
-	return learn.Open(dir, sd)
-}
-
-// Lessons proposes lessons for a project without changing anything.
-func (s *Service) Lessons(dir string) (LessonReview, error) {
-	ses, err := s.open(dir)
-	if err != nil {
-		return LessonReview{}, err
-	}
-	r := LessonReview{AlreadyLearned: ses.AlreadyLearned(), Promotable: ses.Promotable(), Current: learn.Parse(ses.LessonsMD)}
-	for _, c := range ses.Changes {
-		r.Changes = append(r.Changes, c.String())
-	}
-	for _, l := range ses.Lessons {
-		r.Lessons = append(r.Lessons, LessonProposal{l.Key, l.Text, l.Evidence, ses.Hunk(l).String()})
-	}
-	return r, nil
-}
-
-// Decision is what the human chose on the review screen.
-type Decision struct {
-	Approve    []string `json:"approve"`    // lesson keys
-	Promote    []string `json:"promote"`    // lesson keys to move into SKILL.md
-	SaveGolden bool     `json:"saveGolden"` // keep the final plan as a regression example
-}
-
-// ApplyDecision writes only what the human approved and commits it.
-func (s *Service) ApplyDecision(dir string, d Decision) (string, error) {
-	ses, err := s.open(dir)
-	if err != nil {
-		return "", err
-	}
-	want := map[string]bool{}
-	for _, k := range d.Approve {
-		want[k] = true
-	}
-	n := 0
-	for _, l := range ses.Lessons {
-		if want[l.Key] {
-			ses.Approve(l)
-			n++
-		}
-	}
-	promote := map[string]bool{}
-	for _, k := range d.Promote {
-		promote[k] = true
-	}
-	p := 0
-	for _, e := range ses.Promotable() {
-		if promote[e.Key] {
-			ses.Promote(e)
-			p++
-		}
-	}
-	if d.SaveGolden {
-		if err := ses.SaveGolden(filepath.Base(dir)); err != nil {
-			return "", err
-		}
-	}
-	committed, err := ses.Save()
-	if err != nil {
-		return "", err
-	}
-	msg := fmt.Sprintf("Applied %d lesson(s) and %d promotion(s).", n, p)
-	if committed {
-		msg += " Committed to the workspace git."
-	}
-	return msg, nil
 }

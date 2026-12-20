@@ -1,38 +1,40 @@
-import { ClosedCaptioning, FilmSlate, FolderOpen, Palette, Student } from "@phosphor-icons/react";
+import { ClosedCaptioning, FilmSlate, FolderSimple, GearSix, MonitorPlay } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
-import { Api, errorText, type gui } from "./lib/api";
+import { Api, errorText, type gui, type plan } from "./lib/api";
 import { applyTheme } from "./lib/theme";
 import CaptionsView from "./views/CaptionsView";
-import LessonsView from "./views/LessonsView";
-import ProjectView from "./views/ProjectView";
+import EditorView from "./views/EditorView";
+import ProjectsView from "./views/ProjectsView";
 import ThemeView from "./views/ThemeView";
 
-type Tab = "project" | "captions" | "lessons" | "theme";
+type Tab = "projects" | "editor" | "captions" | "settings";
 
-const tabs: { id: Tab; label: string; icon: typeof FolderOpen }[] = [
-  { id: "project", label: "Project", icon: FolderOpen },
+const tabs: { id: Tab; label: string; icon: typeof FolderSimple }[] = [
+  { id: "projects", label: "Projects", icon: FolderSimple },
+  { id: "editor", label: "Editor", icon: MonitorPlay },
   { id: "captions", label: "Captions", icon: ClosedCaptioning },
-  { id: "lessons", label: "Lessons", icon: Student },
-  { id: "theme", label: "Theme", icon: Palette },
+  { id: "settings", label: "Settings", icon: GearSix },
 ];
 
 export default function App() {
-  // A #captions / #lessons / #theme hash opens that screen (handy for screenshots).
+  // A #editor / #captions / #settings hash opens that screen (handy for screenshots).
   const [tab, setTab] = useState<Tab>(() => {
     const h = window.location.hash.slice(1) as Tab;
-    return tabs.some((t) => t.id === h) ? h : "project";
+    return tabs.some((t) => t.id === h) ? h : "projects";
   });
   const [themes, setThemes] = useState<gui.ThemeInfo[]>([]);
+  const [formats, setFormats] = useState<plan.FormatSpec[]>([]);
   const [settings, setSettings] = useState<gui.Settings | null>(null);
   const [project, setProject] = useState<gui.ProjectInfo | null>(null);
   const [error, setError] = useState("");
 
-  // Load themes + settings once, apply the saved app theme, reopen the last project.
+  // Load themes, sizes and settings once; apply the app theme; reopen the last project.
   useEffect(() => {
-    Promise.all([Api.Themes(), Api.Settings()])
-      .then(([ts, s]) => {
+    Promise.all([Api.Themes(), Api.Settings(), Api.Formats()])
+      .then(([ts, s, fs]) => {
         setThemes(ts);
         setSettings(s);
+        setFormats(fs);
         const t = ts.find((x) => x.id === s.theme);
         if (t) applyTheme(t.colors, t.dark);
         if (s.lastProject) {
@@ -65,6 +67,12 @@ export default function App() {
     setProject(await Api.OpenProject(project.dir));
   }, [project]);
 
+  const open = (p: gui.ProjectInfo) => {
+    setProject(p);
+    setTab("editor");
+    Api.Settings().then(setSettings);
+  };
+
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
@@ -83,27 +91,18 @@ export default function App() {
           </button>
         ))}
         <div className="spacer" />
-        <label className="quick-theme">
-          <Palette size={14} />
-          <span className="sr-only">App theme</span>
-          <select value={settings?.theme ?? ""} onChange={(e) => changeAppTheme(e.target.value)}>
-            {themes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
         <div className="project-chip" title={project?.dir}>
           {project ? project.title : "No project open"}
         </div>
       </nav>
-      <main className="main">
+      <main className={`main ${tab === "editor" ? "main-full" : ""}`}>
         {error && <p className="notice error">{error}</p>}
-        {tab === "project" && <ProjectView project={project} onOpen={setProject} />}
+        {tab === "projects" && settings && (
+          <ProjectsView settings={settings} formats={formats} onSettings={setSettings} onOpen={open} />
+        )}
+        {tab === "editor" && <EditorView project={project} formats={formats} onChanged={reload} />}
         {tab === "captions" && <CaptionsView project={project} themes={themes} onSaved={reload} />}
-        {tab === "lessons" && <LessonsView project={project} />}
-        {tab === "theme" && settings && (
+        {tab === "settings" && settings && (
           <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
         )}
       </main>

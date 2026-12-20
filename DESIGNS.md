@@ -25,9 +25,13 @@ These are the rules the code and the UI follow. If you add something that breaks
 - **Motion:** fast and snappy (0.15–0.3 s ease-out entrances). No slow fades. The mascot bounces only while talking.
 - **Colour:** everything comes from the theme palette. No hard-coded colours in scenes.
 
-## GUI design (M7)
+## GUI design
 
 - **Minimal, Zed-like:** a dense layout, a quiet chrome and content first. A sidebar for navigation plus a main panel. No dashboards or cards-in-cards.
+- **Screens (left sidebar, always visible, Adobe-style):** Projects (New / Open buttons, recent projects below, the export folder at the far right), Editor (top bar with size and Export; beats on the left; live preview with play, scrub and safe-area guides), Captions, Settings.
+- **New projects start in "Script & voice":** script → voice-over (import or robot voice) → sync. The preview works as soon as the script is saved (timing is estimated until sync).
+- **Export:** goes to the default export folder if one is set, otherwise a save dialog asks every time.
+- **One renderer:** the editor's preview mounts the same renderer the export uses, served by Go under `/studio/`. HyperFrames Studio is not used by the app.
 - **Font:** Geist Sans for UI, Geist Mono for code and numbers (bundled locally, OFL-1.1).
 - **Icons:** Phosphor (`@phosphor-icons/react`), regular weight at 16/20 px, bold only for active state.
 - **Theming:** semantic CSS custom properties only (`--bg`, `--bg-elevated`, `--fg`, `--fg-muted`, `--accent`, `--border`, `--danger`, `--success`). One JSON file per theme in `themes/`. Components never reference palette names (`mauve`) directly.

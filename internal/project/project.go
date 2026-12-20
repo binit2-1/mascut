@@ -52,3 +52,34 @@ func (p *Project) Save(pl *plan.Plan) error  { return plan.Save(p.PlanPath(), pl
 
 // Gitignore is written into new projects so derived files stay out of git.
 const Gitignore = "build/\nbuild.bak/\nrenders/\n"
+
+// Create makes a new project folder with plan.json, script.txt, audio/,
+// fonts/ and a .gitignore. The script (may be empty) is split into beats.
+func Create(dir, title, format, script string) (*Project, *plan.Plan, error) {
+	if _, err := os.Stat(filepath.Join(dir, "plan.json")); err == nil {
+		return nil, nil, fmt.Errorf("%s already has a plan.json", dir)
+	}
+	if _, err := plan.LookupFormat(format); err != nil {
+		return nil, nil, err
+	}
+	for _, d := range []string{"audio", "fonts"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+			return nil, nil, err
+		}
+	}
+	if title == "" {
+		title = filepath.Base(dir)
+	}
+	pl := plan.FromScript(title, format, script)
+	if err := os.WriteFile(filepath.Join(dir, "script.txt"), []byte(script), 0o644); err != nil {
+		return nil, nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(Gitignore), 0o644); err != nil {
+		return nil, nil, err
+	}
+	if err := plan.Save(filepath.Join(dir, "plan.json"), pl); err != nil {
+		return nil, nil, err
+	}
+	pr, err := Open(dir)
+	return pr, pl, err
+}

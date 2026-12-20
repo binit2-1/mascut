@@ -1,0 +1,216 @@
+package gui
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/wrenlyte/mascut/internal/compile"
+	"github.com/wrenlyte/mascut/internal/pipeline"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/validate"
+)
+
+// remember puts dir first in the recent list, without duplicates.
+func remember(recent []string, dir string) []string {
+	out := []string{dir}
+	for _, d := range recent {
+		if d != dir && len(out) < maxRecent {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// RecentProjects lists remembered projects that still exist, newest first.
+func (s *Service) RecentProjects() []ProjectInfo {
+	out := []ProjectInfo{}
+	for _, d := range s.Settings().Recent {
+		if info, err := describe(d); err == nil {
+			out = append(out, info)
+		}
+	}
+	return out
+}
+
+// ForgetProject removes a folder from the recent list (the files stay).
+func (s *Service) ForgetProject(dir string) error {
+	st := s.Settings()
+	var keep []string
+	for _, d := range st.Recent {
+		if d != dir {
+			keep = append(keep, d)
+		}
+	}
+	st.Recent = keep
+	if st.LastProject == dir {
+		st.LastProject = ""
+	}
+	return s.SaveSettings(st)
+}
+
+// SetSaveFolder sets where exports go. Empty means "ask every time".
+func (s *Service) SetSaveFolder(dir string) error {
+	if dir != "" {
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			return fmt.Errorf("%s is not a folder", dir)
+		}
+	}
+	st := s.Settings()
+	st.SaveFolder = dir
+	return s.SaveSettings(st)
+}
+
+// Formats lists the size presets for the format picker.
+func (s *Service) Formats() []plan.FormatSpec { return plan.Formats }
+
+// NewProject creates a project folder named after the title inside parent
+// and opens it.
+func (s *Service) NewProject(parent, title, format string) (ProjectInfo, error) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return ProjectInfo{}, fmt.Errorf("give the video a title")
+	}
+	dir := filepath.Join(parent, Slug(title))
+	if _, err := os.Stat(dir); err == nil {
+		return ProjectInfo{}, fmt.Errorf("%s already exists: pick another title or open it", dir)
+	}
+	if _, _, err := project.Create(dir, title, format, ""); err != nil {
+		return ProjectInfo{}, err
+	}
+	return s.OpenProject(dir)
+}
+
+// SetFormat changes the video's size preset in plan.json.
+func (s *Service) SetFormat(dir, format string) error {
+	f, err := plan.LookupFormat(format)
+	if err != nil {
+		return err
+	}
+	return s.edit(dir, func(pl *plan.Plan) { pl.Format = f.ID })
+}
+
+func (s *Service) edit(dir string, fn func(*plan.Plan)) error {
+	pr, err := project.Open(dir)
+	if err != nil {
+		return err
+	}
+	pl, err := pr.Plan()
+	if err != nil {
+		return err
+	}
+	fn(pl)
+	return pr.Save(pl)
+}
+
+// preview holds the bundle the editor's player is showing, served under
+// /studio/ by Handler.
+type preview struct {
+	mu  sync.RWMutex
+	out *compile.Output
+}
+
+// PreviewDoc compiles the project for the editor's player and returns the
+// render document as JSON. Its URLs are relative to /studio/.
+func (s *Service) PreviewDoc(dir string) (string, error) {
+	pr, err := project.Open(dir)
+	if err != nil {
+		return "", err
+	}
+	pl, err := pr.Plan()
+	if err != nil {
+		return "", err
+	}
+	if pl.Duration() <= 0 {
+		return "", fmt.Errorf("this video has no timed beats yet: add narration and a script, then sync (the agent does this with `mascut plan sync`)")
+	}
+	out, doc, err := pipeline.StudioBundle(pr, pl)
+	if err != nil {
+		return "", err
+	}
+	s.preview.mu.Lock()
+	s.preview.out = out
+	s.preview.mu.Unlock()
+	b, err := json.Marshal(doc)
+	return string(b), err
+}
+
+// Handler serves the current preview bundle at /studio/... to the web view.
+func (s *Service) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest, ok := strings.CutPrefix(r.URL.Path, "/studio/")
+		s.preview.mu.RLock()
+		out := s.preview.out
+		s.preview.mu.RUnlock()
+		if !ok || out == nil {
+			http.NotFound(w, r)
+			return
+		}
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = "/" + rest
+		out.Handler().ServeHTTP(w, r2)
+	})
+}
+
+// ExportPath is where an export goes when a save folder is set: the folder,
+// then "<title>-<format>.mp4". Empty when the app must ask.
+func (s *Service) ExportPath(dir string) (string, error) {
+	folder := s.Settings().SaveFolder
+	if folder == "" {
+		return "", nil
+	}
+	pr, err := project.Open(dir)
+	if err != nil {
+		return "", err
+	}
+	pl, err := pr.Plan()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(folder, Slug(pl.Title)+"-"+pl.Format+".mp4"), nil
+}
+
+// Export validates the plan and renders it to out. Validation errors stop
+// it; unverified media (e.g. Giphy) is allowed, as in a draft render.
+func (s *Service) Export(dir, out string, progress func(done, total int)) (string, error) {
+	pr, err := project.Open(dir)
+	if err != nil {
+		return "", err
+	}
+	pl, err := pr.Plan()
+	if err != nil {
+		return "", err
+	}
+	var errs []string
+	for _, is := range pipeline.Validate(pl, false, true) {
+		if is.Level == validate.Error {
+			errs = append(errs, is.String())
+		}
+	}
+	if len(errs) > 0 {
+		return "", fmt.Errorf("fix these first:\n%s", strings.Join(errs, "\n"))
+	}
+	return pipeline.RenderWith(pr, pl, "final", out, false, progress)
+}
+
+// Slug turns a title into a folder or file name.
+func Slug(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
+			b.WriteByte('-')
+		}
+	}
+	if out := strings.Trim(b.String(), "-"); out != "" {
+		return out
+	}
+	return "video"
+}

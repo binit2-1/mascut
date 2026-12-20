@@ -1,77 +1,5 @@
 export namespace gui {
 	
-	export class Decision {
-	    approve: string[];
-	    promote: string[];
-	    saveGolden: boolean;
-	
-	    static createFrom(source: any = {}) {
-	        return new Decision(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.approve = source["approve"];
-	        this.promote = source["promote"];
-	        this.saveGolden = source["saveGolden"];
-	    }
-	}
-	export class LessonProposal {
-	    key: string;
-	    text: string;
-	    evidence: string[];
-	    diff: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new LessonProposal(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.key = source["key"];
-	        this.text = source["text"];
-	        this.evidence = source["evidence"];
-	        this.diff = source["diff"];
-	    }
-	}
-	export class LessonReview {
-	    changes: string[];
-	    lessons: LessonProposal[];
-	    promotable: learn.Entry[];
-	    alreadyLearned: boolean;
-	    current: learn.Entry[];
-	
-	    static createFrom(source: any = {}) {
-	        return new LessonReview(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.changes = source["changes"];
-	        this.lessons = this.convertValues(source["lessons"], LessonProposal);
-	        this.promotable = this.convertValues(source["promotable"], learn.Entry);
-	        this.alreadyLearned = source["alreadyLearned"];
-	        this.current = this.convertValues(source["current"], learn.Entry);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 	export class ProjectInfo {
 	    dir: string;
 	    title: string;
@@ -103,6 +31,8 @@ export namespace gui {
 	export class Settings {
 	    theme: string;
 	    lastProject: string;
+	    recent: string[];
+	    saveFolder: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -112,6 +42,28 @@ export namespace gui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.theme = source["theme"];
 	        this.lastProject = source["lastProject"];
+	        this.recent = source["recent"];
+	        this.saveFolder = source["saveFolder"];
+	    }
+	}
+	export class Setup {
+	    script: string;
+	    beats: number;
+	    narration: boolean;
+	    transcribed: boolean;
+	    timed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Setup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.script = source["script"];
+	        this.beats = source["beats"];
+	        this.narration = source["narration"];
+	        this.transcribed = source["transcribed"];
+	        this.timed = source["timed"];
 	    }
 	}
 	export class ThemeInfo {
@@ -139,22 +91,26 @@ export namespace gui {
 
 }
 
-export namespace learn {
+export namespace plan {
 	
-	export class Entry {
-	    Text: string;
-	    Key: string;
-	    Seen: number;
+	export class FormatSpec {
+	    id: string;
+	    name: string;
+	    width: number;
+	    height: number;
+	    for: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new Entry(source);
+	        return new FormatSpec(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.Text = source["Text"];
-	        this.Key = source["Key"];
-	        this.Seen = source["Seen"];
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.for = source["for"];
 	    }
 	}
 

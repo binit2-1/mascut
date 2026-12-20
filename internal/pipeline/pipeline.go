@@ -130,8 +130,14 @@ func Validate(pl *plan.Plan, final, allowUnverified bool) []validate.Issue {
 }
 
 // Render builds and renders to renders/<name>.mp4 and writes credits.
-// quality is "draft" or "final".
+// quality is "draft" or "final". Progress goes to stderr.
 func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force bool) (string, error) {
+	return RenderWith(pr, pl, quality, outPath, force, progressBar())
+}
+
+// RenderWith is Render with a progress callback (frames done, total), used
+// by the desktop app. Credits are written next to the video.
+func RenderWith(pr *project.Project, pl *plan.Plan, quality, outPath string, force bool, progress func(done, total int)) (string, error) {
 	if Engine == "hyperframes" {
 		if err := Build(pr, pl, force); err != nil {
 			return "", err
@@ -152,11 +158,13 @@ func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force b
 		if err := run.Hyperframes(pr.BuildDir(), "render", "--quality", q, "-o", outPath); err != nil {
 			return "", fmt.Errorf("render: %w", err)
 		}
-	} else if err := renderStudio(pr, pl, quality == "final", outPath); err != nil {
+	} else if err := renderStudio(pr, pl, quality == "final", outPath, progress); err != nil {
 		return "", fmt.Errorf("render: %w", err)
 	}
-	credits := filepath.Join(pr.RendersDir(), "credits.md")
-	_ = os.MkdirAll(pr.RendersDir(), 0o755)
+	credits := filepath.Join(filepath.Dir(outPath), strings.TrimSuffix(filepath.Base(outPath), filepath.Ext(outPath))+".credits.md")
+	if filepath.Dir(outPath) == pr.RendersDir() {
+		credits = filepath.Join(pr.RendersDir(), "credits.md")
+	}
 	if err := os.WriteFile(credits, []byte(validate.Credits(pl)), 0o644); err != nil {
 		return "", err
 	}

@@ -3,17 +3,18 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/wrenlyte/mascut/internal/gui"
-	"github.com/wrenlyte/mascut/internal/pipeline"
-	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/theme"
 )
 
 // App is bound to the frontend. Each method is a thin call into
 // internal/gui, so all logic is shared with the CLI and unit-tested there.
+// Only the native dialogs and events live here.
 type App struct {
 	ctx context.Context
 	svc *gui.Service
@@ -27,13 +28,14 @@ func (a *App) Settings() gui.Settings                          { return a.svc.Se
 func (a *App) SaveSettings(s gui.Settings) error               { return a.svc.SaveSettings(s) }
 func (a *App) Themes() ([]gui.ThemeInfo, error)                { return a.svc.Themes() }
 func (a *App) CaptionStyles() ([]theme.CaptionStyle, error)    { return a.svc.CaptionStyles() }
+func (a *App) Formats() []plan.FormatSpec                      { return a.svc.Formats() }
 func (a *App) OpenProject(dir string) (gui.ProjectInfo, error) { return a.svc.OpenProject(dir) }
+func (a *App) RecentProjects() []gui.ProjectInfo               { return a.svc.RecentProjects() }
+func (a *App) ForgetProject(dir string) error                  { return a.svc.ForgetProject(dir) }
+func (a *App) SetFormat(dir, format string) error              { return a.svc.SetFormat(dir, format) }
+func (a *App) PreviewDoc(dir string) (string, error)           { return a.svc.PreviewDoc(dir) }
 func (a *App) SetCaptionStyle(dir, captionID string) error {
 	return a.svc.SetCaptionStyle(dir, captionID)
-}
-func (a *App) Lessons(dir string) (gui.LessonReview, error) { return a.svc.Lessons(dir) }
-func (a *App) ApplyDecision(dir string, d gui.Decision) (string, error) {
-	return a.svc.ApplyDecision(dir, d)
 }
 
 // PickProject shows a folder chooser and opens the chosen project.
@@ -45,24 +47,85 @@ func (a *App) PickProject() (gui.ProjectInfo, error) {
 	return a.svc.OpenProject(dir)
 }
 
-// Preview builds the project and opens HyperFrames Studio in the browser.
-// It runs in the background; Studio keeps running until you close it.
-func (a *App) Preview(dir string) error {
-	pr, err := project.Open(dir)
+// CreateProject asks where to put the new project (starting in the save
+// folder, if set) and creates it there.
+func (a *App) CreateProject(title, format string) (gui.ProjectInfo, error) {
+	parent, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:                "Where should the new project folder go?",
+		DefaultDirectory:     a.svc.Settings().SaveFolder,
+		CanCreateDirectories: true,
+	})
+	if err != nil || parent == "" {
+		return gui.ProjectInfo{}, fmt.Errorf("no folder chosen")
+	}
+	return a.svc.NewProject(parent, title, format)
+}
+
+// PickSaveFolder sets the default export folder.
+func (a *App) PickSaveFolder() (gui.Settings, error) {
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Default folder for exported videos", CanCreateDirectories: true})
+	if err != nil || dir == "" {
+		return a.svc.Settings(), fmt.Errorf("no folder chosen")
+	}
+	if err := a.svc.SetSaveFolder(dir); err != nil {
+		return a.svc.Settings(), err
+	}
+	return a.svc.Settings(), nil
+}
+
+// ClearSaveFolder goes back to asking where to save on every export.
+func (a *App) ClearSaveFolder() (gui.Settings, error) {
+	err := a.svc.SetSaveFolder("")
+	return a.svc.Settings(), err
+}
+
+// Export renders the project. Without a default save folder it asks where
+// to save first. Progress is sent as "export:progress" events {done, total}.
+func (a *App) Export(dir string) (string, error) {
+	out, err := a.svc.ExportPath(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
-	pl, err := pr.Plan()
-	if err != nil {
-		return err
-	}
-	if err := pipeline.Build(pr, pl, false); err != nil {
-		return err
-	}
-	go func() {
-		if err := pipeline.Preview(pr, pl, false); err != nil {
-			runtime.EventsEmit(a.ctx, "error", err.Error())
+	if out == "" {
+		info, err := a.svc.OpenProject(dir)
+		if err != nil {
+			return "", err
 		}
-	}()
-	return nil
+		out, err = runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+			Title:           "Export video",
+			DefaultFilename: gui.Slug(info.Title) + "-" + info.Format + ".mp4",
+			Filters:         []runtime.FileFilter{{DisplayName: "MP4 video", Pattern: "*.mp4"}},
+		})
+		if err != nil || out == "" {
+			return "", fmt.Errorf("export cancelled")
+		}
+		if filepath.Ext(out) == "" {
+			out += ".mp4"
+		}
+	}
+	return a.svc.Export(dir, out, func(done, total int) {
+		runtime.EventsEmit(a.ctx, "export:progress", map[string]int{"done": done, "total": total})
+	})
+}
+
+// RevealFile opens the folder containing path in the file manager.
+func (a *App) RevealFile(path string) {
+	runtime.BrowserOpenURL(a.ctx, "file://"+filepath.Dir(path))
+}
+
+func (a *App) Setup(dir string) (gui.Setup, error) { return a.svc.Setup(dir) }
+func (a *App) SaveScript(dir, text string) error   { return a.svc.SaveScript(dir, text) }
+func (a *App) GenerateVoice(dir string) error      { return a.svc.GenerateVoice(dir) }
+func (a *App) SyncToNarration(dir string) error    { return a.svc.SyncToNarration(dir) }
+
+// ImportNarration asks for a recording and copies it into the project.
+func (a *App) ImportNarration(dir string) error {
+	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Choose your narration recording",
+		Filters: []runtime.FileFilter{{DisplayName: "Audio or video", Pattern: "*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.flac;*.mp4;*.mov;*.webm"}},
+	})
+	if err != nil || file == "" {
+		return fmt.Errorf("no file chosen")
+	}
+	return a.svc.ImportNarration(dir, file)
 }

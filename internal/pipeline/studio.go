@@ -37,11 +37,10 @@ func StudioBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.
 	}
 	var words []transcript.Word
 	if pl.Captions.Enabled {
-		if words, err = Words(pr, pl); err != nil {
-			if pl.Audio.Transcript != "" {
-				return nil, nil, err
-			}
-			words = SyntheticWords(pl) // no recording yet: spread the script over the beats
+		if pl.Audio.Transcript == "" || !fileExists(pr.Abs(pl.Audio.Transcript)) {
+			words = SyntheticWords(pl) // not transcribed yet: spread the script over the beats
+		} else if words, err = Words(pr, pl); err != nil {
+			return nil, nil, err
 		}
 	}
 	return studio.Compile(studio.Input{
@@ -112,7 +111,7 @@ func Serve(out *compile.Output) (string, func(), error) {
 }
 
 // renderStudio exports the plan with Mascut's renderer.
-func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string) error {
+func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string, progress func(done, total int)) error {
 	out, doc, err := StudioBundle(pr, pl)
 	if err != nil {
 		return err
@@ -124,7 +123,7 @@ func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string
 	defer stop()
 	job := run.ExportJob{
 		URL: base + "index.html", Width: doc.Width, Height: doc.Height, FPS: doc.FPS,
-		Duration: doc.Duration, Out: outPath, Final: final, Progress: progressBar(),
+		Duration: doc.Duration, Out: outPath, Final: final, Progress: progress,
 	}
 	if pl.Audio.Narration != "" {
 		job.Narration = pr.Abs(pl.Audio.Narration)
