@@ -17,7 +17,7 @@ const Version = 1
 type Plan struct {
 	Version  int              `json:"version"`
 	Title    string           `json:"title"`
-	Format   string           `json:"format"`          // "vertical" (1080x1920) or "landscape" (1920x1080)
+	Format   string           `json:"format"`          // a preset id from Formats: vertical, landscape, portrait, square
 	Theme    string           `json:"theme,omitempty"` // theme id, e.g. "catppuccin-mocha"
 	Fonts    Fonts            `json:"fonts,omitempty"`
 	Captions Captions         `json:"captions"`
@@ -111,10 +111,11 @@ func (a Asset) Verified() bool {
 	return a.License != "" && !strings.Contains(strings.ToLower(a.License), "unverified")
 }
 
-// Size returns the pixel dimensions for the plan's format.
+// Size returns the pixel dimensions for the plan's format. Unknown formats
+// fall back to vertical (the validator reports them).
 func (p *Plan) Size() (w, h int) {
-	if p.Format == "landscape" {
-		return 1920, 1080
+	if f, err := LookupFormat(p.Format); err == nil {
+		return f.Width, f.Height
 	}
 	return 1080, 1920
 }

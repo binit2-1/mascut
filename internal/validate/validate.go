@@ -64,8 +64,8 @@ func Check(p *plan.Plan, r Rules) []Issue {
 	if p.Version != plan.Version {
 		add(Error, "", "plan version %d is not supported (want %d)", p.Version, plan.Version)
 	}
-	if p.Format != "vertical" && p.Format != "landscape" {
-		add(Error, "", "format must be \"vertical\" or \"landscape\", got %q", p.Format)
+	if _, err := plan.LookupFormat(p.Format); err != nil {
+		add(Error, "", "%v", err)
 	}
 	if len(p.Beats) == 0 {
 		add(Error, "", "plan has no beats")

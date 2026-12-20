@@ -38,11 +38,11 @@ ${r} .frame { position: absolute; left: ${L.side / 2}px; right: ${L.side / 2}px;
 ${r} .media { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 24px; box-shadow: 0 40px 80px rgba(0,0,0,0.5); }
 ${r} .media.img, ${r} video.media { width: 100%; height: 100%; border-radius: 0; box-shadow: none; filter: drop-shadow(0 30px 50px rgba(0,0,0,0.5)); }
 ${r} .overlay { position: absolute; font-family: var(--font-display); font-weight: 800; }
-${r} .emoji-o { font-size: 140px; right: ${L.side}px; top: ${L.stageTop + 20}px; }
-${r} .label-o { left: ${L.side}px; top: ${L.stageTop + 20}px; font-size: 48px; padding: 10px 24px; border-radius: 14px; background: var(--highlight); color: var(--on-accent); transform: rotate(-3deg); }
+${r} .emoji-o { font-size: ${Math.round(140 * L.scale)}px; right: ${L.side}px; top: ${L.stageTop + 20}px; }
+${r} .label-o { left: ${L.side}px; top: ${L.stageTop + 20}px; font-size: ${Math.round(48 * L.scale)}px; padding: 10px 24px; border-radius: 14px; background: var(--highlight); color: var(--on-accent); transform: rotate(-3deg); }
 ${cap ? `${r} .band { position: absolute; left: ${L.side / 2}px; right: ${L.side / 2}px; top: ${L.capTop}px; height: ${L.capH}px; display: flex; align-items: center; justify-content: center; }
 ${r} .line { position: absolute; max-width: 100%; text-align: center; visibility: hidden; font-family: var(--font-body);
-  font-size: ${cap.fontSize}px; font-weight: ${cap.fontWeight}; line-height: 1.12; color: ${cap.fill};
+  font-size: ${Math.round(cap.fontSize * L.scale)}px; font-weight: ${cap.fontWeight}; line-height: 1.12; color: ${cap.fill};
   text-transform: ${cap.uppercase ? "uppercase" : "none"};
   ${cap.stroke > 0 ? `-webkit-text-stroke: ${cap.stroke}px ${cap.strokeColor}; paint-order: stroke fill;` : ""}
   ${cap.box ? "background: var(--surface); padding: 18px 34px; border-radius: 28px; border: 2px solid var(--border);" : ""} }
@@ -89,23 +89,10 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		return out;
 	}
 	// src/renderer/layout.ts
-	function layoutFor(w, h) {
-		if (w > h) return {
-			w,
-			h,
-			stageTop: 0,
-			stageH: 820,
-			capTop: 840,
-			capH: 200,
-			title: 120,
-			keyword: 140,
-			emojiBig: 260,
-			codeFont: 54,
-			side: 140
-		};
-		return {
-			w,
-			h,
+	var designs = {
+		vertical: {
+			w: 1080,
+			h: 1920,
 			stageTop: 120,
 			stageH: 1e3,
 			capTop: 1180,
@@ -114,7 +101,103 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			keyword: 132,
 			emojiBig: 320,
 			codeFont: 44,
-			side: 72
+			side: 72,
+			safe: {
+				top: 120,
+				right: 140,
+				bottom: 380,
+				left: 40
+			}
+		},
+		portrait: {
+			w: 1080,
+			h: 1350,
+			stageTop: 70,
+			stageH: 780,
+			capTop: 900,
+			capH: 260,
+			title: 110,
+			keyword: 120,
+			emojiBig: 260,
+			codeFont: 42,
+			side: 72,
+			safe: {
+				top: 60,
+				right: 60,
+				bottom: 120,
+				left: 60
+			}
+		},
+		square: {
+			w: 1080,
+			h: 1080,
+			stageTop: 40,
+			stageH: 720,
+			capTop: 780,
+			capH: 230,
+			title: 104,
+			keyword: 112,
+			emojiBig: 240,
+			codeFont: 40,
+			side: 72,
+			safe: {
+				top: 50,
+				right: 50,
+				bottom: 80,
+				left: 50
+			}
+		},
+		landscape: {
+			w: 1920,
+			h: 1080,
+			stageTop: 0,
+			stageH: 820,
+			capTop: 840,
+			capH: 200,
+			title: 120,
+			keyword: 140,
+			emojiBig: 260,
+			codeFont: 54,
+			side: 140,
+			safe: {
+				top: 54,
+				right: 96,
+				bottom: 100,
+				left: 96
+			}
+		}
+	};
+	function designFor(w, h) {
+		const a = h / w;
+		if (a >= 1.5) return "vertical";
+		if (a >= 1.15) return "portrait";
+		if (a >= .85) return "square";
+		return "landscape";
+	}
+	function layoutFor(w, h) {
+		const d = designs[designFor(w, h)];
+		const s = Math.min(w / d.w, h / d.h);
+		const px = (n) => Math.round(n * s);
+		const ys = h / d.h;
+		return {
+			w,
+			h,
+			scale: s,
+			stageTop: Math.round(d.stageTop * ys),
+			stageH: Math.round(d.stageH * ys),
+			capTop: Math.round(d.capTop * ys),
+			capH: Math.round(d.capH * ys),
+			title: px(d.title),
+			keyword: px(d.keyword),
+			emojiBig: px(d.emojiBig),
+			codeFont: px(d.codeFont),
+			side: Math.round(d.side * (w / d.w)),
+			safe: {
+				top: Math.round(d.safe.top * ys),
+				right: Math.round(d.safe.right * (w / d.w)),
+				bottom: Math.round(d.safe.bottom * ys),
+				left: Math.round(d.safe.left * (w / d.w))
+			}
 		};
 	}
 	// src/renderer/scenes.ts

@@ -46,7 +46,7 @@ type layout struct {
 }
 
 func layoutFor(p *plan.Plan) layout {
-	if p.Format == "landscape" {
+	if w, h := p.Size(); w > h {
 		return layout{W: 1920, H: 1080, StageTop: 0, StageH: 820, CapTop: 840, CapH: 200,
 			Title: 120, Keyword: 140, EmojiBig: 260, CodeFont: 54, Side: 140}
 	}
@@ -57,6 +57,9 @@ func layoutFor(p *plan.Plan) layout {
 // Compile produces the project files for in.
 func Compile(in Input) (*compile.Output, error) {
 	p := in.Plan
+	if w, h := p.Size(); !(w == 1080 && h == 1920 || w == 1920 && h == 1080) {
+		return nil, fmt.Errorf("the hyperframes engine only renders vertical and landscape; use the default engine for %q", p.Format)
+	}
 	out := compile.NewOutput()
 	L := layoutFor(p)
 	dur := p.Duration()

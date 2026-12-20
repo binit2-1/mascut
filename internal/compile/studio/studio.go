@@ -148,7 +148,8 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		url := "assets/media/" + safeID(b.Visual.Asset) + ext
 		out.Copies[url] = src
 		a := p.Assets[b.Visual.Asset]
-		gif := a.Kind == "gif" || strings.EqualFold(filepath.Ext(a.File), ".gif")
+		// GIFs (converted) and Giphy MP4s are short loops meant to fill the beat.
+		gif := a.Kind == "gif" || a.Source == "giphy" || strings.EqualFold(filepath.Ext(a.File), ".gif")
 		doc.Media[b.Visual.Asset] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video"}
 	}
 	if p.Captions.Enabled && len(in.Words) > 0 {

@@ -4,7 +4,7 @@
 {
   "version": 1,
   "title": "Rust ownership in 60 seconds",
-  "format": "vertical",                 // "vertical" 1080x1920 | "landscape" 1920x1080
+  "format": "vertical",                 // vertical 1080x1920 | landscape 1920x1080 | portrait 1080x1350 (4:5) | square 1080x1080
   "theme": "catppuccin-mocha",          // `mascut themes` lists them
   "fonts": {                            // optional; default Geist / Geist Mono
     "display": { "family": "Inter", "file": "fonts/Inter.woff2" }
