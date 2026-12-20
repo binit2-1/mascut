@@ -135,7 +135,7 @@ mascut golden                             # run approved example plans through v
 ## 7. Captions and mascot
 
 - **Captions:** words come from Whisper. When a script exists, the word *text* comes from the script and only the timing from Whisper (the spike showed "borrow" heard as "moral"). Lines hold 3 words (configurable) and the active word is highlighted. Styles live in `themes/captions/*.json` and reuse the theme palettes. Captions sit in a fixed safe band, and the mascot has its own safe zone, so they never overlap.
-- **Mascot:** a PNGTuber sprite set (`idle`, `talk`, `idle-blink`, `talk-blink`, plus optional reactions) described by `mascot.json`. Go reads the narration WAV, computes RMS loudness per 1/30 s frame and bakes talk/idle switches and bounces into the timeline at compile time. Blinks run on a fixed schedule, so renders are deterministic. You can swap in your own mascot by dropping a folder with the same JSON.
+- **Mascot (optional, off by default):** when you add a character, it is a PNGTuber sprite set (`idle`, `talk`, `idle-blink`, `talk-blink`, plus optional reactions) described by `mascot.json`. Go reads the narration WAV, computes RMS loudness per 1/30 s frame and bakes talk/idle switches and bounces into the timeline at compile time. Blinks run on a fixed schedule, so renders are deterministic. No mascot ships by default. Pip in `testdata/` exists only to test this path.
 
 ## 8. Skill pack and learning loop
 
