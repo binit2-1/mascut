@@ -42,7 +42,7 @@
 
 ## M6: Audio, voice, scenes (done, 2026-12-21)
 
-- `mascut audio`: highpass, optional denoise, optional pause tightening, de-esser, compressor + limiter, two-pass loudnorm. A real ElevenLabs-like clean signal lands at -14 ±0.5 (unit test on a tone). espeak's very peaky output reaches -14.4 to -15.3 LUFS. That's inside the check window, but I'm noting it.
+- `mascut audio`: highpass, optional denoise, optional pause tightening, de-esser, compressor + limiter, two-pass loudnorm. A clean synthetic tone lands within -14 ±1.5 (unit test). espeak's very peaky output reaches -14.4 to -15.3 LUFS. That's inside the check window, but I'm noting it.
 - `mascut voice` with espeak works (free). ElevenLabs is implemented and unit-tested against a fake server (key redaction, request shape), but not called live: that spends credits, and no key is set.
 - Code-reveal and typography scenes were built in M2. Landscape 1920x1080 render checked: the stage sits above a bottom caption band. Landscape code is bumped to 54 px.
 - Extra: `mascut thumbnail` exports a frame.
