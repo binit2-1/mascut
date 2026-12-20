@@ -7,6 +7,7 @@ description: Make a Fireship-style explainer video with the mascut CLI from a to
 
 You draft the video, the human edits it, and `mascut learn` turns their corrections into lessons. Always follow
 `references/style-guide.md` and `references/lessons.md`. Lessons override the style guide.
+`references/format.md` describes the target format (pacing, scene and overlay types) studied from reference videos.
 
 ## Workflow
 

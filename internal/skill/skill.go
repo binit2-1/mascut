@@ -23,6 +23,7 @@ const Rel = ".claude/skills/mascut-video"
 var owned = map[string]bool{
 	"references/style-guide.md": true,
 	"references/plan-schema.md": true,
+	"references/format.md":      true,
 }
 
 // Result reports what Install did.
