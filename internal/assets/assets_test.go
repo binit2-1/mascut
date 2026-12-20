@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -126,5 +127,15 @@ func TestMakeID(t *testing.T) {
 	lib.Entries["this-is-fine"] = Entry{}
 	if got := lib.MakeID("This is FINE!"); got != "this-is-fine-2" {
 		t.Fatalf("got %s", got)
+	}
+}
+
+func TestWikimediaSkipsNonVisualFiles(t *testing.T) {
+	var r wmResponse
+	json.Unmarshal([]byte(`{"query":{"pages":{"1":{"title":"File:a.pdf","imageinfo":[{"url":"u","mime":"application/pdf"}]},
+		"2":{"title":"File:b.svg","imageinfo":[{"url":"u2","descriptionurl":"d","mime":"image/svg+xml","extmetadata":{"LicenseShortName":{"value":"CC BY 4.0"},"Artist":{"value":"<a>Ann</a>"}}}]}}}}`), &r)
+	res, err := r.results()
+	if err != nil || len(res) != 1 || res[0].ID != "File:b.svg" || res[0].Author != "Ann" || res[0].License != "CC BY 4.0" {
+		t.Fatalf("got %+v %v", res, err)
 	}
 }

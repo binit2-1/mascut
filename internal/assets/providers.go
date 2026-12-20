@@ -194,6 +194,9 @@ func (w wmResponse) results() ([]Result, error) {
 			continue
 		}
 		ii := p.ImageInfo[0]
+		if !strings.HasPrefix(ii.Mime, "image/") && !strings.HasPrefix(ii.Mime, "video/") {
+			continue // PDFs, audio, office files: not usable as visuals
+		}
 		kind := "image"
 		switch {
 		case ii.Mime == "image/gif":
