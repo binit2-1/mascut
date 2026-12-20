@@ -1,0 +1,14 @@
+{
+  "id": "pop",
+  "name": "Pop",
+  "description": "Heavy white words with a thick dark stroke; the spoken word pops in the highlight colour.",
+  "fontSize": 88,
+  "fontWeight": 900,
+  "stroke": 12,
+  "uppercase": false,
+  "fill": "#ffffff",
+  "strokeColor": "#0b0b12",
+  "active": "highlight",
+  "activeScale": 1.06,
+  "box": false
+}

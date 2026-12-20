@@ -1,0 +1,14 @@
+{
+  "id": "boxed",
+  "name": "Boxed",
+  "description": "Words on a rounded surface box; the spoken word turns accent.",
+  "fontSize": 72,
+  "fontWeight": 800,
+  "stroke": 0,
+  "uppercase": false,
+  "fill": "fg",
+  "strokeColor": "",
+  "active": "accent",
+  "activeScale": 1.0,
+  "box": true
+}

@@ -1,0 +1,21 @@
+{
+  "id": "catppuccin-mocha",
+  "name": "Catppuccin Mocha",
+  "dark": true,
+  "source": "@catppuccin/palette 1.8.0 (MIT)",
+  "colors": {
+    "bg": "#1e1e2e",
+    "bgElevated": "#181825",
+    "surface": "#313244",
+    "border": "#45475a",
+    "fg": "#cdd6f4",
+    "fgMuted": "#a6adc8",
+    "accent": "#cba6f7",
+    "accent2": "#89b4fa",
+    "highlight": "#f9e2af",
+    "success": "#a6e3a1",
+    "warning": "#fab387",
+    "danger": "#f38ba8",
+    "onAccent": "#11111b"
+  }
+}
