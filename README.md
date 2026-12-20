@@ -71,7 +71,7 @@ script → narration → plan → assets → validate → freeze → render.
 ## Desktop app (optional)
 
 Fedora needs `sudo dnf install webkit2gtk4.1-devel gtk3-devel` and the Wails CLI
-(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4`). Then:
+(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4`). The frontend uses pnpm (`corepack enable` or `npm i -g pnpm`). Then:
 
 ```bash
 make gui                       # → gui/build/bin/mascut-gui

@@ -29,3 +29,4 @@ This file records every deviation from the brief, and every default I picked wit
 | 23 | 2026-12-21 | GUI back to Wails v2 (2.17.4), built with `-tags webkit2_41`. Replaces decision 4. | Wails v3.1.0 on Linux needs GTK4 + WebKitGTK 6.0. The GTK3 + webkit2gtk-4.1 packages you installed are what v2 uses, so no second sudo install is needed. v2 is the long-stable line. |
 | 24 | 2026-12-21 | The GUI is in the main Go module (`gui/`, no separate go.mod) and calls `internal/gui`. | Go only allows `internal/` imports inside one module. This keeps GUI and CLI on the same code. |
 | 25 | 2026-12-21 | No mascot picker in the GUI yet. | The mascot is postponed (decision 15). |
+| 26 | 2026-12-21 | The GUI frontend uses pnpm (pinned via `packageManager`); Wails' install, build and dev steps call pnpm. | Your choice. Faster installs, a strict node_modules. HyperFrames still runs through `npx`, because the engine pin lives in Go. |

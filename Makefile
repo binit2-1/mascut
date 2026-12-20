@@ -13,14 +13,14 @@ test:
 # Format all Go code (gofmt) and, once the GUI exists, its frontend (Biome).
 fmt:
 	gofmt -w .
-	@if [ -d gui/frontend/node_modules ]; then cd gui/frontend && npx biome format --write .; fi
+	@if [ -d gui/frontend/node_modules ]; then cd gui/frontend && pnpm exec biome format --write .; fi
 
 # Fail if anything is unformatted, then vet and test.
 check:
 	@test -z "$$(gofmt -l . | tee /dev/stderr)" || (echo "run: make fmt" && exit 1)
 	go vet ./...
 	go test ./...
-	@if [ -d gui/frontend/node_modules ]; then cd gui/frontend && npx biome check .; fi
+	@if [ -d gui/frontend/node_modules ]; then cd gui/frontend && pnpm exec biome check .; fi
 
 # Rewrite compiler golden files after an intended output change.
 golden-update:
