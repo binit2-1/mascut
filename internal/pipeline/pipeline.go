@@ -1,0 +1,192 @@
+// Package pipeline runs the steps that turn a project into a video. The CLI
+// and the GUI both call these functions, so they behave the same.
+package pipeline
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/wrenlyte/mascut/internal/align"
+	"github.com/wrenlyte/mascut/internal/compile"
+	"github.com/wrenlyte/mascut/internal/compile/hyperframes"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/run"
+	"github.com/wrenlyte/mascut/internal/theme"
+	"github.com/wrenlyte/mascut/internal/transcript"
+	"github.com/wrenlyte/mascut/internal/validate"
+)
+
+// WhisperModel is the default local model: small and fast on CPU.
+var WhisperModel = "base.en"
+
+// Language is the narration language passed to whisper.
+var Language = "en"
+
+// Transcribe runs local whisper.cpp (through HyperFrames) on the narration and
+// writes audio/transcript.json.
+func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
+	if model == "" {
+		model = WhisperModel
+	}
+	narr := pr.Abs(pl.Audio.Narration)
+	if _, err := os.Stat(narr); err != nil {
+		return fmt.Errorf("narration %s not found: %w", narr, err)
+	}
+	if err := run.Hyperframes(filepath.Dir(narr), "transcribe", filepath.Base(narr),
+		"--engine", "whisper", "--model", model, "--language", Language); err != nil {
+		return fmt.Errorf("transcribe: %w", err)
+	}
+	// HyperFrames writes transcript.json next to the audio file.
+	got := filepath.Join(filepath.Dir(narr), "transcript.json")
+	want := pr.Abs(pl.Audio.Transcript)
+	if got != want {
+		if err := os.Rename(got, want); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Words returns caption words: the script's spelling with Whisper's timing.
+func Words(pr *project.Project, pl *plan.Plan) ([]transcript.Word, error) {
+	heard, err := transcript.Load(pr.Abs(pl.Audio.Transcript))
+	if err != nil {
+		return nil, fmt.Errorf("%w (run `mascut transcribe` first)", err)
+	}
+	words := align.Words(align.ScriptOf(pl), heard)
+	if len(words) == 0 {
+		return heard, nil
+	}
+	return words, nil
+}
+
+// Sync sets beat timings from the transcript and saves the plan.
+func Sync(pr *project.Project, pl *plan.Plan) error {
+	words, err := Words(pr, pl)
+	if err != nil {
+		return err
+	}
+	align.Beats(pl, words, 0.6)
+	if narr := pr.Abs(pl.Audio.Narration); fileExists(narr) {
+		if d, err := run.Duration(narr); err == nil && len(pl.Beats) > 0 {
+			last := &pl.Beats[len(pl.Beats)-1]
+			last.End = max(last.End, float64(int(d*1000))/1000)
+		}
+	}
+	return pr.Save(pl)
+}
+
+// Build compiles the plan into build/. It refuses to overwrite hand edits
+// in build/ unless force is set.
+func Build(pr *project.Project, pl *plan.Plan, force bool) error {
+	th, err := theme.Load(orDefault(pl.Theme, "catppuccin-mocha"))
+	if err != nil {
+		return err
+	}
+	cs, err := theme.LoadCaption(orDefault(pl.Captions.Style, "pop"))
+	if err != nil {
+		return err
+	}
+	var words []transcript.Word
+	if pl.Captions.Enabled {
+		if words, err = Words(pr, pl); err != nil {
+			return err
+		}
+	}
+	out, err := hyperframes.Compile(hyperframes.Input{
+		Plan: pl, ProjectDir: pr.Dir, Words: words, Theme: th, Caption: cs,
+		AssetFile: func(id string) (string, error) {
+			a, ok := pl.Assets[id]
+			if !ok {
+				return "", fmt.Errorf("asset %q not in plan.assets", id)
+			}
+			p := a.File
+			if !filepath.IsAbs(p) {
+				p = pr.Abs(p)
+			}
+			if !fileExists(p) {
+				return "", fmt.Errorf("asset %q file %s is missing from the local cache", id, p)
+			}
+			return p, nil
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return compile.Write(pr.BuildDir(), out, force)
+}
+
+// Validate runs the validator with default rules.
+func Validate(pl *plan.Plan, final, allowUnverified bool) []validate.Issue {
+	r := validate.Defaults()
+	r.Final, r.AllowUnverified = final, allowUnverified
+	return validate.Check(pl, r)
+}
+
+// Render builds and renders to renders/<name>.mp4 and writes credits.
+// quality is "draft" or "final".
+func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force bool) (string, error) {
+	if err := Build(pr, pl, force); err != nil {
+		return "", err
+	}
+	if outPath == "" {
+		outPath = filepath.Join(pr.RendersDir(), slug(pl.Title)+".mp4")
+	}
+	outPath, _ = filepath.Abs(outPath)
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return "", err
+	}
+	q := "draft"
+	if quality == "final" {
+		q = "delivery"
+	}
+	if err := run.Hyperframes(pr.BuildDir(), "render", "--quality", q, "-o", outPath); err != nil {
+		return "", fmt.Errorf("render: %w", err)
+	}
+	credits := filepath.Join(pr.RendersDir(), "credits.md")
+	_ = os.MkdirAll(pr.RendersDir(), 0o755)
+	if err := os.WriteFile(credits, []byte(validate.Credits(pl)), 0o644); err != nil {
+		return "", err
+	}
+	return outPath, nil
+}
+
+// Preview opens HyperFrames Studio on build/.
+func Preview(pr *project.Project, pl *plan.Plan, force bool) error {
+	if err := Build(pr, pl, force); err != nil {
+		return err
+	}
+	return run.Hyperframes(pr.BuildDir(), "preview")
+}
+
+func orDefault(s, d string) string {
+	if s == "" {
+		return d
+	}
+	return s
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func slug(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		return "video"
+	}
+	return out
+}

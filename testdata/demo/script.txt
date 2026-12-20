@@ -1,0 +1,1 @@
+Rust promises memory safety without a garbage collector. But how does it actually do that? The answer is the borrow checker. Every value has exactly one owner. When the owner goes out of scope, the memory is freed. Simple, fast, and a little bit terrifying.
