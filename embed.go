@@ -4,5 +4,5 @@ package mascut
 
 import "embed"
 
-//go:embed assets/vendor assets/fonts themes
+//go:embed assets/vendor assets/fonts themes templates
 var Files embed.FS
