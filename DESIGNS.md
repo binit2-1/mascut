@@ -1,0 +1,36 @@
+# Design patterns
+
+These are the rules the code and the UI follow. If you add something that breaks a rule, change the rule here first and record why in DECISIONS.md.
+
+## Code architecture
+
+1. **One source of truth.** `plan.json` holds the editable state of a video. Everything else is either an input (audio, transcript, assets) or derived from the plan (`build/`, renders, credits). Derived files are never hand-edited.
+2. **Pipeline of pure steps.** Each step is a function from files to files: `sync(plan, transcript) → plan`, `validate(plan) → []Issue`, `compile(plan, …) → project files`. Side effects (running ffmpeg or HyperFrames, network calls) live at the edges in `internal/run` and the CLI, so the core stays testable.
+3. **Engine-neutral core, engine-specific edge.** `internal/plan`, `validate`, `captions`, `mascot`, `assets`, `learn` know nothing about HTML. Only `internal/compile/hyperframes` does. Swapping engines means adding one package.
+4. **Small packages, one job each.** A package fits on a few screens. Use plain structs and functions, no interfaces until a second implementation exists, and no global state.
+5. **Errors are values with advice.** User-facing errors say what went wrong and what to run next (`run "mascut transcribe ." first`).
+6. **Deterministic output.** No wall-clock time or randomness in compiled projects. The same plan gives the same bytes, so golden tests stay stable. Fetch dates are recorded only at `assets add` time.
+7. **Human approval for anything that teaches or publishes.** The learning loop proposes and the human approves. No command writes to the skill pack or posts anywhere without an explicit yes.
+8. **Secrets only from the environment.** Mascut reads env vars (`ELEVENLABS_API_KEY`, `PEXELS_API_KEY`, …) and `.env.example` documents them. Keys are never logged, printed or stored in plans.
+9. **Provenance travels with media.** Every third-party file has a manifest entry. Render reads only the local cache.
+10. **Tests where logic lives.** Table-driven Go tests for validators, timing, diffing and compile output (golden files under `testdata/`, updated with `-update`).
+
+## Video design (what the skill pack teaches)
+
+- **Voice first:** the timeline is built from narration beats. Each visual lasts 1–5 s.
+- **The hook (first 3 s, extra care in the first 60 s):** a bold keyword card or provocative question, no logo intro.
+- **Hierarchy:** one idea per visual. Huge type (≥ 96 px on 1080-wide), at most 6 words on screen besides captions.
+- **Layout zones (vertical 1080x1920):** visual stage 0–1100 px, caption band 1150–1450 px, mascot zone bottom-right below 1450 px. Landscape uses a left stage, bottom captions and a mascot at the bottom-right corner.
+- **Captions:** 3 words per line, active word highlighted with the theme accent, thick dark stroke for readability on any background.
+- **Motion:** fast and snappy (0.15–0.3 s ease-out entrances). No slow fades. The mascot bounces only while talking.
+- **Colour:** everything comes from the theme palette. No hard-coded colours in scenes.
+
+## GUI design (M7)
+
+- **Minimal, Zed-like:** a dense layout, a quiet chrome and content first. A sidebar for navigation plus a main panel. No dashboards or cards-in-cards.
+- **Font:** Geist Sans for UI, Geist Mono for code and numbers (bundled locally, OFL-1.1).
+- **Icons:** Phosphor (`@phosphor-icons/react`), regular weight at 16/20 px, bold only for active state.
+- **Theming:** semantic CSS custom properties only (`--bg`, `--bg-elevated`, `--fg`, `--fg-muted`, `--accent`, `--border`, `--danger`, `--success`). One JSON file per theme in `themes/`. Components never reference palette names (`mauve`) directly.
+- **Accessibility:** every theme passes WCAG AA (4.5:1 for body text, 3:1 for large text and UI), checked by a Go test. Keyboard reachable, with a visible focus ring.
+- **Motion:** 120–200 ms transitions on hover and focus only. Respect `prefers-reduced-motion`.
+- **State:** the GUI reads and writes the same files as the CLI (via Go bindings). It has no separate database.

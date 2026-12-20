@@ -1,0 +1,18 @@
+# Decisions
+
+This file records every deviation from the brief, and every default I picked without asking, with one line of reason each. Newest last.
+
+| # | Date | Decision | Reason |
+|---|------|----------|--------|
+| 1 | 2026-12-21 | Defaults: Linux (Fedora), CPU-only, English, vertical 1080x1920 first plus a `--format landscape` 16:9 option. | Read from this machine (Iris Xe, 16 cores, 15 GB RAM), so no question round was needed. |
+| 2 | 2026-12-21 | Engine: HyperFrames, pinned to 0.10.57, run through `npx` with `HYPERFRAMES_NO_TELEMETRY=1` and `DO_NOT_TRACK=1`. | The spike passed (18 s render in 6.6 s). Pinning stops upstream churn, and usage telemetry stays off unless you opt in. |
+| 3 | 2026-12-21 | Local Whisper runs through `hyperframes transcribe --engine whisper --model base.en` and not a separate whisper.cpp install. | It is the same whisper.cpp, built locally in `~/.cache/hyperframes`, with word timings and no sudo. Mascut needs one less install step. |
+| 4 | 2026-12-21 | GUI uses Wails v3.1.0, not v2. | v3 became stable ("Latest", not a pre-release) on 2026-11-01, and it is the supported future. The local wails skill still calls it alpha, which is out of date. |
+| 5 | 2026-12-21 | The CLI uses Go's standard library (`flag` plus a small dispatcher) and not Cobra. | Zero dependencies and easy to read. The command tree is small. |
+| 6 | 2026-12-21 | GSAP is vendored into the generated project instead of loaded from a CDN. | Renders must use only local files (the brief's no-hotlinking rule) and stay deterministic offline. |
+| 7 | 2026-12-21 | Caption text comes from the script when one exists; Whisper supplies only the timings. | In the spike, Whisper heard "borrow checker" as "moral checker". Wrong captions on a tech video look bad. |
+| 8 | 2026-12-21 | Mascot lip-sync loudness is computed in Go at compile time and baked into the timeline. | Deterministic renders, no browser audio analysis, and easy to unit-test. |
+| 9 | 2026-12-21 | Test narration comes from local `espeak-ng`, not ElevenLabs. | It is free. ElevenLabs is supported (`mascut voice --engine elevenlabs`), but I don't spend credits without asking. |
+| 10 | 2026-12-21 | No React timeline component in the GUI. | HyperFrames Studio already has a timeline, and the brief says the GUI covers only what Studio lacks. This also avoids the licence question. |
+| 11 | 2026-12-21 | HyperFrames Studio is a preview, and `build/` is generated output. Edits round-trip through `plan.json`. Studio-side edits to `build/` are detected by hash and are never silently overwritten. | Two-way sync between HTML and JSON would be fragile and hard for one person to maintain. One source of truth matches decision 3 of the brief. |
+| 12 | 2026-12-21 | The mascot has a safe zone, and captions sit in a fixed band above it. | In the spike the caption band nearly touched the mascot. |
