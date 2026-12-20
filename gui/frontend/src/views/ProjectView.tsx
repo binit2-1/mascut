@@ -67,7 +67,7 @@ export default function ProjectView({ project, onOpen }: Props) {
             <dd>
               {project.beats} · {project.duration.toFixed(1)} s
             </dd>
-            <dt>Theme</dt>
+            <dt>Video colours</dt>
             <dd>{project.theme}</dd>
             <dt>Captions</dt>
             <dd>{project.captionStyle}</dd>

@@ -17,6 +17,7 @@ var assets embed.FS
 
 func main() {
 	app := NewApp()
+	r, g, b := app.svc.Background()
 	err := wails.Run(&options.App{
 		Title:            "Mascut",
 		Width:            1100,
@@ -24,7 +25,7 @@ func main() {
 		MinWidth:         860,
 		MinHeight:        560,
 		AssetServer:      &assetserver.Options{Assets: assets},
-		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 46, A: 1}, // Catppuccin Mocha base
+		BackgroundColour: &options.RGBA{R: r, G: g, B: b, A: 255}, // saved app theme
 		OnStartup:        app.startup,
 		Bind:             []interface{}{app},
 	})

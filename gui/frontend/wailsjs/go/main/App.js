@@ -30,8 +30,8 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
-export function SetStyle(arg1, arg2, arg3) {
-  return window['go']['main']['App']['SetStyle'](arg1, arg2, arg3);
+export function SetCaptionStyle(arg1, arg2) {
+  return window['go']['main']['App']['SetCaptionStyle'](arg1, arg2);
 }
 
 export function Settings() {

@@ -78,8 +78,8 @@ make gui                       # → gui/build/bin/mascut-gui
 ./gui/build/bin/mascut-gui
 ```
 
-It has a project overview, a theme + caption-style picker (writes plan.json), the lessons review screen and the
-app theme switcher. Preview and timeline editing stay in HyperFrames Studio.
+It has a project overview, a caption-style picker (writes plan.json), the lessons review screen and an app theme
+switcher (8 themes, Theme screen or the sidebar dropdown). A video's own colours are set by `theme` in plan.json. Preview and timeline editing stay in HyperFrames Studio.
 
 ## Development
 

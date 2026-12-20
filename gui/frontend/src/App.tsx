@@ -1,23 +1,23 @@
-import { FilmSlate, FolderOpen, GearSix, Palette, Student } from "@phosphor-icons/react";
+import { ClosedCaptioning, FilmSlate, FolderOpen, Palette, Student } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Api, errorText, type gui } from "./lib/api";
 import { applyTheme } from "./lib/theme";
+import CaptionsView from "./views/CaptionsView";
 import LessonsView from "./views/LessonsView";
 import ProjectView from "./views/ProjectView";
-import SettingsView from "./views/SettingsView";
-import StyleView from "./views/StyleView";
+import ThemeView from "./views/ThemeView";
 
-type Tab = "project" | "style" | "lessons" | "settings";
+type Tab = "project" | "captions" | "lessons" | "theme";
 
 const tabs: { id: Tab; label: string; icon: typeof FolderOpen }[] = [
   { id: "project", label: "Project", icon: FolderOpen },
-  { id: "style", label: "Style", icon: Palette },
+  { id: "captions", label: "Captions", icon: ClosedCaptioning },
   { id: "lessons", label: "Lessons", icon: Student },
-  { id: "settings", label: "Settings", icon: GearSix },
+  { id: "theme", label: "Theme", icon: Palette },
 ];
 
 export default function App() {
-  // A #style / #lessons / #settings hash opens that screen (handy for screenshots).
+  // A #captions / #lessons / #theme hash opens that screen (handy for screenshots).
   const [tab, setTab] = useState<Tab>(() => {
     const h = window.location.hash.slice(1) as Tab;
     return tabs.some((t) => t.id === h) ? h : "project";
@@ -83,6 +83,17 @@ export default function App() {
           </button>
         ))}
         <div className="spacer" />
+        <label className="quick-theme">
+          <Palette size={14} />
+          <span className="sr-only">App theme</span>
+          <select value={settings?.theme ?? ""} onChange={(e) => changeAppTheme(e.target.value)}>
+            {themes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="project-chip" title={project?.dir}>
           {project ? project.title : "No project open"}
         </div>
@@ -90,10 +101,10 @@ export default function App() {
       <main className="main">
         {error && <p className="notice error">{error}</p>}
         {tab === "project" && <ProjectView project={project} onOpen={setProject} />}
-        {tab === "style" && <StyleView project={project} themes={themes} onSaved={reload} />}
+        {tab === "captions" && <CaptionsView project={project} themes={themes} onSaved={reload} />}
         {tab === "lessons" && <LessonsView project={project} />}
-        {tab === "settings" && settings && (
-          <SettingsView themes={themes} current={settings.theme} onChange={changeAppTheme} />
+        {tab === "theme" && settings && (
+          <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
         )}
       </main>
     </div>

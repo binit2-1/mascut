@@ -11,7 +11,7 @@
 - **Audio.** `mascut audio` cleans narration to -14 LUFS. `mascut voice` covers espeak (free) and ElevenLabs (asks before spending).
 - **Thumbnails.**
 - **Themes.** 8 themes (all four Catppuccin flavours, Gruvbox, Nord, Tokyo Night, Rose Pine), each passing a WCAG AA test.
-- **Desktop app** (Wails v2 + React, Geist, Phosphor, pnpm, Biome). Project overview, theme and caption picker (writes plan.json), lessons review, app theme switcher.
+- **Desktop app** (Wails v2 + React, Geist, Phosphor, pnpm, Biome). Project overview, caption picker (writes plan.json), lessons review, and an app theme switcher with live previews (the window background follows the theme).
 - **Tests.** `make check` passes: gofmt, vet, Go tests for every package (validator, compiler golden files, diff and lessons, alignment, assets with fake HTTP, audio, GUI service), plus Biome.
 
 ## What doesn't, or wasn't tested

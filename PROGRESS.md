@@ -61,3 +61,5 @@
 - README quick start run verbatim in a fresh folder: skill install → make → freeze → edit → validate → render → learn --propose → assets search → golden. All passed.
 - Fixed during that run: Wikimedia search returned PDFs → non-visual files are filtered out.
 - `make check`: gofmt, vet, all Go tests and the Biome check pass.
+
+- Follow-up: the GUI theme switcher is for the app only (decision 27). Checked headlessly (Theme screen dark, Captions light) and in the native window launched in Catppuccin Latte: the background matches, with no dark flash.

@@ -41,17 +41,20 @@ func TestSettingsPersistAndRejectUnknownTheme(t *testing.T) {
 	}
 }
 
-func TestSetStyleRoundTripsThroughPlanJSON(t *testing.T) {
+func TestSetCaptionStyleLeavesVideoThemeAlone(t *testing.T) {
 	s, dir := setup(t)
-	if err := s.SetStyle(dir, "rose-pine", "boxed"); err != nil {
+	if err := s.SetCaptionStyle(dir, "boxed"); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetCaptionStyle(dir, "nope"); err == nil {
+		t.Fatal("unknown caption style should be refused")
+	}
 	p, _ := plan.Load(filepath.Join(dir, "plan.json"))
-	if p.Theme != "rose-pine" || p.Captions.Style != "boxed" {
-		t.Fatalf("plan.json not updated: %s %s", p.Theme, p.Captions.Style)
+	if p.Captions.Style != "boxed" || p.Theme != "catppuccin-mocha" {
+		t.Fatalf("plan.json: captions %s theme %s", p.Captions.Style, p.Theme)
 	}
 	info, err := s.OpenProject(dir)
-	if err != nil || info.Theme != "rose-pine" || !info.HasDraft || info.SkillDir == "" {
+	if err != nil || info.CaptionStyle != "boxed" || !info.HasDraft || info.SkillDir == "" {
 		t.Fatalf("info %+v %v", info, err)
 	}
 }
@@ -95,5 +98,16 @@ func TestAllThemesListedWithAA(t *testing.T) {
 		if len(th.AAFailures) != 0 {
 			t.Errorf("%s fails AA: %v", th.ID, th.AAFailures)
 		}
+	}
+}
+
+func TestBackgroundFollowsAppTheme(t *testing.T) {
+	s, _ := setup(t)
+	if r, g, b := s.Background(); r != 0x1e || g != 0x1e || b != 0x2e {
+		t.Fatalf("mocha bg = %02x%02x%02x", r, g, b)
+	}
+	s.SaveSettings(Settings{Theme: "catppuccin-latte"})
+	if r, g, b := s.Background(); r != 0xef || g != 0xf1 || b != 0xf5 {
+		t.Fatalf("latte bg = %02x%02x%02x", r, g, b)
 	}
 }

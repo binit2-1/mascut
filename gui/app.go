@@ -28,8 +28,8 @@ func (a *App) SaveSettings(s gui.Settings) error               { return a.svc.Sa
 func (a *App) Themes() ([]gui.ThemeInfo, error)                { return a.svc.Themes() }
 func (a *App) CaptionStyles() ([]theme.CaptionStyle, error)    { return a.svc.CaptionStyles() }
 func (a *App) OpenProject(dir string) (gui.ProjectInfo, error) { return a.svc.OpenProject(dir) }
-func (a *App) SetStyle(dir, themeID, captionID string) error {
-	return a.svc.SetStyle(dir, themeID, captionID)
+func (a *App) SetCaptionStyle(dir, captionID string) error {
+	return a.svc.SetCaptionStyle(dir, captionID)
 }
 func (a *App) Lessons(dir string) (gui.LessonReview, error) { return a.svc.Lessons(dir) }
 func (a *App) ApplyDecision(dir string, d gui.Decision) (string, error) {

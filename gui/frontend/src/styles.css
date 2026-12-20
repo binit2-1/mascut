@@ -332,3 +332,104 @@ dl.facts dd {
     --speed: 0ms;
   }
 }
+
+/* Theme screen: a mini drawing of the app per theme. */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mini {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  height: 112px;
+  border: 1px solid;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.mini-side {
+  border-right: 1px solid;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mini-side i {
+  display: block;
+  height: 7px;
+  border-radius: 2px;
+}
+.mini-main {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mini-main b {
+  display: block;
+  height: 8px;
+  width: 50%;
+  border-radius: 2px;
+}
+.mini-main s {
+  display: block;
+  height: 5px;
+  width: 85%;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+.mini-row {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+.mini-row em {
+  display: block;
+  width: 34px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+}
+.mini-dots {
+  display: flex;
+  gap: 4px;
+  margin-top: auto;
+}
+.mini-dots u {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* Quick theme switcher at the bottom of the sidebar. */
+.quick-theme {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: var(--fg-muted);
+}
+.quick-theme select {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 12px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

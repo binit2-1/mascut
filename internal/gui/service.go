@@ -119,12 +119,10 @@ func (s *Service) OpenProject(dir string) (ProjectInfo, error) {
 	return info, nil
 }
 
-// SetStyle writes the theme and caption style into the project's plan.json,
-// exactly as an edit in the terminal would.
-func (s *Service) SetStyle(dir, themeID, captionID string) error {
-	if _, err := theme.Load(themeID); err != nil {
-		return err
-	}
+// SetCaptionStyle writes the caption style into the project's plan.json, the
+// same file the CLI and the agent read. The video's colours stay whatever
+// plan.json says; the theme picker in this app is for the app itself.
+func (s *Service) SetCaptionStyle(dir, captionID string) error {
 	if _, err := theme.LoadCaption(captionID); err != nil {
 		return err
 	}
@@ -136,8 +134,24 @@ func (s *Service) SetStyle(dir, themeID, captionID string) error {
 	if err != nil {
 		return err
 	}
-	pl.Theme, pl.Captions.Style = themeID, captionID
+	pl.Captions.Style = captionID
 	return pr.Save(pl)
+}
+
+// Background is the saved app theme's background colour, so the native
+// window matches the theme before the web view paints (no dark flash on
+// light themes).
+func (s *Service) Background() (r, g, b uint8) {
+	r, g, b = 30, 30, 46 // Catppuccin Mocha base
+	t, err := theme.Load(s.Settings().Theme)
+	if err != nil {
+		return
+	}
+	var x, y, z uint8
+	if n, _ := fmt.Sscanf(t.Color("bg"), "#%02x%02x%02x", &x, &y, &z); n == 3 {
+		return x, y, z
+	}
+	return
 }
 
 // LessonProposal is one lesson for the review screen.

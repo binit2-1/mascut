@@ -17,7 +17,7 @@ export function Preview(arg1:string):Promise<void>;
 
 export function SaveSettings(arg1:gui.Settings):Promise<void>;
 
-export function SetStyle(arg1:string,arg2:string,arg3:string):Promise<void>;
+export function SetCaptionStyle(arg1:string,arg2:string):Promise<void>;
 
 export function Settings():Promise<gui.Settings>;
 

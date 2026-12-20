@@ -1,0 +1,125 @@
+import { useEffect, useMemo, useState } from "react";
+import { Api, errorText, type gui, type theme } from "../lib/api";
+import { resolve } from "../lib/theme";
+
+type Props = { project: gui.ProjectInfo | null; themes: gui.ThemeInfo[]; onSaved: () => void };
+
+// Caption style on a phone frame, in the video's own colours (plan.json `theme`).
+function Preview({ c, cs }: { c: Record<string, string>; cs: theme.CaptionStyle }) {
+  const word = (w: string, active: boolean) => (
+    <span
+      style={{
+        color: active ? resolve(c, cs.active) : resolve(c, cs.fill),
+        fontWeight: cs.fontWeight,
+        WebkitTextStroke: cs.stroke
+          ? `${Math.max(1, cs.stroke / 5)}px ${resolve(c, cs.strokeColor)}`
+          : undefined,
+        paintOrder: "stroke fill",
+        textTransform: cs.uppercase ? "uppercase" : "none",
+      }}
+    >
+      {w}{" "}
+    </span>
+  );
+  return (
+    <div
+      className="phone"
+      style={{ background: `radial-gradient(ellipse at 50% 30%, ${c.surface}, ${c.bg} 62%)` }}
+    >
+      <div className="kw" style={{ color: c.accent }}>
+        BORROW CHECKER
+      </div>
+      <div className="cap">
+        <span
+          style={
+            cs.box
+              ? {
+                  background: c.surface,
+                  border: `1px solid ${c.border}`,
+                  borderRadius: 8,
+                  padding: "3px 8px",
+                }
+              : undefined
+          }
+        >
+          {word("the", false)}
+          {word("borrow", true)}
+          {word("checker", false)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function CaptionsView({ project, themes, onSaved }: Props) {
+  const [captions, setCaptions] = useState<theme.CaptionStyle[]>([]);
+  const [captionId, setCaptionId] = useState(project?.captionStyle || "pop");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    Api.CaptionStyles()
+      .then(setCaptions)
+      .catch((e) => setMsg({ ok: false, text: errorText(e) }));
+  }, []);
+  useEffect(() => {
+    if (project) setCaptionId(project.captionStyle || "pop");
+  }, [project]);
+
+  const video = useMemo(
+    () => themes.find((x) => x.id === (project?.theme || "catppuccin-mocha")) ?? themes[0],
+    [themes, project],
+  );
+  const cs = captions.find((x) => x.id === captionId);
+
+  if (!project) return <p className="notice">Open a project first.</p>;
+  const dirty = project.captionStyle !== captionId;
+
+  const save = async () => {
+    try {
+      await Api.SetCaptionStyle(project.dir, captionId);
+      setMsg({ ok: true, text: "Saved to plan.json. Re-render to see it in the video." });
+      onSaved();
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(e) });
+    }
+  };
+
+  return (
+    <>
+      <header>
+        <h1>Captions</h1>
+        <p className="muted">
+          How the word-timed captions look in this video. Saved into plan.json, the same file the CLI reads.
+        </p>
+      </header>
+      <div className="row" style={{ alignItems: "flex-start", gap: 24 }}>
+        <div className="grid" style={{ flex: "0 1 560px", minWidth: 0 }}>
+          {captions.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              className="card"
+              aria-pressed={x.id === captionId}
+              onClick={() => setCaptionId(x.id)}
+            >
+              <strong>{x.name}</strong>
+              <p className="muted" style={{ marginTop: 4 }}>
+                {x.description}
+              </p>
+            </button>
+          ))}
+        </div>
+        {video && cs && <Preview c={video.colors} cs={cs} />}
+      </div>
+      <p className="muted" style={{ marginTop: 12 }}>
+        Preview uses the video's colours (<code>{project.theme}</code> in plan.json).
+      </p>
+      <div className="row" style={{ marginTop: 16 }}>
+        <button type="button" className="btn primary" disabled={!dirty} onClick={save}>
+          Save to plan.json
+        </button>
+        {msg && <span className={msg.ok ? "muted" : "notice error"}>{msg.text}</span>}
+      </div>
+    </>
+  );
+}
