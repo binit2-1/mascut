@@ -7,7 +7,9 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +33,7 @@ type ExportJob struct {
 	Clips         []AudioClip
 	Out           string
 	Final         bool                  // slower, higher-quality encode
+	Workers       int                   // parallel browsers; 0 = automatic
 	Progress      func(done, total int) // optional
 }
 
@@ -41,6 +44,92 @@ func Export(j ExportJob) error {
 	if err := Need("ffmpeg", "install ffmpeg (dnf install ffmpeg)"); err != nil {
 		return err
 	}
+	total := int(math.Ceil(j.Duration * float64(j.FPS)))
+	workers := j.Workers
+	if workers <= 0 {
+		workers = min(4, max(1, runtime.NumCPU()/2))
+	}
+	workers = min(workers, max(total, 1))
+	quality := 88
+	if j.Final {
+		quality = 95
+	}
+
+	// Each worker is its own headless Chrome and renders every workers-th
+	// frame; the writer below puts them back in order.
+	chans := make([]chan []byte, workers)
+	errs := make(chan error, workers)
+	stop := make(chan struct{})
+	var once sync.Once
+	abort := func() { once.Do(func() { close(stop) }) }
+	var wg sync.WaitGroup
+	for w := range workers {
+		chans[w] = make(chan []byte, 4)
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			defer close(chans[w])
+			if err := exportWorker(j, w, workers, total, quality, chans[w], stop); err != nil {
+				errs <- err
+				abort()
+			}
+		}(w)
+	}
+
+	cmd := exec.Command("ffmpeg", ffmpegArgs(j)...)
+	if Verbose {
+		fmt.Fprintln(os.Stderr, "$", cmd.String())
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		abort()
+		wg.Wait()
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		abort()
+		wg.Wait()
+		return err
+	}
+	var werr error
+	for f := range total {
+		frame, ok := <-chans[f%workers]
+		if !ok {
+			werr = fmt.Errorf("frame %d was not rendered", f)
+			break
+		}
+		if _, err := stdin.Write(frame); err != nil {
+			werr = fmt.Errorf("frame %d: %w (ffmpeg: %s)", f, err, strings.TrimSpace(stderr.String()))
+			break
+		}
+		if j.Progress != nil {
+			j.Progress(f+1, total)
+		}
+	}
+	if werr != nil {
+		abort()
+	}
+	stdin.Close()
+	wg.Wait()
+	ferr := cmd.Wait()
+	select {
+	case err := <-errs:
+		return err
+	default:
+	}
+	if werr != nil {
+		return werr
+	}
+	if ferr != nil {
+		return fmt.Errorf("ffmpeg: %v: %s", ferr, strings.TrimSpace(stderr.String()))
+	}
+	return nil
+}
+
+// exportWorker renders frames w, w+n, w+2n, ... into out.
+func exportWorker(j ExportJob, w, n, total, quality int, out chan<- []byte, stop <-chan struct{}) error {
 	c, err := StartChrome(j.Width, j.Height)
 	if err != nil {
 		return err
@@ -52,45 +141,20 @@ func Export(j ExportJob) error {
 	if err := waitReady(c, 60*time.Second); err != nil {
 		return err
 	}
-
-	args := ffmpegArgs(j)
-	cmd := exec.Command("ffmpeg", args...)
-	if Verbose {
-		fmt.Fprintln(os.Stderr, "$", cmd.String())
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	total := int(math.Ceil(j.Duration * float64(j.FPS)))
-	quality := 88
-	if j.Final {
-		quality = 95
-	}
-	for f := range total {
+	for f := w; f < total; f += n {
 		t := float64(f) / float64(j.FPS)
 		if _, err := c.Eval(fmt.Sprintf("window.__mascut.seek(%.6f)", t)); err != nil {
-			stdin.Close()
-			_ = cmd.Wait()
 			return fmt.Errorf("frame %d: %w", f, err)
 		}
-		if err := c.Screenshot(stdin, quality); err != nil {
-			stdin.Close()
-			_ = cmd.Wait()
-			return fmt.Errorf("frame %d: %w (ffmpeg: %s)", f, err, strings.TrimSpace(stderr.String()))
+		var buf bytes.Buffer
+		if err := c.Screenshot(&buf, quality); err != nil {
+			return fmt.Errorf("frame %d: %w", f, err)
 		}
-		if j.Progress != nil {
-			j.Progress(f+1, total)
+		select {
+		case out <- buf.Bytes():
+		case <-stop:
+			return nil
 		}
-	}
-	stdin.Close()
-	if err := cmd.Wait(); err != nil {
-		return fmt.Errorf("ffmpeg: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
 }

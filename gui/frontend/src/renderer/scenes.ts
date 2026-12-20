@@ -145,7 +145,7 @@ function mediaScene(doc: Doc, b: Beat, dur: number, url: (u: string) => string):
       animate() {},
     };
   }
-  if (v.type === "image" || m.kind !== "video") {
+  if (m.kind !== "video") {
     return {
       html: `<div class="frame"><img class="media img" src="${esc(url(m.url))}" alt="" /></div>`,
       animate(q, tl) {

@@ -94,7 +94,8 @@ type Line struct {
 // Media is a local file the renderer can load.
 type Media struct {
 	URL  string `json:"url"`
-	Kind string `json:"kind"` // image | video
+	Kind string `json:"kind"`           // image | video
+	Loop bool   `json:"loop,omitempty"` // a converted GIF: repeats to fill its beat
 }
 
 // Compile builds the render document and the files that go with it.
@@ -146,7 +147,9 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		ext := strings.ToLower(filepath.Ext(src))
 		url := "assets/media/" + safeID(b.Visual.Asset) + ext
 		out.Copies[url] = src
-		doc.Media[b.Visual.Asset] = Media{URL: url, Kind: KindOf(ext)}
+		a := p.Assets[b.Visual.Asset]
+		gif := a.Kind == "gif" || strings.EqualFold(filepath.Ext(a.File), ".gif")
+		doc.Media[b.Visual.Asset] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video"}
 	}
 	if p.Captions.Enabled && len(in.Words) > 0 {
 		cs, t := in.Caption, in.Theme

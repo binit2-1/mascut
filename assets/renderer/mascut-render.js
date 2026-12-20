@@ -36,7 +36,7 @@ ${r} .tok-k { color: var(--accent); } ${r} .tok-s { color: var(--success); }
 ${r} .tok-c { color: var(--fg-muted); font-style: italic; } ${r} .tok-n { color: var(--warning); }
 ${r} .frame { position: absolute; left: ${L.side / 2}px; right: ${L.side / 2}px; top: ${L.stageTop}px; height: ${L.stageH}px; display: flex; align-items: center; justify-content: center; }
 ${r} .media { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 24px; box-shadow: 0 40px 80px rgba(0,0,0,0.5); }
-${r} .media.img { width: 100%; height: 100%; border-radius: 0; box-shadow: none; filter: drop-shadow(0 30px 50px rgba(0,0,0,0.5)); }
+${r} .media.img, ${r} video.media { width: 100%; height: 100%; border-radius: 0; box-shadow: none; filter: drop-shadow(0 30px 50px rgba(0,0,0,0.5)); }
 ${r} .overlay { position: absolute; font-family: var(--font-display); font-weight: 800; }
 ${r} .emoji-o { font-size: 140px; right: ${L.side}px; top: ${L.stageTop + 20}px; }
 ${r} .label-o { left: ${L.side}px; top: ${L.stageTop + 20}px; font-size: 48px; padding: 10px 24px; border-radius: 14px; background: var(--highlight); color: var(--on-accent); transform: rotate(-3deg); }
@@ -266,7 +266,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			html: `<div class="stage"><div class="label missing">missing asset “${esc(v.asset ?? "")}”</div></div>`,
 			animate() {}
 		};
-		if (v.type === "image" || m.kind !== "video") return {
+		if (m.kind !== "video") return {
 			html: `<div class="frame"><img class="media img" src="${esc(url(m.url))}" alt="" /></div>`,
 			animate(q, tl) {
 				tl.from(q(".media"), {
@@ -328,6 +328,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			const tl = gsap.timeline({ paused: true });
 			scene.animate((sel) => el.querySelector(sel), tl);
 			const video = el.querySelector("video");
+			if (video && b.visual.asset && doc.media[b.visual.asset]?.loop) video.loop = true;
 			return {
 				el,
 				start: b.start,
@@ -335,7 +336,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				tl,
 				video,
 				from: b.visual.trim?.[0] ?? 0,
-				unmuted: b.visual.muted === false
+				unmuted: b.visual.muted === false,
+				loop: !!(b.visual.asset && doc.media[b.visual.asset]?.loop)
 			};
 		});
 		const capLines = [];
@@ -375,7 +377,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				b.el.style.visibility = on ? "visible" : "hidden";
 				if (on) b.tl.seek(t - b.start, false);
 				if (!b.video) return;
-				const want = b.from + (t - b.start);
+				let want = b.from + (t - b.start);
+				if (b.loop && b.video.duration > 0) want %= b.video.duration;
 				if (!on) {
 					if (!b.video.paused) b.video.pause();
 					return;

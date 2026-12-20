@@ -23,6 +23,7 @@ interface BeatView {
   video: HTMLVideoElement | null;
   from: number; // clip trim start
   unmuted: boolean;
+  loop: boolean; // converted GIF: wrap time around its length
 }
 
 export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
@@ -59,6 +60,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     const tl = gsap.timeline({ paused: true });
     scene.animate((sel) => el.querySelector(sel), tl);
     const video = el.querySelector("video");
+    if (video && b.visual.asset && doc.media[b.visual.asset]?.loop) video.loop = true;
     return {
       el,
       start: b.start,
@@ -67,6 +69,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       video,
       from: b.visual.trim?.[0] ?? 0,
       unmuted: b.visual.muted === false,
+      loop: !!(b.visual.asset && doc.media[b.visual.asset]?.loop),
     };
   });
 
@@ -115,7 +118,8 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       b.el.style.visibility = on ? "visible" : "hidden";
       if (on) b.tl.seek(t - b.start, false);
       if (!b.video) return;
-      const want = b.from + (t - b.start);
+      let want = b.from + (t - b.start);
+      if (b.loop && b.video.duration > 0) want %= b.video.duration;
       if (!on) {
         if (!b.video.paused) b.video.pause();
         return;

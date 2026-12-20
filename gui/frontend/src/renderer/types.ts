@@ -58,7 +58,7 @@ export interface Doc {
   fonts: Record<"display" | "body" | "mono", { family: string; url?: string }>;
   captions: { style: CaptionStyle; lines: { start: number; end: number; words: Word[] }[] } | null;
   beats: Beat[];
-  media: Record<string, { url: string; kind: "image" | "video" }>;
+  media: Record<string, { url: string; kind: "image" | "video"; loop?: boolean }>;
   narration: string;
 }
 
