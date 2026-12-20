@@ -5,6 +5,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/wrenlyte/mascut/internal/envfile"
 	"os"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ func register(name, usage string, run func([]string) error) {
 }
 
 func main() {
+	envfile.LoadDefaults() // API keys from ./.env and ~/.config/mascut/.env
 	if len(os.Args) < 2 || os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help" {
 		help()
 		return
