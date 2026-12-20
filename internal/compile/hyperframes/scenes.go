@@ -79,7 +79,8 @@ func mediaScene(in Input, scope string, L layout, b plan.Beat, out *compile.Outp
 	out.Copies[rel] = src
 	dur := b.End - b.Start
 	css = fmt.Sprintf(`      %[1]s .frame { position: absolute; left: %[2]dpx; right: %[2]dpx; top: %[3]dpx; height: %[4]dpx; display: flex; align-items: center; justify-content: center; }
-      %[1]s .media { max-width: 100%%; max-height: 100%%; object-fit: contain; border-radius: 24px; box-shadow: 0 40px 80px rgba(0,0,0,0.5); }`,
+      %[1]s .media { max-width: 100%%; max-height: 100%%; object-fit: contain; border-radius: 24px; box-shadow: 0 40px 80px rgba(0,0,0,0.5); }
+      %[1]s img.media { width: 100%%; height: 100%%; border-radius: 0; box-shadow: none; filter: drop-shadow(0 30px 50px rgba(0,0,0,0.5)); }`,
 		scope, L.Side/2, L.StageTop, L.StageH)
 	ext := strings.ToLower(filepath.Ext(src))
 	isVideo := ext == ".mp4" || ext == ".webm" || ext == ".mov"

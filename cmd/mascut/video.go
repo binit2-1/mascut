@@ -197,6 +197,9 @@ func cmdPlan(args []string) error {
 		}
 		fmt.Println("saved the agent's draft to plan.draft.json; edit plan.json, then run `mascut learn`")
 	case "validate":
+		if err := pipeline.ResolveAssets(pr, pl); err != nil {
+			return err
+		}
 		return report(pipeline.Validate(pl, *final, *allow))
 	case "credits":
 		fmt.Print(validate.Credits(pl))
@@ -215,6 +218,9 @@ func cmdBuild(args []string) error {
 	}
 	pr, pl, err := open(dirArg(pos))
 	if err != nil {
+		return err
+	}
+	if err := pipeline.ResolveAssets(pr, pl); err != nil {
 		return err
 	}
 	if err := report(pipeline.Validate(pl, false, false)); err != nil {
@@ -253,6 +259,9 @@ func cmdRender(args []string) error {
 	}
 	pr, pl, err := open(dirArg(pos))
 	if err != nil {
+		return err
+	}
+	if err := pipeline.ResolveAssets(pr, pl); err != nil {
 		return err
 	}
 	if err := report(pipeline.Validate(pl, *quality == "final", *allow)); err != nil {

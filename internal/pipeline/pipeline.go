@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/align"
+	"github.com/wrenlyte/mascut/internal/assets"
 	"github.com/wrenlyte/mascut/internal/compile"
 	"github.com/wrenlyte/mascut/internal/compile/hyperframes"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -117,6 +118,21 @@ func Build(pr *project.Project, pl *plan.Plan, force bool) error {
 		return err
 	}
 	return compile.Write(pr.BuildDir(), out, force)
+}
+
+// ResolveAssets fills plan.assets from the library for every asset id the
+// beats reference, saving the plan if anything was added. Unknown ids are left
+// for the validator to report.
+func ResolveAssets(pr *project.Project, pl *plan.Plan) error {
+	lib, err := assets.Open(assets.DefaultDir())
+	if err != nil {
+		return err
+	}
+	if added, _ := lib.Resolve(pl); len(added) > 0 {
+		fmt.Println("added provenance from the library for:", strings.Join(added, ", "))
+		return pr.Save(pl)
+	}
+	return nil
 }
 
 // Validate runs the validator with default rules.
