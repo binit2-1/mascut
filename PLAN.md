@@ -31,7 +31,7 @@ consistent and gets better as you correct the agent.
 - Wails v3.1.0: tagged "Latest" (not a pre-release) on 2026-11-01. Installed with `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`.
 
 **Assumed, not verified**
-- Wails v3 Linux needs webkit2gtk-4.1 dev headers. I'll check this at M7.
+- Wails v3 Linux needs webkit2gtk-4.1 dev headers. Checked at M7: wrong, v3 needs GTK4 + WebKitGTK 6.0, so the GUI uses Wails v2.
 - GSAP's "standard no-charge license" allows commercial use and vendoring. Recommend a lawyer check (see section 11).
 - Fireship's style comes from the brief's notes on a 2020 video. I didn't analyse newer videos frame by frame.
 
@@ -67,7 +67,7 @@ Because `plan.json` is engine-neutral, switching engines means writing a new com
             │                    └─► mascut render   (MP4) ─► mascut check (frames, loudness)
             ▼
    mascut learn: diff(plan.draft.json, plan.json) ─► proposed lessons ─► you approve ─► skill pack (git)
-   GUI (Wails v3 + React): themes, mascot and caption pickers, lessons review. It edits the same files.
+   GUI (Wails v2 + React): themes, caption picker, lessons review. It edits the same files.
 ```
 
 ## 5. JSON plan schema (v1)
@@ -159,7 +159,7 @@ mascut golden                             # run approved example plans through v
 - **M4:** skill pack install.
 - **M5:** `mascut learn` and golden examples.
 - **M6:** `mascut audio`, code-reveal and typography scenes, `voice` (ElevenLabs and espeak).
-- **M7:** Wails v3 GUI: themes, mascot and caption pickers, lessons review. Geist font, Phosphor icons.
+- **M7:** Wails v2 GUI: themes, caption picker, lessons review. Geist font, Phosphor icons. (Mascut decided v2 over v3; see DECISIONS 23. Mascot postponed; see DECISIONS 15.)
 
 ## 11. Legal and platform risk (not legal advice; have a lawyer review before commercial use)
 
@@ -174,7 +174,7 @@ mascut golden                             # run approved example plans through v
 
 - HyperFrames churn could break the compiler → pin the version, keep golden tests, and keep the engine-neutral plan.
 - Whisper on CPU is slower with larger models → default to base.en (17 s audio in about 60 s including first build; later runs are faster) and allow `--model`.
-- Wails v3 is newly stable → the GUI is the last milestone and optional; the CLI does everything.
+- The GUI is optional; the CLI does everything.
 - The learning loop could propose noisy lessons → a human approves every one, with evidence shown, and nothing runs unattended.
 
 ## 13. Test plan

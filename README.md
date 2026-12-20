@@ -1,0 +1,93 @@
+# Mascut
+
+A terminal-first toolkit that lets a coding agent (Claude Code or Codex) make Fireship-style explainer videos:
+voiceover-first beats, word-timed captions, keyword/emoji/code/media scenes, licensed media with provenance, and
+a skill pack that learns from your corrections. Rendering uses [HyperFrames](https://github.com/heygen-com/hyperframes)
+(pinned 0.10.57); transcription is local whisper.cpp.
+
+## Install
+
+You need Go 1.26+, Node.js 22.19+ (for HyperFrames via `npx`) and ffmpeg. Optional: `espeak-ng` (free draft
+voice), `yt-dlp` (only for URLs you paste yourself).
+
+```bash
+make build            # → bin/mascut   (or: make install → $GOPATH/bin/mascut)
+export PATH=$PWD/bin:$PATH
+mascut help
+```
+
+The first transcription builds whisper.cpp and downloads the `base.en` model (~150 MB) into
+`~/.cache/hyperframes`; the first render downloads a headless Chrome. Both happen once.
+
+API keys (all optional) go in env vars or a gitignored `.env`; see `.env.example`. Never paste them into chat.
+
+## Quick start (these exact steps were run on 2026-12-21)
+
+```bash
+# 1. A workspace for your videos, with the skill pack the agent reads (git-versioned).
+mascut skill install videos
+cd videos
+
+# 2. One command: narration + script → checked MP4 (uses the demo files in this repo).
+mascut make ../testdata/demo/narration.wav ../testdata/demo/script.txt --dir rust-demo --title "Rust in 20 seconds"
+#    → rust-demo/renders/rust-in-20-seconds.mp4, contact-sheet.png (one frame per beat), credits.md
+
+# 3. The agent's draft is frozen before you edit, so Mascut can learn from your changes.
+mascut plan freeze rust-demo
+#    ...edit rust-demo/plan.json (or use the GUI)...
+mascut plan validate rust-demo
+mascut render rust-demo
+mascut learn rust-demo            # approve or reject each proposed lesson (y/N)
+
+# 4. Media from licensed sources (Openverse and Wikimedia need no key).
+mascut assets search wikimedia "Rust programming language logo"
+mascut assets add "wikimedia:File:Rust programming language black logo.svg" --id rust-logo
+#    then use it in a beat: "visual": { "type": "image", "asset": "rust-logo" }
+
+# 5. Regression check of approved example plans.
+mascut golden .
+```
+
+With an agent: open the `videos` folder in Claude Code or Codex and ask for a video ("make a 30-second short about
+Go channels"). CLAUDE.md / AGENTS.md point it at `.claude/skills/mascut-video/SKILL.md`, which walks it through
+script → narration → plan → assets → validate → freeze → render.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
+| `mascut make <audio> <script>` | Narration + script → MP4 in one go |
+| `mascut voice [dir]` | Narration from script.txt (`espeak` free; `elevenlabs` asks before spending credits) |
+| `mascut audio <in> -o <out>` | Clean narration: -14 LUFS, de-esser, compressor, `--denoise`, `--tighten 0.6` |
+| `mascut transcribe [dir]` | Word timings with local whisper.cpp |
+| `mascut plan init\|sync\|freeze\|validate\|credits` | Work with plan.json |
+| `mascut build` / `preview` / `render` / `check` | Compile, open HyperFrames Studio, render + check frames and loudness |
+| `mascut assets providers\|search\|add\|list\|use` | Local media library with provenance |
+| `mascut skill install [ws]`, `mascut golden [ws]` | Skill pack, regression check |
+| `mascut learn [dir]` | Lessons from your corrections (`--propose --json`, `--apply keys` for agents/GUI) |
+| `mascut thumbnail`, `mascut themes` | Thumbnail PNG; list themes and caption styles |
+
+## Desktop app (optional)
+
+Fedora needs `sudo dnf install webkit2gtk4.1-devel gtk3-devel` and the Wails CLI
+(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4`). Then:
+
+```bash
+make gui                       # → gui/build/bin/mascut-gui
+./gui/build/bin/mascut-gui
+```
+
+It has a project overview, a theme + caption-style picker (writes plan.json), the lessons review screen and the
+app theme switcher. Preview and timeline editing stay in HyperFrames Studio.
+
+## Development
+
+```bash
+make check     # gofmt check, go vet, go test, Biome check on the GUI
+make fmt       # gofmt + Biome format
+make golden-update   # after an intended change to compiler output
+```
+
+Read `PLAN.md` (design), `DESIGNS.md` (patterns to follow), `DECISIONS.md` (every deviation from the brief, with reasons),
+`PROGRESS.md` (what was verified per milestone) and `SUMMARY.md`.

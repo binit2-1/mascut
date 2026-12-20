@@ -46,3 +46,18 @@
 - `mascut voice` with espeak works (free). ElevenLabs is implemented and unit-tested against a fake server (key redaction, request shape), but not called live: that spends credits, and no key is set.
 - Code-reveal and typography scenes were built in M2. Landscape 1920x1080 render checked: the stage sits above a bottom caption band. Landscape code is bumped to 54 px.
 - Extra: `mascut thumbnail` exports a frame.
+
+## M7: Desktop GUI (done, 2026-12-21)
+
+- Wails v2.17.4 + React 19 + Vite + TypeScript, Geist + Geist Mono, Phosphor icons, Biome (format + lint clean).
+- `make gui` builds `gui/build/bin/mascut-gui` (9.4 MB). I launched it on this machine's Wayland desktop: the window opened and auto-reopened the demo project (screenshot checked).
+- I checked the Style, Lessons and Settings screens in headless Chrome with bindings mocked from real `internal/gui` output, because I can't click inside a native Wayland window. That's how I found a crash: themes with no AA failures sent `null`, and the Style screen crashed. Fixed on both sides, with a test.
+- 8 themes, all pass the WCAG AA test (Latte needed two colour swaps, decision 21).
+- `internal/gui` tests: settings persist, style edits round-trip through plan.json, lessons are written only when approved.
+- Not verified by hand: clicking through the native window (folder dialog, Preview button). These are covered only by the Go service tests.
+
+## Final check (2026-12-21)
+
+- README quick start run verbatim in a fresh folder: skill install → make → freeze → edit → validate → render → learn --propose → assets search → golden. All passed.
+- Fixed during that run: Wikimedia search returned PDFs → non-visual files are filtered out.
+- `make check`: gofmt, vet, all Go tests and the Biome check pass.
