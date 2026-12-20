@@ -48,7 +48,7 @@ type layout struct {
 func layoutFor(p *plan.Plan) layout {
 	if p.Format == "landscape" {
 		return layout{W: 1920, H: 1080, StageTop: 0, StageH: 820, CapTop: 840, CapH: 200,
-			Title: 120, Keyword: 140, EmojiBig: 260, CodeFont: 44, Side: 140}
+			Title: 120, Keyword: 140, EmojiBig: 260, CodeFont: 54, Side: 140}
 	}
 	return layout{W: 1080, H: 1920, StageTop: 120, StageH: 1000, CapTop: 1180, CapH: 300,
 		Title: 120, Keyword: 132, EmojiBig: 320, CodeFont: 44, Side: 72}

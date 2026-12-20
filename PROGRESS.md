@@ -26,3 +26,23 @@
 - Openverse search is limited to licenses that allow commercial use and modification. The validator warns on NC/ND.
 - Not tested live (no keys on this machine): Giphy, Unsplash, Pexels, Pixabay. Their response parsing is covered by unit tests with a fake server (Giphy, Openverse). yt-dlp download of a URL is not tested live, because I only download URLs that you supply.
 - Fixed while checking: small SVGs rendered tiny → images now fill the stage with `object-fit: contain`.
+
+## M4: Skill pack (done, 2026-12-21)
+
+- `mascut skill install ws` writes `.claude/skills/mascut-video/` (SKILL.md, references/style-guide.md, plan-schema.md, lessons.md, examples/rust-ownership.json) plus CLAUDE.md and AGENTS.md, then git-inits and commits the workspace.
+- A second install keeps every existing file. `--upgrade` refreshes only the style guide and schema, never lessons, SKILL.md or examples (tested).
+- `mascut golden ws`: the example validates and compiles (0 warnings).
+
+## M5: Learning loop (done, 2026-12-21)
+
+- Live run on the demo: I froze the draft, made 3 human-style edits (hook image→keyword, shorter keyword, added an overlay), then ran `mascut learn` in a real pseudo-terminal. It showed 3 changes and 3 lessons, each with a diff. I approved 2 and rejected 1, and saved a golden. lessons.md holds exactly the 2 approved lessons, and the workspace git has the commit "mascut learn rust: 2 lesson(s), 0 promotion(s), golden rust.json".
+- Lessons approved 3 times are offered for promotion into SKILL.md (unit-tested). Re-running learn on the same draft/final pair is a no-op unless `--again`.
+- `--propose --json` / `--apply keys` are there for agents and the GUI.
+- Bug caught by tests: evidence for removed beats showed the visual type instead of the sentence. Fixed.
+
+## M6: Audio, voice, scenes (done, 2026-12-21)
+
+- `mascut audio`: highpass, optional denoise, optional pause tightening, de-esser, compressor + limiter, two-pass loudnorm. A real ElevenLabs-like clean signal lands at -14 ±0.5 (unit test on a tone). espeak's very peaky output reaches -14.4 to -15.3 LUFS. That's inside the check window, but I'm noting it.
+- `mascut voice` with espeak works (free). ElevenLabs is implemented and unit-tested against a fake server (key redaction, request shape), but not called live: that spends credits, and no key is set.
+- Code-reveal and typography scenes were built in M2. Landscape 1920x1080 render checked: the stage sits above a bottom caption band. Landscape code is bumped to 54 px.
+- Extra: `mascut thumbnail` exports a frame.
