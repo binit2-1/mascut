@@ -18,9 +18,11 @@ func codeScene(scope, stage string, L layout, v plan.Visual, dur float64) (css, 
 	for _, n := range v.Highlight {
 		hl[n] = true
 	}
+	// Largest font that fits the longest line (mono glyphs are ~0.6em wide).
+	avail := float64(L.W - 2*L.Side - 80)
 	font := L.CodeFont
-	if longest(lines) > 34 && L.W < 1200 {
-		font = max(22, font*34/longest(lines))
+	if n := longest(lines); n > 0 {
+		font = max(22, min(font, int(avail/(0.6*float64(n)))))
 	}
 	css = stage + fmt.Sprintf(`
       %[1]s .card { width: 100%%; background: var(--bg-elevated); border: 2px solid var(--border); border-radius: 28px; overflow: hidden; text-align: left; box-shadow: 0 40px 80px rgba(0,0,0,0.45); }

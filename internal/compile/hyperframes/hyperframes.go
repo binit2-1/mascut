@@ -48,10 +48,10 @@ type layout struct {
 func layoutFor(p *plan.Plan) layout {
 	if p.Format == "landscape" {
 		return layout{W: 1920, H: 1080, StageTop: 0, StageH: 820, CapTop: 840, CapH: 200,
-			Title: 120, Keyword: 140, EmojiBig: 260, CodeFont: 36, Side: 140}
+			Title: 120, Keyword: 140, EmojiBig: 260, CodeFont: 44, Side: 140}
 	}
 	return layout{W: 1080, H: 1920, StageTop: 120, StageH: 1000, CapTop: 1180, CapH: 300,
-		Title: 120, Keyword: 132, EmojiBig: 320, CodeFont: 34, Side: 72}
+		Title: 120, Keyword: 132, EmojiBig: 320, CodeFont: 44, Side: 72}
 }
 
 // Compile produces the project files for in.
@@ -290,7 +290,7 @@ func captionsComp(in Input, L layout, dur float64) string {
 	css := fmt.Sprintf(`      %[1]s .band { position: absolute; left: %[2]dpx; right: %[2]dpx; top: %[3]dpx; height: %[4]dpx; display: flex; align-items: center; justify-content: center; }
       %[1]s .line { position: absolute; max-width: 100%%; text-align: center; opacity: 0; font-family: var(--font-body);
         font-size: %[5]dpx; font-weight: %[6]d; line-height: 1.12; color: %[7]s; text-transform: %[8]s; %[9]s %[10]s }
-      %[1]s .w { display: inline-block; margin: 0 0.1em; transform-origin: 50%% 60%%; }`,
+      %[1]s .w { display: inline-block; margin: 0 0.04em; transform-origin: 50%% 60%%; }`,
 		scope, L.Side/2, L.CapTop, L.CapH, cs.FontSize, cs.FontWeight, t.Color(cs.Fill), transform, stroke, box)
 	var body, js strings.Builder
 	body.WriteString(`    <div class="band">`)

@@ -7,7 +7,9 @@ import (
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
-func w(text string, s, e float64) transcript.Word { return transcript.Word{Text: text, Start: s, End: e} }
+func w(text string, s, e float64) transcript.Word {
+	return transcript.Word{Text: text, Start: s, End: e}
+}
 
 func TestWordsCorrectsMisheardWords(t *testing.T) {
 	heard := []transcript.Word{w("the", 0, .2), w("moral", .2, .5), w("checker", .5, 1)}
