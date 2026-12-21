@@ -2,8 +2,11 @@
 // mounted at full size and scaled down to fit. Click selects what is under
 // the pointer; drag moves an overlay; the corner handle resizes it;
 // double-click edits text in place. Every change is one edit through Go.
+
 import { SquaresFour } from "@phosphor-icons/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText } from "../lib/api";
 import { type EditInput, lookup, type PPlan, type Ref, refKey } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
@@ -382,7 +385,9 @@ export default function Player({
   // Space plays and pauses (unless typing in a field).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
+      const target = e.target as HTMLElement;
+      if (e.defaultPrevented || target.closest("[role=menu], [role=tablist]")) return;
+      const tag = target.tagName;
       if (e.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         e.preventDefault();
         toggle();
@@ -443,9 +448,8 @@ export default function Player({
           {snapLines.x && <div className="pm-snap pm-snap-x" />}
           {snapLines.y && <div className="pm-snap pm-snap-y" />}
           {editing && (
-            <textarea
+            <Textarea
               className="pm-edit"
-              // biome-ignore lint/a11y/noAutofocus: editing starts on double-click
               autoFocus
               style={{ ...editing.box, minWidth: 160, minHeight: 40 }}
               value={editing.value}
@@ -475,16 +479,18 @@ export default function Player({
             />
           )}
         </div>
-        <button
+        <Button
           type="button"
-          className="btn icon player-guides"
+          variant="outline"
+          size="icon-sm"
+          className="player-guides"
           aria-pressed={guides}
           onClick={() => setGuides((g) => !g)}
           title="Safe-area guides"
           aria-label="Safe-area guides"
         >
           <SquaresFour size={16} weight={guides ? "bold" : "regular"} />
-        </button>
+        </Button>
       </div>
     </section>
   );

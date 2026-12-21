@@ -4,6 +4,7 @@
 // the selection, = / - / \ zoom, M marker. Drag a block to move it, its
 // edges to trim, the line between beats to retime them. Snaps to spoken
 // words, cuts, markers and the playhead (hold Shift while dragging to stop).
+
 import {
   ArrowsInLineHorizontal,
   Cursor,
@@ -19,6 +20,15 @@ import {
   SpeakerSlash,
 } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { Separator } from "@/components/ui/separator";
 import type { gui, transcript, validate } from "../lib/api";
 import { copyOf, type EditInput, type Item, type PPlan, type Ref, refKey, sameRef } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
@@ -49,7 +59,7 @@ type Props = {
 
 type Mode = "move" | "start" | "end";
 type Drag = { item: Item; mode: Mode; x0: number; moved: boolean; start: number; end: number; copy: boolean };
-type Menu = { x: number; y: number; t: number; item: Item | null };
+type Menu = { t: number; item: Item | null };
 type EdgeDrag = { beat: string; x0: number; t0: number; t: number; moved: boolean };
 
 const ROW = 30;
@@ -241,6 +251,7 @@ export default function Timeline(p: Props) {
 
   // ---- scrubbing on the ruler ----
   const onRulerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
     capture(e);
     setScrubbing(true);
     p.onSeek(tAt(e.clientX));
@@ -250,7 +261,9 @@ export default function Timeline(p: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: fit reads the current size
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
+      const target = e.target as HTMLElement;
+      if (e.defaultPrevented || target.closest("[role=menu], [role=tablist]")) return;
+      const tag = target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey)
         return;
       const k = e.key.toLowerCase();
@@ -260,17 +273,14 @@ export default function Timeline(p: Props) {
       else if (k === "=" || k === "+") setPps((v) => Math.min(800, v * 1.5));
       else if (k === "-") setPps((v) => Math.max(4, v / 1.5));
       else if (k === "\\") fit();
-      else if (k === "escape") setMenu(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const openMenu = (e: React.MouseEvent, item: Item | null) => {
-    e.preventDefault();
     if (item && !p.selected.some((r) => sameRef(r, item.ref))) p.onSelect(item.ref);
-    const host = (e.currentTarget as HTMLElement).closest(".tl")?.getBoundingClientRect();
-    setMenu({ x: e.clientX - (host?.left ?? 0), y: e.clientY - (host?.top ?? 0), t: tAt(e.clientX), item });
+    setMenu({ t: e.clientX ? tAt(e.clientX) : p.playhead.time, item });
   };
   const menuItems = (m: Menu): [string, () => void][] => {
     const sel = p.items.filter((it) => p.selected.some((r) => sameRef(r, it.ref)));
@@ -381,80 +391,87 @@ export default function Timeline(p: Props) {
   return (
     <div className="tl">
       <div className="tl-bar">
-        <button
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           onClick={p.onToggle}
           title="Play / pause (Space)"
           aria-label={p.playing ? "Pause" : "Play"}
         >
           {p.playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
-        </button>
+        </Button>
         <span className="timecode tl-time">
           <span ref={timecode} role="timer" aria-label="Playhead time">
             {clock(p.playhead.time)}
           </span>{" "}
           / {clock(p.duration)}
         </span>
-        <span className="bar-sep" />
-        <button
+        <Separator orientation="vertical" className="bar-sep" />
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           aria-pressed={tool === "select"}
           title="Selection tool (V)"
           aria-label="Selection tool"
           onClick={() => setTool("select")}
         >
           <Cursor size={14} weight={tool === "select" ? "fill" : "regular"} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           aria-pressed={tool === "razor"}
           title="Razor tool (C): click a shot to cut it"
           aria-label="Razor tool"
           onClick={() => setTool("razor")}
         >
           <Knife size={14} weight={tool === "razor" ? "fill" : "regular"} />
-        </button>
-        <span className="bar-sep" />
-        <button
+        </Button>
+        <Separator orientation="vertical" className="bar-sep" />
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           title="Zoom out (-)"
           aria-label="Zoom out"
           onClick={() => setPps((v) => Math.max(4, v / 1.5))}
         >
           <MagnifyingGlassMinus size={14} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           title="Fit the whole video (\)"
           aria-label="Fit"
           onClick={fit}
         >
           <ArrowsInLineHorizontal size={14} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           title="Zoom in (=)"
           aria-label="Zoom in"
           onClick={() => setPps((v) => Math.min(800, v * 1.5))}
         >
           <MagnifyingGlassPlus size={14} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           aria-pressed={snap}
           title="Snapping (S): to words, cuts, markers and the playhead; hold Shift while dragging to override"
           aria-label="Snapping"
           onClick={() => setSnap((v) => !v)}
         >
           <MagnetStraight size={14} weight={snap ? "fill" : "regular"} />
-        </button>
+        </Button>
         <span className="muted tl-hint">
           V select · C razor · Ctrl+K cut at playhead · Alt-drag duplicate · Shift-click multi-select · M
           marker · right-click for more
@@ -474,7 +491,8 @@ export default function Timeline(p: Props) {
               >
                 <span>{t.label}</span>
                 {key && (
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
                     className="tl-toggle"
                     aria-pressed={off}
@@ -500,185 +518,188 @@ export default function Timeline(p: Props) {
                     ) : (
                       <SpeakerHigh size={12} />
                     )}
-                  </button>
+                  </Button>
                 )}
               </div>
             );
           })}
         </div>
         <div className="tl-scroll" ref={scroll}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: the razor line follows the pointer */}
-          <div
-            className={`tl-canvas ${tool === "razor" ? "tl-razor" : ""}`}
-            style={{ width, height }}
-            onPointerMove={(e) => tool === "razor" && setRazorX(snapTo(tAt(e.clientX), e.shiftKey) * pps)}
-            onDragOver={(e) => {
-              if (!e.dataTransfer.types.includes(mediaDragType)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "copy";
+          <ContextMenu
+            onOpenChange={(open) => {
+              if (!open) setMenu(null);
             }}
-            onDrop={(e) => {
-              const id = e.dataTransfer.getData(mediaDragType);
-              if (!id) return;
-              e.preventDefault();
-              const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-              const edit = mediaEdit(
-                p.plan,
-                id,
-                snapTo(tAt(e.clientX), e.shiftKey),
-                y >= top.overlays && y < top.sfx,
-              );
-              if (edit) p.onEdit(edit);
-            }}
-            onPointerLeave={() => setRazorX(null)}
-            onPointerDown={(e) => {
-              if (e.button === 0 && e.target === e.currentTarget) {
-                setMenu(null);
-                p.onSelect(null);
-              }
-            }}
-            onContextMenu={(e) => e.target === e.currentTarget && openMenu(e, null)}
           >
-            <div
-              className="tl-ruler"
-              onPointerDown={onRulerDown}
-              onPointerMove={(e) => scrubbing && p.onSeek(tAt(e.clientX))}
-              onPointerUp={() => setScrubbing(false)}
-            >
-              {ticks.map((t) => (
-                <span key={t} className="tl-tick" style={{ left: t * pps }}>
-                  {step < 1
-                    ? t.toFixed(step < 0.5 ? 2 : 1)
-                    : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`}
-                </span>
-              ))}
-            </div>
-            {p.plan.beats.map((b, i) => {
-              const live =
-                edge && (edge.beat === b.id || p.plan.beats[i + 1]?.id === edge.beat) ? edge : null;
-              const s = live && edge?.beat === b.id ? live.t : b.start;
-              const e = live && p.plan.beats[i + 1]?.id === edge?.beat ? live.t : b.end;
-              const warns = warned.get(b.id);
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  className="tl-beat"
-                  aria-pressed={p.selection?.kind === "beat" && p.selection.beat === b.id}
-                  style={{
-                    left: s * pps,
-                    width: Math.max(2, (e - s) * pps - 1),
-                    top: top.beats + 3,
-                    height: ROW - 6,
-                  }}
-                  title={`${b.id}: ${b.text}${b.locked ? "\n(hand-timed)" : ""}${warns ? `\n\n${warns.join("\n")}` : ""}`}
-                  onClick={() => p.onSelect({ beat: b.id, kind: "beat", index: 0 })}
-                >
-                  {warns && <span className="tl-warn" />}
-                  {b.locked && <span className="tl-lock">⏷</span>}
-                  {b.text}
-                </button>
-              );
-            })}
-            {p.plan.beats.slice(1).map((b) => {
-              const t = edge?.beat === b.id ? edge.t : b.start;
-              return (
-                <div
-                  key={`edge-${b.id}`}
-                  className="tl-edge"
-                  style={{ left: t * pps - 4, top: top.beats, height: top.sfx - top.beats }}
-                  title="Drag to retime the sentence boundary (marks both beats hand-timed)"
-                  onPointerDown={(e) => onEdgeDown(e, b.id, b.start)}
-                  onPointerMove={onEdgeMove}
-                  onPointerUp={onEdgeUp}
-                />
-              );
-            })}
-            {p.items.map((it) => (
-              // biome-ignore lint/a11y/noStaticElementInteractions: pointer editing; selection also works from the preview and keyboard
-              <div
-                key={refKey(it.ref)}
-                className={`tl-block tl-${it.track} t-${it.type}`}
-                data-selected={p.selected.some((r) => sameRef(r, it.ref)) || undefined}
-                data-primary={sameRef(p.selection, it.ref) || undefined}
-                data-hidden={
-                  (it.track === "overlays" && p.hidden.overlays) ||
-                  (it.track === "sfx" && p.hidden.sfx) ||
-                  undefined
+            <ContextMenuTrigger
+              className={`tl-canvas ${tool === "razor" ? "tl-razor" : ""}`}
+              style={{ width, height }}
+              onPointerMove={(e) => tool === "razor" && setRazorX(snapTo(tAt(e.clientX), e.shiftKey) * pps)}
+              onDragOver={(e) => {
+                if (!e.dataTransfer.types.includes(mediaDragType)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "copy";
+              }}
+              onDrop={(e) => {
+                const id = e.dataTransfer.getData(mediaDragType);
+                if (!id) return;
+                e.preventDefault();
+                const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+                const edit = mediaEdit(
+                  p.plan,
+                  id,
+                  snapTo(tAt(e.clientX), e.shiftKey),
+                  y >= top.overlays && y < top.sfx,
+                );
+                if (edit) p.onEdit(edit);
+              }}
+              onPointerLeave={() => setRazorX(null)}
+              onPointerDown={(e) => {
+                if (e.button === 0 && e.target === e.currentTarget) {
+                  setMenu(null);
+                  p.onSelect(null);
                 }
-                onContextMenu={(e) => openMenu(e, it)}
-                style={blockStyle(it)}
-                title={`${it.type}: ${it.label}`}
-                onPointerDown={(e) => onBlockDown(e, it)}
-                onPointerMove={onBlockMove}
-                onPointerUp={onBlockUp}
-              >
-                <span className="tl-type">{it.type}</span>
-                <span className="tl-label">{it.label}</span>
-              </div>
-            ))}
-            <canvas
-              ref={wave}
-              className="tl-wave"
-              style={{ top: top.voice + 4, width: Math.min(width, 32000), height: 40 }}
-            />
-            {showWords &&
-              (p.voice?.words ?? []).map((w: transcript.Word) => (
-                <span
-                  key={`${w.start}-${w.text}`}
-                  className="tl-word"
-                  style={{
-                    left: w.start * pps,
-                    top: top.voice - 1,
-                    maxWidth: Math.max(8, (w.end - w.start) * pps + 30),
-                  }}
-                >
-                  {w.text}
-                </span>
-              ))}
-            {(p.plan.markers ?? []).map((m, i) => (
-              <button
-                key={`m-${m.t}-${m.note ?? ""}`}
-                type="button"
-                className="tl-marker"
-                aria-pressed={p.selection?.kind === "marker" && p.selection.index === i}
-                style={{ left: m.t * pps - 6 }}
-                title={m.note ? `Marker: ${m.note}` : "Marker (click to edit its note)"}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => {
-                  p.onSeek(m.t);
-                  p.onSelect({ beat: "", kind: "marker", index: i });
-                }}
-              />
-            ))}
-            {razorX !== null && <div className="tl-razorline" style={{ left: razorX, height }} />}
-            {drag?.moved && (
-              <div
-                className="tl-ghostline"
-                style={{ left: (drag.mode === "end" ? drag.end : drag.start) * pps, height }}
-              />
-            )}
-            <div ref={head} className="tl-playhead" style={{ height }} />
-          </div>
-        </div>
-      </div>
-      {menu && (
-        <div className="tl-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-          {menuItems(menu).map(([label, run]) => (
-            <button
-              key={label}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu(null);
-                run();
+              }}
+              onContextMenu={(e) => {
+                if (!(e.target instanceof Element) || !e.target.closest(".tl-block")) openMenu(e, null);
               }}
             >
-              {label}
-            </button>
-          ))}
+              <div
+                className="tl-ruler"
+                onPointerDown={onRulerDown}
+                onPointerMove={(e) => scrubbing && p.onSeek(tAt(e.clientX))}
+                onPointerUp={() => setScrubbing(false)}
+                onPointerCancel={() => setScrubbing(false)}
+              >
+                {ticks.map((t) => (
+                  <span key={t} className="tl-tick" style={{ left: t * pps }}>
+                    {step < 1
+                      ? t.toFixed(step < 0.5 ? 2 : 1)
+                      : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`}
+                  </span>
+                ))}
+              </div>
+              {p.plan.beats.map((b, i) => {
+                const live =
+                  edge && (edge.beat === b.id || p.plan.beats[i + 1]?.id === edge.beat) ? edge : null;
+                const s = live && edge?.beat === b.id ? live.t : b.start;
+                const e = live && p.plan.beats[i + 1]?.id === edge?.beat ? live.t : b.end;
+                const warns = warned.get(b.id);
+                return (
+                  <Button
+                    variant="ghost"
+                    key={b.id}
+                    type="button"
+                    className="tl-beat"
+                    aria-pressed={p.selection?.kind === "beat" && p.selection.beat === b.id}
+                    style={{
+                      left: s * pps,
+                      width: Math.max(2, (e - s) * pps - 1),
+                      top: top.beats + 3,
+                      height: ROW - 6,
+                    }}
+                    title={`${b.id}: ${b.text}${b.locked ? "\n(hand-timed)" : ""}${warns ? `\n\n${warns.join("\n")}` : ""}`}
+                    onClick={() => p.onSelect({ beat: b.id, kind: "beat", index: 0 })}
+                  >
+                    {warns && <span className="tl-warn" />}
+                    {b.locked && <span className="tl-lock">⏷</span>}
+                    {b.text}
+                  </Button>
+                );
+              })}
+              {p.plan.beats.slice(1).map((b) => {
+                const t = edge?.beat === b.id ? edge.t : b.start;
+                return (
+                  <div
+                    key={`edge-${b.id}`}
+                    className="tl-edge"
+                    style={{ left: t * pps - 4, top: top.beats, height: top.sfx - top.beats }}
+                    title="Drag to retime the sentence boundary (marks both beats hand-timed)"
+                    onPointerDown={(e) => onEdgeDown(e, b.id, b.start)}
+                    onPointerMove={onEdgeMove}
+                    onPointerUp={onEdgeUp}
+                  />
+                );
+              })}
+              {p.items.map((it) => (
+                // biome-ignore lint/a11y/noStaticElementInteractions: pointer editing; selection also works from the preview and keyboard
+                <div
+                  key={refKey(it.ref)}
+                  className={`tl-block tl-${it.track} t-${it.type}`}
+                  data-selected={p.selected.some((r) => sameRef(r, it.ref)) || undefined}
+                  data-primary={sameRef(p.selection, it.ref) || undefined}
+                  data-hidden={
+                    (it.track === "overlays" && p.hidden.overlays) ||
+                    (it.track === "sfx" && p.hidden.sfx) ||
+                    undefined
+                  }
+                  onContextMenu={(e) => openMenu(e, it)}
+                  style={blockStyle(it)}
+                  title={`${it.type}: ${it.label}`}
+                  onPointerDown={(e) => onBlockDown(e, it)}
+                  onPointerMove={onBlockMove}
+                  onPointerUp={onBlockUp}
+                >
+                  <span className="tl-type">{it.type}</span>
+                  <span className="tl-label">{it.label}</span>
+                </div>
+              ))}
+              <canvas
+                ref={wave}
+                className="tl-wave"
+                style={{ top: top.voice + 4, width: Math.min(width, 32000), height: 40 }}
+              />
+              {showWords &&
+                (p.voice?.words ?? []).map((w: transcript.Word) => (
+                  <span
+                    key={`${w.start}-${w.text}`}
+                    className="tl-word"
+                    style={{
+                      left: w.start * pps,
+                      top: top.voice - 1,
+                      maxWidth: Math.max(8, (w.end - w.start) * pps + 30),
+                    }}
+                  >
+                    {w.text}
+                  </span>
+                ))}
+              {(p.plan.markers ?? []).map((m, i) => (
+                <Button
+                  variant="ghost"
+                  key={`m-${m.t}-${m.note ?? ""}`}
+                  type="button"
+                  className="tl-marker"
+                  aria-pressed={p.selection?.kind === "marker" && p.selection.index === i}
+                  style={{ left: m.t * pps - 6 }}
+                  title={m.note ? `Marker: ${m.note}` : "Marker (click to edit its note)"}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => {
+                    p.onSeek(m.t);
+                    p.onSelect({ beat: "", kind: "marker", index: i });
+                  }}
+                />
+              ))}
+              {razorX !== null && <div className="tl-razorline" style={{ left: razorX, height }} />}
+              {drag?.moved && (
+                <div
+                  className="tl-ghostline"
+                  style={{ left: (drag.mode === "end" ? drag.end : drag.start) * pps, height }}
+                />
+              )}
+              <div ref={head} className="tl-playhead" style={{ height }} />
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              <ContextMenuGroup>
+                {menu &&
+                  menuItems(menu).map(([label, run]) => (
+                    <ContextMenuItem key={label} onClick={run}>
+                      {label}
+                    </ContextMenuItem>
+                  ))}
+              </ContextMenuGroup>
+            </ContextMenuContent>
+          </ContextMenu>
         </div>
-      )}
+      </div>
     </div>
   );
 }

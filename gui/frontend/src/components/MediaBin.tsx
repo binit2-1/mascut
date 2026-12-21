@@ -1,5 +1,7 @@
 import { FilmStrip, Image as ImageIcon, MusicNote, Plus, Stack } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { EditInput, PPlan } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 
@@ -50,11 +52,11 @@ export default function MediaBin({
     <section className="bin file-drop-target" aria-label="Project media">
       <div className="bin-head">
         <strong>Project media</strong>
-        <button type="button" className="btn tiny" disabled={importing} onClick={onImport}>
+        <Button type="button" variant="outline" size="xs" disabled={importing} onClick={onImport}>
           <Plus size={14} /> {importing ? "Importing…" : "Import"}
-        </button>
+        </Button>
       </div>
-      <input
+      <Input
         className="bin-search"
         type="search"
         aria-label="Search project media"
@@ -97,27 +99,29 @@ export default function MediaBin({
                 {id}
               </span>
               {audio ? (
-                <button type="button" className="btn tiny" onClick={() => onMusic(id)}>
+                <Button type="button" variant="outline" size="xs" onClick={() => onMusic(id)}>
                   Music
-                </button>
+                </Button>
               ) : (
                 <>
-                  <button
+                  <Button
                     type="button"
-                    className="btn tiny"
+                    variant="outline"
+                    size="xs"
                     title="Add a shot at the playhead"
                     onClick={() => insert(id, false)}
                   >
                     Shot
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn tiny"
+                    variant="outline"
+                    size="xs"
                     aria-label="Add an overlay at the playhead"
                     onClick={() => insert(id, true)}
                   >
                     <Stack size={13} />
-                  </button>
+                  </Button>
                 </>
               )}
             </li>

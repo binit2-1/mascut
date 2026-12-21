@@ -98,5 +98,8 @@ make fmt       # gofmt + Biome format
 make golden-update   # after an intended change to compiler output
 ```
 
+The desktop UI uses local shadcn components under `gui/frontend/src/components/ui`.
+Run `pnpm dlx shadcn@latest add <component>` from `gui/frontend` to add another component.
+
 Read `PLAN.md` (design), `DESIGNS.md` (patterns to follow), `DECISIONS.md` (every deviation from the brief, with reasons),
 `PROGRESS.md` (what was verified per milestone) and `SUMMARY.md`.

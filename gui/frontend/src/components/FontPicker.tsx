@@ -1,5 +1,8 @@
 import { Plus } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { errorText } from "../lib/api";
 import type { FontLibrary } from "../lib/editor";
 
@@ -20,6 +23,7 @@ type Props = {
 };
 
 export default function FontPicker({ value, fonts, onChange, onImport }: Props) {
+  const id = useId();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const run = async (change: () => Promise<void>) => {
@@ -38,9 +42,10 @@ export default function FontPicker({ value, fonts, onChange, onImport }: Props) 
   return (
     <div className="font-picker">
       <div className="font-picker-controls">
-        <label>
+        <Label htmlFor={id}>
           <span>Font family</span>
-          <select
+          <NativeSelect
+            id={id}
             value={value}
             disabled={loading}
             onChange={(e) => {
@@ -48,29 +53,35 @@ export default function FontPicker({ value, fonts, onChange, onImport }: Props) 
               void run(() => onChange(id));
             }}
           >
-            <option value="">Default font</option>
-            {!known && <option value={value}>{value} (missing)</option>}
-            <optgroup label="Bundled fonts">
+            <NativeSelectOption value="">Default font</NativeSelectOption>
+            {!known && <NativeSelectOption value={value}>{value} (missing)</NativeSelectOption>}
+            <NativeSelectOptGroup label="Bundled fonts">
               {bundled.map(([id, family]) => (
-                <option key={id} value={id}>
+                <NativeSelectOption key={id} value={id}>
                   {family}
-                </option>
+                </NativeSelectOption>
               ))}
-            </optgroup>
+            </NativeSelectOptGroup>
             {imported.length > 0 && (
-              <optgroup label="Project fonts">
+              <NativeSelectOptGroup label="Project fonts">
                 {imported.map(([id, font]) => (
-                  <option key={id} value={id}>
+                  <NativeSelectOption key={id} value={id}>
                     {font.family}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </optgroup>
+              </NativeSelectOptGroup>
             )}
-          </select>
-        </label>
-        <button type="button" className="btn" disabled={loading} onClick={() => void run(onImport)}>
+          </NativeSelect>
+        </Label>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={loading}
+          onClick={() => void run(onImport)}
+        >
           <Plus size={14} /> Add font
-        </button>
+        </Button>
       </div>
       {error && (
         <p className="muted" role="status">

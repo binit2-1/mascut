@@ -1,6 +1,7 @@
 // The editor: media bin | preview | inspector and chat, with the timeline
 // below. Every change goes through Go (plan.json stays the source of truth),
 // and changes made by an agent show up live.
+
 import {
   ArrowClockwise,
   ArrowUUpLeft,
@@ -14,6 +15,13 @@ import {
   TextT,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EventsOn, OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
 import AgentPanel from "../components/AgentPanel";
 import Inspector from "../components/Inspector";
@@ -153,7 +161,9 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   // Keyboard, Premiere's keys where it has them.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
+      const target = e.target as HTMLElement;
+      if (e.defaultPrevented || target.closest("[role=menu], [role=tablist]")) return;
+      const tag = target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const time = playhead.time;
       const k = e.key.toLowerCase();
@@ -268,37 +278,44 @@ export default function EditorView({ project, formats, onChanged }: Props) {
         <strong className="title" title={project.title}>
           {project.title}
         </strong>
-        <select value={project.format} onChange={(e) => changeFormat(e.target.value)} aria-label="Video size">
+        <NativeSelect
+          value={project.format}
+          onChange={(e) => changeFormat(e.target.value)}
+          aria-label="Video size"
+        >
           {formats.map((f) => (
-            <option key={f.id} value={f.id}>
+            <NativeSelectOption key={f.id} value={f.id}>
               {f.name} · {f.for}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <button
+        </NativeSelect>
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           onClick={() => void undo()}
           disabled={!ed.canUndo}
           title="Undo (Ctrl+Z)"
           aria-label="Undo"
         >
           <ArrowUUpLeft size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           onClick={() => void redo()}
           disabled={!ed.canRedo}
           title="Redo (Ctrl+Shift+Z)"
           aria-label="Redo"
         >
           <ArrowUUpRight size={16} />
-        </button>
-        <span className="bar-sep" />
-        <button
+        </Button>
+        <Separator orientation="vertical" className="bar-sep" />
+        <Button
           type="button"
-          className="btn"
+          variant="outline"
+          size="sm"
           disabled={!ed.doc}
           title="Add a big kinetic word at the playhead"
           onClick={() =>
@@ -311,10 +328,11 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           }
         >
           <TextT size={16} /> Text
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn"
+          variant="outline"
+          size="sm"
           disabled={!ed.doc}
           title="Add a sticker at the playhead"
           onClick={() =>
@@ -327,70 +345,86 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           }
         >
           <Sticker size={16} /> Sticker
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn"
+          variant="outline"
+          size="sm"
           disabled={!ed.doc}
           title="Add a sound effect at the playhead"
           onClick={() => apply({ op: "insert", start: playhead.time, sfx: { at: 0, sound: "whoosh" } })}
         >
           <MusicNote size={16} /> Sound
-        </button>
-        <span className="bar-sep" />
-        <button
+        </Button>
+        <Separator orientation="vertical" className="bar-sep" />
+        <Button
           type="button"
-          className="btn icon"
+          variant="ghost"
+          size="icon-sm"
           onClick={() => ed.load()}
           title="Reload plan.json"
           aria-label="Reload"
         >
           <ArrowClockwise size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn"
+          variant="outline"
+          size="sm"
           aria-pressed={showSetup || empty}
           disabled={empty}
           onClick={() => setShowSetup((v) => !v)}
         >
           <Notepad size={16} /> Script & voice
-        </button>
+        </Button>
         <div className="spacer" />
         {exporting ? (
-          <span className="export-progress">
+          <div className="export-progress">
             Exporting {Math.floor((exporting.done * 100) / Math.max(exporting.total, 1))}%
-            <progress value={exporting.done} max={exporting.total} />
-            <button type="button" className="btn" onClick={() => Api.CancelExport()}>
+            <Progress
+              aria-label="Export progress"
+              value={Math.min(100, (exporting.done * 100) / Math.max(1, exporting.total))}
+              className="w-28"
+            />
+            <Button type="button" variant="outline" size="sm" onClick={() => Api.CancelExport()}>
               Cancel
-            </button>
-          </span>
+            </Button>
+          </div>
         ) : (
           <div className="export-actions">
-            <select aria-label="Export quality" value={quality} onChange={(e) => setQuality(e.target.value)}>
-              <option value="draft">Draft</option>
-              <option value="final">Final</option>
-            </select>
-            <button type="button" className="btn primary" onClick={exportVideo} disabled={!ed.doc}>
+            <NativeSelect
+              aria-label="Export quality"
+              value={quality}
+              onChange={(e) => setQuality(e.target.value)}
+            >
+              <NativeSelectOption value="draft">Draft</NativeSelectOption>
+              <NativeSelectOption value="final">Final</NativeSelectOption>
+            </NativeSelect>
+            <Button type="button" size="sm" onClick={exportVideo} disabled={!ed.doc}>
               <Export size={16} /> Export
-            </button>
+            </Button>
           </div>
         )}
       </div>
       {ed.error && (
         <div className="notice error">
           {ed.error}{" "}
-          <button type="button" className="link" onClick={() => ed.setError("")}>
+          <Button type="button" variant="link" className="text-wrap px-0" onClick={() => ed.setError("")}>
             Dismiss
-          </button>
+          </Button>
         </div>
       )}
       {result && (
         <p className="notice ok">
           Saved <code>{result}</code>{" "}
-          <button type="button" className="link" onClick={() => Api.RevealFile(result)}>
+          <Button
+            type="button"
+            variant="link"
+            className="text-wrap px-0"
+            onClick={() => Api.RevealFile(result)}
+          >
             Show in folder
-          </button>
+          </Button>
         </p>
       )}
       {(empty || showSetup) && (
@@ -434,34 +468,25 @@ export default function EditorView({ project, formats, onChanged }: Props) {
               onEdit={(e) => void apply(e)}
             />
             <Splitter dir="x" size={sideW} onSize={setSideW} invert />
-            <aside className="side">
-              <div className="side-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={side === "inspect"}
-                  onClick={() => setSide("inspect")}
-                >
-                  <SlidersHorizontal size={14} /> Inspector
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={side === "audio"}
-                  onClick={() => setSide("audio")}
-                >
-                  <MusicNote size={14} /> Audio
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={side === "chat"}
-                  onClick={() => setSide("chat")}
-                >
-                  <ChatCircleDots size={14} /> Agent
-                </button>
-              </div>
-              {side === "inspect" ? (
+            <Tabs
+              className="side"
+              value={side}
+              onValueChange={(value) => {
+                if (value === "inspect" || value === "audio" || value === "chat") setSide(value);
+              }}
+            >
+              <TabsList variant="line" className="side-tabs" aria-label="Editor panels">
+                <TabsTrigger value="inspect">
+                  <SlidersHorizontal /> Inspector
+                </TabsTrigger>
+                <TabsTrigger value="audio">
+                  <MusicNote /> Audio
+                </TabsTrigger>
+                <TabsTrigger value="chat">
+                  <ChatCircleDots /> Agent
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="inspect" className="side-panel">
                 <Inspector
                   plan={ed.plan}
                   selection={selection}
@@ -476,24 +501,26 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                   playhead={playhead}
                   onEdit={apply}
                 />
-              ) : side === "audio" ? (
+              </TabsContent>
+              <TabsContent value="audio" className="side-panel">
                 <div className="insp mixer">
-                  <label>
+                  <Label htmlFor="mixer-music">
                     Music
-                    <select
+                    <NativeSelect
+                      id="mixer-music"
                       value={ed.plan.audio?.music ?? ""}
                       onChange={(e) => void apply({ op: "mix", field: "music", value: e.target.value })}
                     >
-                      <option value="">No music</option>
+                      <NativeSelectOption value="">No music</NativeSelectOption>
                       {Object.entries(ed.plan.assets ?? {})
                         .filter(([, a]) => a.kind === "audio")
                         .map(([id]) => (
-                          <option key={id} value={id}>
+                          <NativeSelectOption key={id} value={id}>
                             {id}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                    </select>
-                  </label>
+                    </NativeSelect>
+                  </Label>
                   {(
                     [
                       ["Narration", "narrationGain", 1],
@@ -501,9 +528,10 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                       ["Effects", "effectsGain", 0.45],
                     ] as const
                   ).map(([label, field, fallback]) => (
-                    <label key={field}>
+                    <Label key={field} htmlFor={`mixer-${field}`}>
                       {label} level (%)
-                      <input
+                      <Input
+                        id={`mixer-${field}`}
                         key={ed.plan?.audio?.[field] ?? fallback}
                         type="number"
                         min={0}
@@ -520,11 +548,11 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                             void apply({ op: "mix", field, value });
                         }}
                       />
-                    </label>
+                    </Label>
                   ))}
                 </div>
-              ) : null}
-              <div className="agent-host" hidden={side !== "chat"}>
+              </TabsContent>
+              <TabsContent value="chat" className="side-panel agent-host" keepMounted>
                 <AgentPanel
                   dir={dir}
                   playhead={playhead}
@@ -533,8 +561,8 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                   onSaved={accept}
                   onSeek={seek}
                 />
-              </div>
-            </aside>
+              </TabsContent>
+            </Tabs>
           </div>
           <Splitter dir="y" size={tlH} onSize={setTlH} invert />
           <Timeline

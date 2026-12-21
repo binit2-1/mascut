@@ -85,6 +85,7 @@ pre {
   color: var(--accent);
 }
 .nav {
+  justify-content: flex-start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -133,34 +134,6 @@ pre {
   margin-bottom: 20px;
 }
 
-button.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color var(--speed),
-    background var(--speed);
-}
-button.btn:hover {
-  border-color: var(--accent);
-}
-button.btn.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-button.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -184,6 +157,9 @@ button.btn:disabled {
   padding: 12px;
 }
 button.card {
+  display: block;
+  height: auto;
+  white-space: normal;
   text-align: left;
   color: inherit;
   font: inherit;
@@ -402,9 +378,14 @@ dl.facts dd {
 }
 
 /* ---- Form fields ---- */
-input,
-select,
 textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
+}
+input:not([data-slot]),
+select:not([data-slot]),
+textarea:not([data-slot]) {
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -438,13 +419,6 @@ textarea {
   direction: rtl; /* keep the end of long paths visible */
   text-align: left;
 }
-button.btn.icon {
-  padding: 6px;
-}
-button.btn[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .new-project {
   display: flex;
   align-items: flex-end;
@@ -463,11 +437,6 @@ button.btn[aria-pressed="true"] {
 .new-project input {
   width: 320px;
 }
-textarea {
-  width: 100%;
-  resize: vertical;
-  line-height: 1.5;
-}
 .project-list {
   list-style: none;
   margin: 0;
@@ -485,6 +454,8 @@ textarea {
   border-top: 1px solid var(--border);
 }
 .project-row {
+  height: auto;
+  justify-content: stretch;
   flex: 1;
   display: grid;
   grid-template-columns: minmax(160px, 1.4fr) 1.2fr 0.8fr 2fr;
@@ -538,7 +509,7 @@ textarea {
 .editor-bar .title {
   margin-right: 8px;
 }
-.editor-bar select {
+.editor-bar [data-slot="native-select-wrapper"] {
   max-width: 240px;
 }
 .editor-bar .spacer {
@@ -599,14 +570,6 @@ textarea {
   border: 0;
   background: none;
 }
-button.link {
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-}
 
 /* ---- Script & voice steps -------------------------------------------- */
 .setup {
@@ -666,34 +629,18 @@ button.link {
   min-height: 0;
   background: var(--bg-elevated);
 }
+.side[data-slot="tabs"] {
+  gap: 0;
+}
 .side-tabs {
-  display: flex;
+  width: 100%;
+  min-height: 36px;
   border-bottom: 1px solid var(--border);
 }
-.side-tabs button {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.side-tabs button[aria-selected="true"] {
-  color: var(--fg);
-  border-bottom-color: var(--accent);
-}
-.btn.tiny {
-  padding: 2px 6px;
-  font-size: 12px;
-}
-.btn.danger:hover {
-  color: var(--danger);
+.side-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* ---- Inspector -------------------------------------------------------- */
@@ -846,7 +793,8 @@ button.link {
   top: 0;
   height: 22px;
   border-bottom: 1px solid var(--border);
-  cursor: text;
+  cursor: ew-resize;
+  touch-action: none;
 }
 .tl-tick {
   position: absolute;
@@ -861,6 +809,7 @@ button.link {
   pointer-events: none;
 }
 .tl-beat {
+  justify-content: flex-start;
   position: absolute;
   display: flex;
   align-items: center;
@@ -1130,6 +1079,8 @@ button.link {
   opacity: 0.5;
 }
 .tl-toggle {
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   padding: 2px;
   border: 0;
@@ -1182,30 +1133,6 @@ button.link {
 .tl-marker[aria-pressed="true"] {
   background: var(--accent);
 }
-.tl-menu {
-  position: absolute;
-  z-index: 20;
-  display: grid;
-  min-width: 170px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-.tl-menu button {
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.tl-menu button:hover {
-  background: var(--surface);
-}
 
 /* Editing workspace */
 .shell-editor {
@@ -1243,7 +1170,7 @@ button.link {
   max-width: clamp(90px, 20vw, 260px);
   font-size: 14px;
 }
-.editor-bar select {
+.editor-bar [data-slot="native-select-wrapper"] {
   max-width: 138px;
   text-overflow: ellipsis;
 }
@@ -1293,6 +1220,7 @@ button.link {
   --wails-drop-target: drop;
 }
 .bin-search {
+  width: calc(100% - 16px);
   margin: 8px;
   min-width: 0;
 }
@@ -1392,6 +1320,23 @@ button.link {
   min-width: 100px;
   gap: 4px;
 }
-.font-picker-controls select {
+.font-picker-controls [data-slot="native-select-wrapper"] {
   width: 100%;
+}
+
+[data-slot="button"],
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="native-select"] {
+  font-family: inherit;
+}
+[data-slot="button"][aria-pressed="true"]:not(.card, .tl-beat, .tl-marker) {
+  background: var(--surface);
+  color: var(--accent);
+}
+.insp-row [data-slot="native-select-wrapper"],
+.mixer [data-slot="native-select-wrapper"],
+.agent-panel [data-slot="native-select-wrapper"] {
+  width: 100%;
+  min-width: 0;
 }

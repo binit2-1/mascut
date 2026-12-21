@@ -1,5 +1,6 @@
 import { ClosedCaptioning, FilmSlate, FolderSimple, GearSix, MonitorPlay } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { applyTheme } from "./lib/theme";
 import CaptionsView from "./views/CaptionsView";
@@ -80,9 +81,10 @@ export default function App() {
           <FilmSlate size={20} weight="bold" /> <span>Mascut</span>
         </div>
         {tabs.map(({ id, label, icon: Icon }) => (
-          <button
+          <Button
             key={id}
             type="button"
+            variant="ghost"
             className="nav"
             aria-current={tab === id ? "page" : undefined}
             title={label}
@@ -90,7 +92,7 @@ export default function App() {
             onClick={() => setTab(id)}
           >
             <Icon size={16} weight={tab === id ? "bold" : "regular"} /> <span>{label}</span>
-          </button>
+          </Button>
         ))}
         <div className="spacer" />
         <div className="project-chip" title={project?.dir}>

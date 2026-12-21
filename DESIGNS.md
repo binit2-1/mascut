@@ -55,3 +55,4 @@ These are the rules the code and the UI follow. If you add something that breaks
 - Inspector timing fields use integer frames and convert to absolute project time. The caption editor uses seconds for individual word timing.
 - The Agent panel sends the current plan, playhead time, selected references, and an optional rendered frame to a local provider CLI. Review each change and jump to its time before applying the batch.
 - For supported text shots and overlays, show **Font family** in Inspector. Group bundled and project fonts in the picker, with **Add font** beside it. Captions have their own font control.
+- Shared desktop controls use local shadcn/ui primitives with Mascut’s theme tokens and Geist fonts. The timeline ruler uses a horizontal resize cursor to indicate dragging in either direction.

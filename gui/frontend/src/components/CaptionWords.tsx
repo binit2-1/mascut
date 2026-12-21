@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Api, errorText, type transcript } from "../lib/api";
 import type { Doc } from "../renderer";
 
@@ -72,7 +74,7 @@ export default function CaptionWords({ dir }: { dir: string }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: edits preserve the order of word slots
                 <tr key={i}>
                   <td>
-                    <input
+                    <Input
                       aria-label={`Word ${i + 1}`}
                       required
                       value={word.text}
@@ -80,7 +82,7 @@ export default function CaptionWords({ dir }: { dir: string }) {
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
                       aria-label={`Word ${i + 1} start`}
                       type="number"
                       required
@@ -91,7 +93,7 @@ export default function CaptionWords({ dir }: { dir: string }) {
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
                       aria-label={`Word ${i + 1} end`}
                       type="number"
                       required
@@ -106,12 +108,12 @@ export default function CaptionWords({ dir }: { dir: string }) {
             </tbody>
           </table>
           <div className="row">
-            <button className="btn primary" type="submit" disabled={busy}>
+            <Button size="sm" type="submit" disabled={busy}>
               Save caption edits
-            </button>
-            <button className="btn" type="button" disabled={busy} onClick={() => void save(true)}>
+            </Button>
+            <Button variant="outline" size="sm" type="button" disabled={busy} onClick={() => void save(true)}>
               Restore automatic captions
-            </button>
+            </Button>
           </div>
         </form>
       )}

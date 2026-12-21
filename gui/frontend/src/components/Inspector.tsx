@@ -1,7 +1,14 @@
 // The inspector: the selected shot, overlay, sound or beat as a form. Every
 // change is one "set" edit on plan.json (and one undo step).
+
 import { Play, Scissors, Trash } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { type EditInput, type Item, lookup, type PPlan, type Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import FontPicker from "./FontPicker";
@@ -218,31 +225,34 @@ export default function Inspector({
         <strong>{heading}</strong>
         <span className="spacer" />
         {selection.kind === "shot" && (
-          <button
+          <Button
             type="button"
-            className="btn icon"
+            variant="ghost"
+            size="icon-sm"
             title="Cut at the playhead (Ctrl+K)"
             aria-label="Split"
             onClick={() => onEdit({ op: "split", t: playhead.time })}
           >
             <Scissors size={14} />
-          </button>
+          </Button>
         )}
         {selection.kind === "sfx" && (
-          <button
+          <Button
             type="button"
-            className="btn icon"
+            variant="ghost"
+            size="icon-sm"
             title="Listen"
             aria-label="Listen"
             onClick={() => void new Audio(`/studio/assets/sfx/${String(obj.sound)}.wav`).play()}
           >
             <Play size={14} />
-          </button>
+          </Button>
         )}
         {selection.kind !== "beat" && (
-          <button
+          <Button
             type="button"
-            className="btn icon danger"
+            variant="destructive"
+            size="icon-sm"
             title="Delete (Del)"
             aria-label="Delete"
             onClick={() =>
@@ -254,14 +264,14 @@ export default function Inspector({
             }
           >
             <Trash size={14} />
-          </button>
+          </Button>
         )}
       </div>
       {item &&
         item.track !== "sfx" &&
         (["start", "end"] as const).map((edge) => (
           <Row label={edge === "start" ? "Start frame" : "End frame"} key={edge}>
-            <input
+            <Input
               type="number"
               min={0}
               step={1}
@@ -287,11 +297,11 @@ export default function Inspector({
         ))}
       {typeOptions && (
         <Row label="Type">
-          <select value={type} onChange={(e) => set("type", e.target.value)}>
+          <NativeSelect value={type} onChange={(e) => set("type", e.target.value)}>
             {typeOptions.map((o) => (
-              <option key={o}>{o}</option>
+              <NativeSelectOption key={o}>{o}</NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Row>
       )}
       {((selection.kind === "shot" &&
@@ -319,11 +329,10 @@ export default function Inspector({
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the child
-    <label className="insp-row">
+    <Label className="insp-row">
       <span>{label}</span>
       {children}
-    </label>
+    </Label>
   );
 }
 
@@ -375,48 +384,54 @@ function FieldInput({
     if (e.key === "Escape") setDraft(shown);
   };
 
+  const id = useId();
   switch (f.kind) {
     case "bool":
       return (
-        <label className="insp-row insp-check">
-          <input
-            type="checkbox"
+        <Label className="insp-row insp-check" htmlFor={id}>
+          <Checkbox
+            id={id}
             checked={value === true}
-            onChange={(e) => onSet(e.target.checked ? true : null)}
+            aria-label={f.label}
+            onCheckedChange={(checked) => onSet(checked ? true : null)}
           />
           <span>{f.label}</span>
-        </label>
+        </Label>
       );
     case "select":
       return (
         <Row label={f.label}>
-          <select value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
-            {!f.options.includes(shown) && <option value={shown}>{shown || "(default)"}</option>}
+          <NativeSelect value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
+            {!f.options.includes(shown) && (
+              <NativeSelectOption value={shown}>{shown || "(default)"}</NativeSelectOption>
+            )}
             {f.options.map((o) => (
-              <option key={o} value={o}>
+              <NativeSelectOption key={o} value={o}>
                 {o || "(default)"}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Row>
       );
     case "asset":
       return (
         <Row label={f.label}>
-          <select value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
-            <option value="">(none)</option>
-            {!assets.includes(shown) && shown && <option value={shown}>{shown} (missing)</option>}
+          <NativeSelect value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
+            <NativeSelectOption value="">(none)</NativeSelectOption>
+            {!assets.includes(shown) && shown && (
+              <NativeSelectOption value={shown}>{shown} (missing)</NativeSelectOption>
+            )}
             {assets.map((a) => (
-              <option key={a}>{a}</option>
+              <NativeSelectOption key={a}>{a}</NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Row>
       );
     case "area":
     case "json":
       return (
         <Row label={f.label}>
-          <textarea
+          <Textarea
             className={bad ? "bad" : undefined}
             rows={f.kind === "json" ? 4 : 3}
             spellCheck={f.kind !== "json"}
@@ -430,7 +445,7 @@ function FieldInput({
     default:
       return (
         <Row label={f.label}>
-          <input
+          <Input
             type={f.kind === "number" ? "number" : "text"}
             step="any"
             value={draft}

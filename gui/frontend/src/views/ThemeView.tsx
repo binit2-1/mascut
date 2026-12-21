@@ -1,4 +1,5 @@
 import { CheckCircle, Moon, Sun, Warning } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
 import type { gui } from "../lib/api";
 
 type Props = { themes: gui.ThemeInfo[]; current: string; onChange: (id: string) => void };
@@ -43,9 +44,10 @@ export default function ThemeView({ themes, current, onChange }: Props) {
         {themes.map((t) => {
           const aa = (t.aaFailures ?? []).length === 0;
           return (
-            <button
+            <Button
               key={t.id}
               type="button"
+              variant="ghost"
               className="card theme-card"
               aria-pressed={t.id === current}
               onClick={() => onChange(t.id)}
@@ -66,7 +68,7 @@ export default function ThemeView({ themes, current, onChange }: Props) {
                   )}
                 </span>
               </div>
-            </button>
+            </Button>
           );
         })}
       </div>

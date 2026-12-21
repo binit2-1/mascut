@@ -11,6 +11,7 @@ export function applyTheme(colors: Colors, dark: boolean) {
   for (const [k, v] of Object.entries(colors)) {
     root.style.setProperty(`--${kebab(k)}`, v);
   }
+  root.dataset.theme = dark ? "dark" : "light";
   root.style.colorScheme = dark ? "dark" : "light";
   // Keep the native window behind the web view in step (no flash on resize).
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(colors.bg ?? "");

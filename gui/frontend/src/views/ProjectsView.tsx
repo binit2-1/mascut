@@ -1,5 +1,9 @@
 import { FilePlus, Folder, FolderOpen, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Api, errorText, type gui, type plan } from "../lib/api";
 
 type Props = {
@@ -42,38 +46,41 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
     <div className="projects">
       <div className="projects-bar">
         <div className="row">
-          <button type="button" className="btn primary" onClick={() => setCreating((v) => !v)}>
+          <Button type="button" size="sm" onClick={() => setCreating((v) => !v)}>
             <FilePlus size={16} /> New project
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
+            size="sm"
             onClick={() => run(async () => onOpen(await Api.PickProject()))}
           >
             <FolderOpen size={16} /> Open project
-          </button>
+          </Button>
         </div>
         <div className="save-folder">
           <span className="muted">Export to</span>
-          <button
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
+            size="sm"
             title={settings.saveFolder || "Ask where to save on every export"}
             onClick={() => run(async () => onSettings(await Api.PickSaveFolder()))}
           >
             <Folder size={16} />
             <span className="path">{settings.saveFolder || "Ask each time"}</span>
-          </button>
+          </Button>
           {settings.saveFolder && (
-            <button
+            <Button
               type="button"
-              className="btn icon"
+              variant="ghost"
+              size="icon-sm"
               aria-label="Ask where to save on every export"
               title="Ask each time instead"
               onClick={() => run(async () => onSettings(await Api.ClearSaveFolder()))}
             >
               <X size={14} />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -91,27 +98,28 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
             });
           }}
         >
-          <label>
+          <Label htmlFor="new-project-title">
             Title
-            <input
+            <Input
+              id="new-project-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Rust ownership in 60 seconds"
             />
-          </label>
-          <label>
+          </Label>
+          <Label htmlFor="new-project-size">
             Size
-            <select value={format} onChange={(e) => setFormat(e.target.value)}>
+            <NativeSelect id="new-project-size" value={format} onChange={(e) => setFormat(e.target.value)}>
               {formats.map((f) => (
-                <option key={f.id} value={f.id}>
+                <NativeSelectOption key={f.id} value={f.id}>
                   {f.name} ({f.for})
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </label>
-          <button type="submit" className="btn primary" disabled={!title.trim()}>
+            </NativeSelect>
+          </Label>
+          <Button type="submit" size="sm" disabled={!title.trim()}>
             Create…
-          </button>
+          </Button>
         </form>
       )}
 
@@ -124,8 +132,9 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
         <ul className="project-list">
           {recent.map((p) => (
             <li key={p.dir}>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 className="project-row"
                 onClick={() => run(async () => onOpen(await Api.OpenProject(p.dir)))}
               >
@@ -135,10 +144,11 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
                   {p.beats} beats · {p.duration.toFixed(1)} s
                 </span>
                 <code className="muted">{p.dir}</code>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn icon"
+                variant="ghost"
+                size="icon-sm"
                 aria-label={`Remove ${p.title} from the list`}
                 title="Remove from list (files stay)"
                 onClick={() =>
@@ -149,7 +159,7 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
                 }
               >
                 <X size={14} />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

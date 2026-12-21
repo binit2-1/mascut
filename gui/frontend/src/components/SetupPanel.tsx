@@ -1,8 +1,11 @@
 // The three steps that turn an empty project into a timed video: the script,
 // the narration and the sync. Every step writes the same files the CLI and the
 // agent use (script.txt, audio/, plan.json).
+
 import { ArrowRight, CheckCircle, Circle, MicrophoneStage, Robot, Waveform } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText, type gui } from "../lib/api";
 
 type Props = { dir: string; onChanged: () => void; onDone: () => void };
@@ -56,14 +59,9 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
     <div className="setup">
       <header className="setup-heading">
         <h1>Script &amp; voice</h1>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={onDone}
-          disabled={st.beats === 0 || busy !== ""}
-        >
+        <Button type="button" size="sm" onClick={onDone} disabled={st.beats === 0 || busy !== ""}>
           Open timeline <ArrowRight size={16} />
-        </button>
+        </Button>
       </header>
       <section>
         <h2>
@@ -72,7 +70,7 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
         <p className="muted">
           What the narrator says. Each sentence becomes a beat (one visual). Your agent can write this too.
         </p>
-        <textarea
+        <Textarea
           aria-label="Narration script"
           value={script}
           onChange={(e) => setScript(e.target.value)}
@@ -80,14 +78,14 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
           placeholder="Rust promises memory safety without a garbage collector. But how does it actually do that?"
         />
         <div className="row">
-          <button
+          <Button
             type="button"
-            className="btn primary"
+            size="sm"
             disabled={!script.trim() || busy !== "" || savedScript}
             onClick={() => step("script", () => Api.SaveScript(dir, script))}
           >
             {busy === "script" ? "Saving…" : st.beats > 0 ? "Update beats" : "Save script"}
-          </button>
+          </Button>
           {st.beats > 0 && (
             <span className="muted">
               {st.beats} beats{st.transcribed ? ", timed to the narration" : ", timing estimated"}
@@ -102,22 +100,24 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
         </h2>
         <p className="muted">Import your recording, or make a quick robot voice to check timing.</p>
         <div className="row">
-          <button
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
+            size="sm"
             disabled={busy !== ""}
             onClick={() => step("import", () => Api.ImportNarration(dir))}
           >
             <MicrophoneStage size={16} /> {busy === "import" ? "Importing…" : "Import recording…"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
+            size="sm"
             disabled={busy !== "" || st.beats === 0}
             onClick={() => step("voice", () => Api.GenerateVoice(dir))}
           >
             <Robot size={16} /> {busy === "voice" ? "Generating…" : "Generate robot voice"}
-          </button>
+          </Button>
           {st.narration && <span className="muted">Cleaned to -14 LUFS</span>}
         </div>
       </section>
@@ -130,14 +130,14 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
           Listens to the narration on this computer and lines every beat and caption up with the spoken words.
           The first run downloads the speech model, so it takes a minute.
         </p>
-        <button
+        <Button
           type="button"
-          className="btn primary"
+          size="sm"
           disabled={busy !== "" || !st.narration || st.beats === 0}
           onClick={() => step("sync", () => Api.SyncToNarration(dir))}
         >
           <Waveform size={16} /> {busy === "sync" ? "Syncing…" : "Sync to narration"}
-        </button>
+        </Button>
       </section>
       {error && <pre className="notice error">{error}</pre>}
     </div>

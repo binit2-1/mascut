@@ -1,5 +1,10 @@
 import { ArrowRight, Sparkle, Stop } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText, type gui, type plan } from "../lib/api";
 import type { Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
@@ -62,50 +67,58 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
   };
   return (
     <section className="insp agent-panel" aria-label="Agent">
-      <label>
+      <Label htmlFor="agent-provider">
         Agent
-        <select value={engine} onChange={(e) => setEngine(e.target.value)} disabled={busy || applying}>
-          <option value="codex">Codex</option>
-          <option value="claude">Claude Code</option>
-        </select>
-      </label>
+        <NativeSelect
+          id="agent-provider"
+          value={engine}
+          onChange={(e) => setEngine(e.target.value)}
+          disabled={busy || applying}
+        >
+          <NativeSelectOption value="codex">Codex</NativeSelectOption>
+          <NativeSelectOption value="claude">Claude Code</NativeSelectOption>
+        </NativeSelect>
+      </Label>
       <p className="muted">Requests send the project plan and selected items to your configured agent.</p>
-      <label>
+      <Label htmlFor="agent-request">
         Editing request
-        <textarea
+        <Textarea
+          id="agent-request"
           rows={3}
           value={request}
           onChange={(e) => setRequest(e.target.value)}
           placeholder="Make the opening punchier…"
         />
-      </label>
-      <label className="agent-attach">
-        <input
-          type="checkbox"
+      </Label>
+      <Label className="agent-attach" htmlFor="agent-attach-frame">
+        <Checkbox
+          id="agent-attach-frame"
           checked={attachFrame}
-          onChange={(e) => setAttachFrame(e.target.checked)}
+          aria-label="Attach the current frame"
+          onCheckedChange={setAttachFrame}
           disabled={busy}
         />
         Attach the current frame
-      </label>
+      </Label>
       <div className="agent-actions">
         {busy ? (
-          <button type="button" className="btn" onClick={() => void Api.StopAgent()}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void Api.StopAgent()}>
             <Stop size={14} /> Stop
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
-            className="btn primary"
+            size="sm"
             disabled={!request.trim() || applying}
             onClick={() => void run(request)}
           >
             <Sparkle size={14} /> Propose edits
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
-          className="btn"
+          variant="outline"
+          size="sm"
           disabled={busy || applying}
           onClick={() =>
             void run(
@@ -114,7 +127,7 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
           }
         >
           First draft
-        </button>
+        </Button>
       </div>
       {busy && (
         <p role="status" className="muted">
@@ -144,9 +157,14 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
                   {at === undefined ? (
                     label
                   ) : (
-                    <button type="button" className="link" onClick={() => onSeek(at)}>
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="text-wrap px-0"
+                      onClick={() => onSeek(at)}
+                    >
                       {label} · {at.toFixed(2)}s
-                    </button>
+                    </Button>
                   )}
                   <details>
                     <summary>Details</summary>
@@ -159,14 +177,14 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
           {proposal.revision !== revision && (
             <p className="muted">The project changed. Request a new proposal.</p>
           )}
-          <button
+          <Button
             type="button"
-            className="btn primary"
+            size="sm"
             disabled={applying || !proposal.edits?.length || proposal.revision !== revision}
             onClick={() => void apply()}
           >
             Apply {proposal.edits?.length ?? 0} edits <ArrowRight size={14} />
-          </button>
+          </Button>
         </>
       )}
     </section>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import CaptionWords from "../components/CaptionWords";
 import FontPicker from "../components/FontPicker";
 import { Api, errorText, type gui, type theme } from "../lib/api";
@@ -149,9 +150,10 @@ export default function CaptionsView({ project, themes, onSaved }: Props) {
       <div className="row" style={{ alignItems: "flex-start", gap: 24 }}>
         <div className="grid" style={{ flex: "0 1 560px", minWidth: 0 }}>
           {captions.map((x) => (
-            <button
+            <Button
               key={x.id}
               type="button"
+              variant="ghost"
               className="card"
               aria-pressed={x.id === captionId}
               onClick={() => setCaptionId(x.id)}
@@ -160,7 +162,7 @@ export default function CaptionsView({ project, themes, onSaved }: Props) {
               <p className="muted" style={{ marginTop: 4 }}>
                 {x.description}
               </p>
-            </button>
+            </Button>
           ))}
         </div>
         {video && cs && <Preview c={video.colors} cs={cs} />}
@@ -169,9 +171,9 @@ export default function CaptionsView({ project, themes, onSaved }: Props) {
         Preview uses the video's colours (<code>{project.theme}</code> in plan.json).
       </p>
       <div className="row" style={{ marginTop: 16 }}>
-        <button type="button" className="btn primary" disabled={!dirty} onClick={save}>
+        <Button type="button" size="sm" disabled={!dirty} onClick={save}>
           Save to plan.json
-        </button>
+        </Button>
         {msg && <span className={msg.ok ? "muted" : "notice error"}>{msg.text}</span>}
       </div>
       <CaptionFont
