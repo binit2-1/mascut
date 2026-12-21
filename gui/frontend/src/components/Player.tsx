@@ -1,15 +1,20 @@
 // The editor's live preview: Mascut's renderer (the same code the export
 // uses) mounted at full size and scaled down to fit. Play uses the
-// narration as the clock; the scrubber seeks.
-import { Pause, Play, SquaresFour } from "@phosphor-icons/react";
+// narration as the clock; the timeline below does the seeking.
+import { SquaresFour } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Doc, mount, type Player as RPlayer } from "../renderer";
 import { layoutFor } from "../renderer/layout";
+
+// Transport lets the timeline's toolbar play and pause this preview.
+export type Transport = { toggle: () => void };
 
 type Props = {
   doc: Doc;
   time: number;
   onTime: (t: number) => void;
+  onPlaying: (playing: boolean) => void;
+  transport: React.MutableRefObject<Transport | null>;
 };
 
 // GSAP is a classic script (UMD); load it once from the preview bundle the
@@ -27,12 +32,11 @@ function loadGsap(): Promise<void> {
   return gsapLoaded;
 }
 
-export default function Player({ doc, time, onTime }: Props) {
+export default function Player({ doc, time, onTime, onPlaying, transport }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<RPlayer | null>(null);
   const [scale, setScale] = useState(0.3);
-  const [playing, setPlaying] = useState(false);
   const [guides, setGuides] = useState(false);
   const L = layoutFor(doc.width, doc.height);
 
@@ -50,7 +54,7 @@ export default function Player({ doc, time, onTime }: Props) {
       player.current = pl;
       pl.onTime = (t) => {
         onTime(t);
-        if (!pl.playing) setPlaying(false);
+        if (!pl.playing) onPlaying(false);
       };
       void pl.ready().then(() => pl.seek(Math.min(time, doc.duration)));
     });
@@ -58,7 +62,7 @@ export default function Player({ doc, time, onTime }: Props) {
       gone = true;
       p?.destroy();
       player.current = null;
-      setPlaying(false);
+      onPlaying(false);
     };
   }, [doc]);
 
@@ -84,8 +88,9 @@ export default function Player({ doc, time, onTime }: Props) {
     if (!p) return;
     if (p.playing) p.pause();
     else p.play();
-    setPlaying(p.playing);
+    onPlaying(p.playing);
   };
+  transport.current = { toggle };
 
   // Space plays and pauses (unless typing in a field).
   useEffect(() => {
@@ -126,30 +131,9 @@ export default function Player({ doc, time, onTime }: Props) {
             />
           )}
         </div>
-      </div>
-      <div className="player-controls">
-        <button type="button" className="btn icon" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
-          {playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
-        </button>
-        <span className="timecode">
-          {fmt(time)} / {fmt(doc.duration)}
-        </span>
-        <input
-          className="scrub"
-          type="range"
-          min={0}
-          max={doc.duration}
-          step={1 / doc.fps}
-          value={time}
-          onChange={(e) => {
-            player.current?.pause();
-            onTime(Number(e.target.value));
-          }}
-          aria-label="Playhead"
-        />
         <button
           type="button"
-          className="btn icon"
+          className="btn icon player-guides"
           aria-pressed={guides}
           onClick={() => setGuides((g) => !g)}
           title="Safe-area guides"

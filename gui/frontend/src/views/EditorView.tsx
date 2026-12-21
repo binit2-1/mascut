@@ -1,10 +1,28 @@
-import { ArrowClockwise, Export, Notepad } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
+// The editor: media bin | preview | inspector and chat, with the timeline
+// below. Every change goes through Go (plan.json stays the source of truth),
+// and changes made by an agent show up live.
+import {
+  ArrowClockwise,
+  ArrowUUpLeft,
+  ArrowUUpRight,
+  ChatCircleDots,
+  Export,
+  MusicNote,
+  Notepad,
+  SlidersHorizontal,
+  Sticker,
+  TextT,
+} from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
-import Player, { fmt } from "../components/Player";
+import Inspector from "../components/Inspector";
+import MediaBin from "../components/MediaBin";
+import Player, { type Transport } from "../components/Player";
 import SetupPanel from "../components/SetupPanel";
+import Splitter, { useSize } from "../components/Splitter";
+import Timeline from "../components/Timeline";
 import { Api, errorText, type gui, type plan } from "../lib/api";
-import type { Doc } from "../renderer";
+import { itemsOf, useEditor } from "../lib/editor";
 
 type Props = {
   project: gui.ProjectInfo | null;
@@ -13,44 +31,68 @@ type Props = {
 };
 
 export default function EditorView({ project, formats, onChanged }: Props) {
-  const [doc, setDoc] = useState<Doc | null>(null);
+  const ed = useEditor(project?.dir ?? null);
   const [time, setTime] = useState(0);
-  const [error, setError] = useState("");
+  const [playing, setPlaying] = useState(false);
+  const transport = useRef<Transport | null>(null);
+  const [voice, setVoice] = useState<gui.Voice | null>(null);
   const [exporting, setExporting] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState("");
-  const [empty, setEmpty] = useState(false); // no timed beats yet: show the setup steps
   const [showSetup, setShowSetup] = useState(false);
+  const [side, setSide] = useState<"inspect" | "chat">("inspect");
+  const [binW, setBinW] = useSize("bin", 240, 160, 480);
+  const [sideW, setSideW] = useSize("side", 300, 220, 560);
+  const [tlH, setTlH] = useSize("timeline", 250, 140, 520);
 
-  const load = useCallback(async () => {
-    if (!project) return;
-    setError("");
-    try {
-      setDoc(JSON.parse(await Api.PreviewDoc(project.dir)) as Doc);
-      // Just finished the script: keep the steps open for the voice-over.
-      setEmpty((was) => {
-        if (was) setShowSetup(true);
-        return false;
-      });
-    } catch (e) {
-      setDoc(null);
-      const msg = errorText(e);
-      if (/no timed beats/.test(msg)) setEmpty(true);
-      else setError(msg);
-    }
-  }, [project]);
+  const dir = project?.dir ?? "";
+  const items = useMemo(() => (ed.plan ? itemsOf(ed.plan) : []), [ed.plan]);
+  const empty = !!ed.plan && !ed.doc; // no timed beats yet
 
+  // The narration's waveform and words (reloaded when the plan's audio changes).
+  const audioKey = ed.plan ? JSON.stringify(ed.plan.audio ?? null) : "";
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  // Coming back to the window (e.g. after the agent edited plan.json) reloads.
-  useEffect(() => {
-    const onFocus = () => void load();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load]);
+    if (!dir || !audioKey) return;
+    Api.Voice(dir)
+      .then(setVoice)
+      .catch(() => setVoice(null));
+  }, [dir, audioKey]);
 
   useEffect(() => EventsOn("export:progress", (p: { done: number; total: number }) => setExporting(p)), []);
+
+  const { apply, undo, redo, selection } = ed;
+  const duration = ed.doc?.duration ?? 0;
+  const fps = ed.doc?.fps ?? 30;
+  const seek = useCallback((t: number) => setTime(Math.max(0, Math.min(duration, t))), [duration]);
+
+  // Keyboard: S split, Del delete, Ctrl+Z / Ctrl+Shift+Z, arrows, Home/End.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === "z") {
+        e.preventDefault();
+        if (e.shiftKey) void redo();
+        else void undo();
+      } else if ((e.ctrlKey || e.metaKey) && k === "y") {
+        e.preventDefault();
+        void redo();
+      } else if (k === "s" && !e.ctrlKey) {
+        void apply({ op: "split", t: time });
+      } else if ((k === "delete" || k === "backspace") && selection && selection.kind !== "beat") {
+        void apply({ op: "delete", ref: selection });
+      } else if (k === "arrowleft" || k === "arrowright") {
+        e.preventDefault();
+        const d = (e.shiftKey ? 1 : 1 / fps) * (k === "arrowleft" ? -1 : 1);
+        seek(time + d);
+      } else if (k === "j") seek(time - 1);
+      else if (k === "home") seek(0);
+      else if (k === "end") seek(duration);
+      else if (k === "escape") ed.setSelection(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [apply, undo, redo, selection, time, fps, duration, seek, ed]);
 
   if (!project) {
     return <p className="muted empty">Open or create a project on the Projects screen.</p>;
@@ -58,30 +100,26 @@ export default function EditorView({ project, formats, onChanged }: Props) {
 
   const changeFormat = async (id: string) => {
     try {
-      await Api.SetFormat(project.dir, id);
+      await Api.SetFormat(dir, id);
       onChanged();
-      await load();
+      await ed.load();
     } catch (e) {
-      setError(errorText(e));
+      ed.setError(errorText(e));
     }
   };
 
   const exportVideo = async () => {
     setResult("");
-    setError("");
     setExporting({ done: 0, total: 1 });
     try {
-      const out = await Api.Export(project.dir);
-      setResult(out);
+      setResult(await Api.Export(dir));
     } catch (e) {
       const msg = errorText(e);
-      if (!/export cancelled/.test(msg)) setError(msg);
+      if (!/export cancelled/.test(msg)) ed.setError(msg);
     } finally {
       setExporting(null);
     }
   };
-
-  const active = doc?.beats.findIndex((b) => time >= b.start && time < b.end) ?? -1;
 
   return (
     <div className="editor">
@@ -97,7 +135,70 @@ export default function EditorView({ project, formats, onChanged }: Props) {
         <button
           type="button"
           className="btn icon"
-          onClick={() => load()}
+          onClick={() => void undo()}
+          disabled={!ed.canUndo}
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+        >
+          <ArrowUUpLeft size={16} />
+        </button>
+        <button
+          type="button"
+          className="btn icon"
+          onClick={() => void redo()}
+          disabled={!ed.canRedo}
+          title="Redo (Ctrl+Shift+Z)"
+          aria-label="Redo"
+        >
+          <ArrowUUpRight size={16} />
+        </button>
+        <span className="bar-sep" />
+        <button
+          type="button"
+          className="btn"
+          disabled={!ed.doc}
+          title="Add a big kinetic word at the playhead"
+          onClick={() =>
+            apply({
+              op: "insert",
+              start: time,
+              end: time + 1.2,
+              visual: { type: "kinetic", text: "new text", font: "comic" },
+            })
+          }
+        >
+          <TextT size={16} /> Text
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!ed.doc}
+          title="Add a sticker at the playhead"
+          onClick={() =>
+            apply({
+              op: "insert",
+              start: time,
+              end: time + 1.5,
+              overlay: { type: "sticker", text: "sticker", style: "red" },
+            })
+          }
+        >
+          <Sticker size={16} /> Sticker
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!ed.doc}
+          title="Add a sound effect at the playhead"
+          onClick={() => apply({ op: "insert", start: time, sfx: { at: 0, sound: "whoosh" } })}
+        >
+          <MusicNote size={16} /> Sound
+        </button>
+        <span className="bar-sep" />
+        <button
+          type="button"
+          className="btn icon"
+          onClick={() => ed.load()}
           title="Reload plan.json"
           aria-label="Reload"
         >
@@ -119,12 +220,19 @@ export default function EditorView({ project, formats, onChanged }: Props) {
             <progress value={exporting.done} max={exporting.total} />
           </span>
         ) : (
-          <button type="button" className="btn primary" onClick={exportVideo} disabled={!doc}>
+          <button type="button" className="btn primary" onClick={exportVideo} disabled={!ed.doc}>
             <Export size={16} /> Export
           </button>
         )}
       </div>
-      {error && <pre className="notice error">{error}</pre>}
+      {ed.error && (
+        <div className="notice error">
+          {ed.error}{" "}
+          <button type="button" className="link" onClick={() => ed.setError("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {result && (
         <p className="notice ok">
           Saved <code>{result}</code>{" "}
@@ -135,33 +243,69 @@ export default function EditorView({ project, formats, onChanged }: Props) {
       )}
       {(empty || showSetup) && (
         <SetupPanel
-          dir={project.dir}
+          dir={dir}
           onChanged={() => {
             onChanged();
-            void load();
+            void ed.load();
           }}
         />
       )}
-      {doc && !showSetup && (
-        <div className="editor-body">
-          <aside className="beats" aria-label="Beats">
-            {doc.beats.map((b, i) => (
-              <button
-                key={b.id}
-                type="button"
-                className="beat-row"
-                aria-current={i === active ? "true" : undefined}
-                onClick={() => setTime(b.start)}
-              >
-                <span className="beat-head">
-                  <span className="badge">{b.visual.type}</span>
-                  <span className="muted">{fmt(b.start)}</span>
-                </span>
-                <span className="beat-text">{b.text}</span>
-              </button>
-            ))}
-          </aside>
-          <Player doc={doc} time={time} onTime={setTime} />
+      {ed.plan && ed.doc && !showSetup && (
+        <div className="studio" style={{ gridTemplateRows: `minmax(0, 1fr) 6px ${tlH}px` }}>
+          <div
+            className="studio-top"
+            style={{ gridTemplateColumns: `${binW}px 6px minmax(0, 1fr) 6px ${sideW}px` }}
+          >
+            <MediaBin plan={ed.plan} time={time} onEdit={apply} />
+            <Splitter dir="x" size={binW} onSize={setBinW} />
+            <Player doc={ed.doc} time={time} onTime={setTime} onPlaying={setPlaying} transport={transport} />
+            <Splitter dir="x" size={sideW} onSize={setSideW} invert />
+            <aside className="side">
+              <div className="side-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={side === "inspect"}
+                  onClick={() => setSide("inspect")}
+                >
+                  <SlidersHorizontal size={14} /> Inspector
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={side === "chat"}
+                  onClick={() => setSide("chat")}
+                >
+                  <ChatCircleDots size={14} /> Agent
+                </button>
+              </div>
+              {side === "inspect" ? (
+                <Inspector plan={ed.plan} selection={selection} time={time} onEdit={apply} />
+              ) : (
+                <div className="insp empty-insp">
+                  <p className="muted">
+                    The agent chat is coming next. For now, run <code>claude</code> or <code>codex</code> in{" "}
+                    <code>{dir}</code>: its edits show up here live, and each one is a single undo step.
+                  </p>
+                </div>
+              )}
+            </aside>
+          </div>
+          <Splitter dir="y" size={tlH} onSize={setTlH} invert />
+          <Timeline
+            plan={ed.plan}
+            items={items}
+            duration={duration}
+            time={time}
+            voice={voice}
+            issues={ed.issues}
+            selection={selection}
+            playing={playing}
+            onToggle={() => transport.current?.toggle()}
+            onSeek={(t) => seek(t)}
+            onSelect={ed.setSelection}
+            onEdit={(e) => void apply(e)}
+          />
         </div>
       )}
     </div>

@@ -1,0 +1,376 @@
+// The inspector: the selected shot, overlay, sound or beat as a form. Every
+// change is one "set" edit on plan.json (and one undo step).
+import { Play, Scissors, Trash } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { type EditInput, lookup, type PPlan, type Ref } from "../lib/editor";
+
+type Field =
+  | { k: string; label: string; kind: "text" | "area" | "number" | "bool" | "json" | "asset" }
+  | { k: string; label: string; kind: "select"; options: string[] };
+
+const VISUALS = [
+  "title",
+  "kinetic",
+  "keyword",
+  "emoji",
+  "code",
+  "image",
+  "footage",
+  "clip",
+  "screen",
+  "cutout",
+  "cards",
+  "diagram",
+  "counter",
+  "logo",
+];
+const OVERLAYS = ["sticker", "label", "nametag", "arrow", "pointer", "image", "emoji"];
+const SOUNDS = ["whoosh", "pop", "glitch", "ding", "click", "boom", "riser", "scratch", "typing", "cash"];
+const STICKERS = ["red", "yellow", "stamp", "comic", "pixel", "starburst", "price", "white"];
+const COLORS = ["red", "yellow", "cyan", "green", "purple", "orange", "white", "cream"];
+
+const motion: Field[] = [
+  {
+    k: "transition",
+    label: "Cut in with",
+    kind: "select",
+    options: ["cut", "glitch", "bulge", "wipe", "smear", "flash"],
+  },
+  { k: "zoom", label: "Camera", kind: "select", options: ["", "none", "push", "punch", "out"] },
+  { k: "zoomAt", label: "Punch at (s)", kind: "number" },
+];
+const media: Field[] = [
+  { k: "asset", label: "Media", kind: "asset" },
+  { k: "fit", label: "Fit", kind: "select", options: ["", "cover", "contain"] },
+];
+
+const visualFields: Record<string, Field[]> = {
+  title: [
+    { k: "text", label: "Title", kind: "text" },
+    { k: "subtitle", label: "Subtitle", kind: "text" },
+  ],
+  kinetic: [
+    { k: "text", label: "Words", kind: "text" },
+    { k: "font", label: "Font", kind: "select", options: ["comic", "condensed", "pixel"] },
+  ],
+  keyword: [
+    { k: "text", label: "Word", kind: "text" },
+    { k: "emoji", label: "Emoji", kind: "text" },
+  ],
+  emoji: [
+    { k: "emoji", label: "Emoji", kind: "text" },
+    { k: "text", label: "Label", kind: "text" },
+  ],
+  code: [
+    { k: "code", label: "Code", kind: "area" },
+    { k: "lang", label: "Language", kind: "text" },
+    { k: "highlight", label: "Highlight lines", kind: "json" },
+    { k: "reveal", label: "Reveal", kind: "select", options: ["", "lines", "all"] },
+  ],
+  image: media,
+  footage: [
+    ...media,
+    { k: "trim", label: "Trim [from, to]", kind: "json" },
+    { k: "muted", label: "Muted", kind: "bool" },
+  ],
+  clip: [
+    ...media,
+    { k: "trim", label: "Trim [from, to]", kind: "json" },
+    { k: "muted", label: "Muted", kind: "bool" },
+  ],
+  screen: [...media, { k: "trim", label: "Trim [from, to]", kind: "json" }],
+  cutout: [
+    { k: "asset", label: "Cutout", kind: "asset" },
+    { k: "bg", label: "Background", kind: "asset" },
+    { k: "enter", label: "Enters from", kind: "select", options: ["bottom", "left", "right", "pop"] },
+  ],
+  cards: [{ k: "cards", label: "Cards", kind: "json" }],
+  diagram: [
+    { k: "title", label: "Title", kind: "text" },
+    { k: "items", label: "Boxes", kind: "json" },
+    { k: "arrows", label: "Arrows", kind: "json" },
+  ],
+  counter: [
+    { k: "from", label: "From", kind: "number" },
+    { k: "to", label: "To", kind: "number" },
+    { k: "decimals", label: "Decimals", kind: "number" },
+    { k: "prefix", label: "Prefix", kind: "text" },
+    { k: "suffix", label: "Suffix", kind: "text" },
+    { k: "text", label: "Label", kind: "text" },
+  ],
+  logo: [
+    { k: "asset", label: "Logo", kind: "asset" },
+    { k: "vs", label: "Versus logo", kind: "asset" },
+    { k: "text", label: "Name", kind: "text" },
+  ],
+};
+
+const place: Field[] = [
+  { k: "x", label: "X (% of width)", kind: "number" },
+  { k: "y", label: "Y (% of height)", kind: "number" },
+  { k: "rot", label: "Rotation (°)", kind: "number" },
+];
+const overlayFields: Record<string, Field[]> = {
+  sticker: [
+    { k: "text", label: "Text", kind: "text" },
+    { k: "style", label: "Style", kind: "select", options: STICKERS },
+    ...place,
+  ],
+  label: [{ k: "text", label: "Text", kind: "text" }, ...place],
+  nametag: [{ k: "text", label: "Name", kind: "text" }],
+  arrow: [
+    { k: "x", label: "Tail X %", kind: "number" },
+    { k: "y", label: "Tail Y %", kind: "number" },
+    { k: "tx", label: "Head X %", kind: "number" },
+    { k: "ty", label: "Head Y %", kind: "number" },
+    { k: "color", label: "Colour", kind: "select", options: COLORS },
+  ],
+  pointer: [{ k: "text", label: "Emoji (default 👉)", kind: "text" }, ...place],
+  image: [
+    { k: "asset", label: "Image", kind: "asset" },
+    { k: "scale", label: "Width (% of frame)", kind: "number" },
+    { k: "enter", label: "Enters", kind: "select", options: ["pop", "left", "right", "bottom"] },
+    ...place,
+  ],
+  emoji: [{ k: "text", label: "Emoji", kind: "text" }, ...place],
+};
+const overlayTiming: Field[] = [
+  { k: "dur", label: "Duration (s, empty = to the end of the beat)", kind: "number" },
+];
+
+const beatFields: Field[] = [
+  { k: "text", label: "Narration (what is said)", kind: "area" },
+  { k: "locked", label: "Hand-timed (sync keeps these times)", kind: "bool" },
+  { k: "commentary", label: "Narration talks over third-party footage", kind: "bool" },
+  { k: "notes", label: "Notes", kind: "area" },
+];
+
+type Props = {
+  plan: PPlan;
+  selection: Ref | null;
+  time: number;
+  onEdit: (e: EditInput) => void;
+};
+
+export default function Inspector({ plan, selection, time, onEdit }: Props) {
+  const obj = selection ? lookup(plan, selection) : null;
+  if (!selection || !obj) {
+    return (
+      <div className="insp empty-insp">
+        <p className="muted">Click a block on the timeline (or something in the preview) to edit it here.</p>
+      </div>
+    );
+  }
+  const type = String(obj.type ?? "");
+  let fields: Field[] = [];
+  let heading = "";
+  let typeOptions: string[] | null = null;
+  switch (selection.kind) {
+    case "shot":
+      heading = `Shot ${selection.index + 1} in ${selection.beat}`;
+      typeOptions = VISUALS;
+      fields = [...(visualFields[type] ?? []), ...motion];
+      break;
+    case "overlay":
+      heading = `Overlay in ${selection.beat}`;
+      typeOptions = OVERLAYS;
+      fields = [...(overlayFields[type] ?? []), ...overlayTiming];
+      break;
+    case "sfx":
+      heading = `Sound in ${selection.beat}`;
+      fields = [{ k: "sound", label: "Sound", kind: "select", options: SOUNDS }];
+      break;
+    case "beat":
+      heading = `Beat ${selection.beat}`;
+      fields = beatFields;
+      break;
+  }
+  const set = (field: string, value: unknown) => onEdit({ op: "set", ref: selection, field, value });
+  const assets = Object.keys(plan.assets ?? {});
+
+  return (
+    <div className="insp">
+      <div className="insp-head">
+        <strong>{heading}</strong>
+        <span className="spacer" />
+        {selection.kind === "shot" && (
+          <button
+            type="button"
+            className="btn icon"
+            title="Split at the playhead (S)"
+            aria-label="Split"
+            onClick={() => onEdit({ op: "split", t: time })}
+          >
+            <Scissors size={14} />
+          </button>
+        )}
+        {selection.kind === "sfx" && (
+          <button
+            type="button"
+            className="btn icon"
+            title="Listen"
+            aria-label="Listen"
+            onClick={() => void new Audio(`/studio/assets/sfx/${String(obj.sound)}.wav`).play()}
+          >
+            <Play size={14} />
+          </button>
+        )}
+        {selection.kind !== "beat" && (
+          <button
+            type="button"
+            className="btn icon danger"
+            title="Delete (Del)"
+            aria-label="Delete"
+            onClick={() => onEdit({ op: "delete", ref: selection })}
+          >
+            <Trash size={14} />
+          </button>
+        )}
+      </div>
+      {typeOptions && (
+        <Row label="Type">
+          <select value={type} onChange={(e) => set("type", e.target.value)}>
+            {typeOptions.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+        </Row>
+      )}
+      {fields.map((f) => (
+        <FieldInput
+          key={`${selection.beat}-${selection.kind}-${selection.index}-${f.k}`}
+          f={f}
+          value={obj[f.k]}
+          assets={assets}
+          onSet={(v) => set(f.k, v)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the child
+    <label className="insp-row">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+// FieldInput keeps a local draft and commits on blur / Enter (text) or on
+// change (select, checkbox), so typing does not flood plan.json with saves.
+function FieldInput({
+  f,
+  value,
+  assets,
+  onSet,
+}: {
+  f: Field;
+  value: unknown;
+  assets: string[];
+  onSet: (v: unknown) => void;
+}) {
+  const shown =
+    f.kind === "json"
+      ? value === undefined
+        ? ""
+        : JSON.stringify(value)
+      : value === undefined || value === null
+        ? ""
+        : String(value);
+  const [draft, setDraft] = useState(shown);
+  const [bad, setBad] = useState(false);
+  useEffect(() => setDraft(shown), [shown]);
+
+  const commit = () => {
+    if (draft === shown) return;
+    if (f.kind === "number") {
+      onSet(draft.trim() === "" ? null : Number(draft));
+      return;
+    }
+    if (f.kind === "json") {
+      if (draft.trim() === "") return onSet(null);
+      try {
+        onSet(JSON.parse(draft));
+        setBad(false);
+      } catch {
+        setBad(true);
+      }
+      return;
+    }
+    onSet(draft === "" ? null : draft);
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && f.kind !== "area" && f.kind !== "json") (e.target as HTMLElement).blur();
+    if (e.key === "Escape") setDraft(shown);
+  };
+
+  switch (f.kind) {
+    case "bool":
+      return (
+        <label className="insp-row insp-check">
+          <input
+            type="checkbox"
+            checked={value === true}
+            onChange={(e) => onSet(e.target.checked ? true : null)}
+          />
+          <span>{f.label}</span>
+        </label>
+      );
+    case "select":
+      return (
+        <Row label={f.label}>
+          <select value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
+            {!f.options.includes(shown) && <option value={shown}>{shown || "(default)"}</option>}
+            {f.options.map((o) => (
+              <option key={o} value={o}>
+                {o || "(default)"}
+              </option>
+            ))}
+          </select>
+        </Row>
+      );
+    case "asset":
+      return (
+        <Row label={f.label}>
+          <select value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
+            <option value="">(none)</option>
+            {!assets.includes(shown) && shown && <option value={shown}>{shown} (missing)</option>}
+            {assets.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+        </Row>
+      );
+    case "area":
+    case "json":
+      return (
+        <Row label={f.label}>
+          <textarea
+            className={bad ? "bad" : undefined}
+            rows={f.kind === "json" ? 4 : 3}
+            spellCheck={f.kind !== "json"}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={keys}
+          />
+        </Row>
+      );
+    default:
+      return (
+        <Row label={f.label}>
+          <input
+            type={f.kind === "number" ? "number" : "text"}
+            step="any"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={keys}
+          />
+        </Row>
+      );
+  }
+}
