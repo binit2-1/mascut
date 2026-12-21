@@ -28,7 +28,12 @@ These are the rules the code and the UI follow. If you add something that breaks
 ## GUI design
 
 - **Minimal, Zed-like:** a dense layout, a quiet chrome and content first. A sidebar for navigation plus a main panel. No dashboards or cards-in-cards.
-- **Screens (left sidebar, always visible, Adobe-style):** Projects (New / Open buttons, recent projects below, the export folder at the far right), Editor (top bar with size and Export; beats on the left; live preview with play, scrub and safe-area guides), Captions, Settings.
+- **Screens (left sidebar, always visible, Adobe-style):** Projects (New / Open buttons, recent projects below, the export folder at the far right), Editor, Captions, Settings.
+- **Editor layout (Premiere panels, Remocn look):** top bar (title, size, undo/redo, quick-add Text/Sticker/Sound, Script & voice, Export); media panel left; program monitor centre (no scrub bar, a safe-area toggle in its corner); Inspector / Agent tabs right; timeline across the bottom. Splitters between panels; sizes remembered per panel.
+- **Timeline:** ruler + playhead, then tracks Beats (sentences, drag their edges to retime), Shots, Overlays (auto-stacked lanes), Sounds, Voice (waveform, words when zoomed). Block colour = shot family (text purple, code/diagram blue, images green, video teal, overlays pink, sounds orange). Play/pause, timecode, zoom, fit and snap sit in its toolbar.
+- **Edits:** every gesture is one `plan.Edit` sent to Go; the UI never writes plan.json itself. Undo/redo are snapshots of plan.json, so an agent's change is one undo step. Text fields commit on blur/Enter, selects on change.
+- **Keyboard (Premiere where it exists):** Space play, S split, Del delete, ←/→ frame, Shift+←/→ second, J back 1 s, Home/End, Ctrl+Z / Ctrl+Shift+Z, Ctrl+wheel zoom, Alt disables snapping, Esc clears selection.
+- **Agents use the same edits:** `mascut timeline`, `mascut edit`, `mascut frame` (skill `references/editing.md`).
 - **New projects start in "Script & voice":** script → voice-over (import or robot voice) → sync. The preview works as soon as the script is saved (timing is estimated until sync).
 - **Export:** goes to the default export folder if one is set, otherwise a save dialog asks every time.
 - **One renderer:** the editor's preview mounts the same renderer the export uses, served by Go under `/studio/`. HyperFrames Studio is not used by the app.

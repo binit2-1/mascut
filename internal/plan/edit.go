@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 // Hand edits from the editor's timeline, inspector and preview. They work in
@@ -21,8 +23,6 @@ type Ref struct {
 	Index int    `json:"index"`
 }
 
-func (r Ref) String() string { return fmt.Sprintf("%s:%s:%d", r.Beat, r.Kind, r.Index) }
-
 // Edit is one hand edit. Op picks which fields matter:
 //
 //	move     Ref, Start               move an item so it starts at Start
@@ -30,7 +30,8 @@ func (r Ref) String() string { return fmt.Sprintf("%s:%s:%d", r.Beat, r.Kind, r.
 //	split    T                        cut the shot under T in two
 //	delete   Ref
 //	insert   Start, End, Visual | Overlay | Sfx
-//	set      Ref, Field, Value        set one JSON field (null removes it)
+//	set      Ref, Field, Value        set one JSON field (null removes it);
+//	                                  with no Field, Value is an object of fields
 //	edge     Ref (beat), Start        move the boundary at the beat's start; locks both beats
 type Edit struct {
 	Op      string          `json:"op"`
@@ -43,6 +44,110 @@ type Edit struct {
 	Sfx     *Sfx            `json:"sfx,omitempty"`
 	Field   string          `json:"field,omitempty"`
 	Value   json.RawMessage `json:"value,omitempty"`
+}
+
+// ApplyAll performs edits in order and stops at the first error; the caller
+// saves only when all succeeded, so a batch is all or nothing.
+func (p *Plan) ApplyAll(edits []Edit) ([]Ref, error) {
+	refs := make([]Ref, 0, len(edits))
+	for i, e := range edits {
+		r, err := p.Apply(e)
+		if err != nil {
+			if len(edits) > 1 {
+				return refs, fmt.Errorf("edit %d (%s): %w", i+1, e.Op, err)
+			}
+			return refs, err
+		}
+		refs = append(refs, r)
+	}
+	return refs, nil
+}
+
+// String is the ref as agents and the CLI write it: b03:overlay:1.
+func (r Ref) String() string {
+	if r.Kind == "beat" || r.Kind == "" {
+		return r.Beat
+	}
+	return fmt.Sprintf("%s:%s:%d", r.Beat, r.Kind, r.Index)
+}
+
+// ParseRef reads "b03", "b03:shot:2", "b03:overlay:0" or "b03:sfx:1".
+func ParseRef(s string) (Ref, error) {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	switch len(parts) {
+	case 1:
+		if parts[0] == "" {
+			return Ref{}, fmt.Errorf("empty ref")
+		}
+		return Ref{Beat: parts[0], Kind: "beat"}, nil
+	case 3:
+		switch parts[1] {
+		case "shot", "overlay", "sfx":
+		default:
+			return Ref{}, fmt.Errorf("ref %q: kind must be shot, overlay or sfx", s)
+		}
+		i, err := strconv.Atoi(parts[2])
+		if err != nil || i < 0 {
+			return Ref{}, fmt.Errorf("ref %q: index must be a number from 0", s)
+		}
+		return Ref{Beat: parts[0], Kind: parts[1], Index: i}, nil
+	}
+	return Ref{}, fmt.Errorf("ref %q: write beat, or beat:kind:index (e.g. b03:overlay:0)", s)
+}
+
+// Item is one block on the timeline in absolute seconds.
+type Item struct {
+	Ref   string  `json:"ref"`
+	Kind  string  `json:"kind"`
+	Type  string  `json:"type"`
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+	Label string  `json:"label"`
+	Asset string  `json:"asset,omitempty"`
+}
+
+// Items lists every shot, overlay and sound effect in time order per kind,
+// the same blocks the editor's timeline shows.
+func (p *Plan) Items() []Item {
+	var out []Item
+	for bi := range p.Beats {
+		b := &p.Beats[bi]
+		segs := segsOf(b)
+		for i, sg := range segs {
+			end := b.End
+			if i+1 < len(segs) {
+				end = segs[i+1].start
+			}
+			out = append(out, Item{Ref: Ref{b.ID, "shot", i}.String(), Kind: "shot", Type: sg.v.Type,
+				Start: round3(sg.start), End: round3(end), Label: visualLabel(sg.v), Asset: sg.v.Asset})
+		}
+		for i, o := range b.Overlays {
+			start := b.Start + o.At
+			end := b.End
+			if o.Dur > 0 && start+o.Dur < end {
+				end = start + o.Dur
+			}
+			out = append(out, Item{Ref: Ref{b.ID, "overlay", i}.String(), Kind: "overlay", Type: o.Type,
+				Start: round3(start), End: round3(end), Label: o.Text, Asset: o.Asset})
+		}
+		for i, x := range b.Sfx {
+			out = append(out, Item{Ref: Ref{b.ID, "sfx", i}.String(), Kind: "sfx", Type: "sfx",
+				Start: round3(b.Start + x.At), End: round3(b.Start + x.At), Label: x.Sound})
+		}
+	}
+	return out
+}
+
+func visualLabel(v Visual) string {
+	for _, s := range []string{v.Text, v.Title, v.Emoji, v.Asset} {
+		if s != "" {
+			return s
+		}
+	}
+	if v.Code != "" {
+		return strings.SplitN(v.Code, "\n", 2)[0]
+	}
+	return v.Type
 }
 
 // MinShot is the shortest shot or beat an edit leaves behind.
@@ -485,7 +590,23 @@ func (p *Plan) edge(id string, t float64) error {
 
 func (p *Plan) set(r Ref, field string, value json.RawMessage) error {
 	if field == "" {
-		return fmt.Errorf("set needs a field name")
+		// No field: value is an object of fields to change at once (null
+		// removes one), so a move in the preview (x and y) is one edit.
+		var patch map[string]json.RawMessage
+		if err := json.Unmarshal(value, &patch); err != nil || patch == nil {
+			return fmt.Errorf("set needs a field name, or an object of fields as its value")
+		}
+		keys := make([]string, 0, len(patch))
+		for k := range patch {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if err := p.set(r, k, patch[k]); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	bi, err := p.beatIndex(r.Beat)
 	if err != nil {

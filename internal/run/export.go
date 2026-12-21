@@ -158,7 +158,7 @@ func exportWorker(j ExportJob, w, n, total, quality int, out chan<- []byte, stop
 	if err := c.Navigate(j.URL); err != nil {
 		return err
 	}
-	if err := waitReady(c, 60*time.Second); err != nil {
+	if err := WaitReady(c, 60*time.Second); err != nil {
 		return err
 	}
 	for f := w; f < total; f += n {
@@ -179,7 +179,8 @@ func exportWorker(j ExportJob, w, n, total, quality int, out chan<- []byte, stop
 	return nil
 }
 
-func waitReady(c *Chrome, limit time.Duration) error {
+// WaitReady waits until the render page has mounted its document.
+func WaitReady(c *Chrome, limit time.Duration) error {
 	deadline := time.Now().Add(limit)
 	for time.Now().Before(deadline) {
 		v, err := c.Eval(`window.__mascut ? "ok" : (window.__mascutError || "")`)

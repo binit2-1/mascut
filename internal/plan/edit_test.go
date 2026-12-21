@@ -120,3 +120,41 @@ func TestEditSet(t *testing.T) {
 		}
 	}
 }
+
+func TestRefsItemsAndBatches(t *testing.T) {
+	for in, want := range map[string]string{"b03": "b03", "b03:overlay:1": "b03:overlay:1", " b1:shot:0 ": "b1:shot:0"} {
+		r, err := ParseRef(in)
+		if err != nil || r.String() != want {
+			t.Errorf("ParseRef(%q) = %v, %v", in, r, err)
+		}
+	}
+	for _, bad := range []string{"", "b1:clip:0", "b1:shot:-1", "b1:shot"} {
+		if _, err := ParseRef(bad); err == nil {
+			t.Errorf("ParseRef(%q) should fail", bad)
+		}
+	}
+
+	p := editFixture()
+	var got []string
+	for _, it := range p.Items() {
+		got = append(got, fmt.Sprintf("%s@%g-%g", it.Ref, it.Start, it.End))
+	}
+	want := "b1:shot:0@0-2 b1:shot:1@2-4 b1:overlay:0@1-2 b1:sfx:0@0.5-0.5 b2:shot:0@4-8"
+	if strings.Join(got, " ") != want {
+		t.Fatalf("items\n got %s\nwant %s", strings.Join(got, " "), want)
+	}
+
+	// Several fields in one set; null removes one.
+	if _, err := p.Apply(Edit{Op: "set", Ref: Ref{"b1", "overlay", 0}, Value: []byte(`{"x":20,"y":30,"text":null}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if o := p.Beats[0].Overlays[0]; o.X != 20 || o.Y != 30 || o.Text != "" {
+		t.Fatalf("patched overlay %+v", o)
+	}
+
+	// A batch stops at the first bad edit (the caller then saves nothing).
+	_, err := p.ApplyAll([]Edit{{Op: "split", T: 3}, {Op: "delete", Ref: Ref{"zz", "shot", 0}}})
+	if err == nil || !strings.Contains(err.Error(), "edit 2 (delete)") {
+		t.Fatalf("batch error %v", err)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/validate"
@@ -66,7 +67,7 @@ func (s *Service) commit(pr *project.Project, pl *plan.Plan, ref plan.Ref) (Edit
 	if err != nil {
 		return res, fmt.Errorf("not saved: %w", err)
 	}
-	if err := pr.Save(pl); err != nil {
+	if err := pipeline.Save(pr, pl); err != nil {
 		return res, err
 	}
 	s.watch.wrote(pr.PlanPath())

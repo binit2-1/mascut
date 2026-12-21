@@ -18,7 +18,7 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 - [ ] 3. Shot list   → references/shots.md
 - [ ] 4. Assets      → references/assets.md
 - [ ] 5. plan.json   → references/plan-schema.md (+ motion.md, audio.md, formats.md)
-- [ ] 6. Validate, render, look, fix (loop until clean)
+- [ ] 6. Validate, look (`mascut frame`), fix with `mascut edit` (loop until clean)
 - [ ] 7. Freeze and hand over
 ```
 
@@ -35,7 +35,9 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
    Change only these fields plus `notes` and `commentary`. Never hand-edit `start` or `end`, except on beats the human has `locked`.
 6. **Check.**
    - Run `mascut plan validate <dir>`. Fix every error, and fix or justify every warning.
-   - Then run `mascut render <dir>` and open `renders/contact-sheet.png`. Check four things:
+   - Look with `mascut frame <dir> --every 2` (seconds, not minutes) and fix with `mascut edit`
+     (`references/editing.md`). Render (`mascut render <dir>`, then open `renders/contact-sheet.png`) only at the end.
+     In every look, check four things:
      - text is readable on a phone;
      - nothing covers a face;
      - nothing sits in a safe zone;
@@ -51,6 +53,8 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 - **Short third-party clips.** Any third-party clip stays under 5 s per shot with narration over it (`"commentary": true`). `credits.md` records every source.
 - **Never copy the channel.** Never copy Fireship's name, title card, logo, music or catchphrases. Copy the grammar, not the brand.
 - **`plan.json` is the source of truth.** Never edit `build/`, `lessons.md` or this file.
+- **After the first draft, change the video with `mascut edit`**, not by rewriting plan.json. The human may be
+  watching in the editor, and each command is a checked change they can undo (`references/editing.md`).
 - **Never publish or post anything.** Never print or ask for API keys: they live in env vars.
 
 ## References
@@ -59,6 +63,7 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 - `references/shots.md`: the shot list, device catalogue and budgets per minute.
 - `references/assets.md`: where to get footage, logos, memes, photos, screenshots, cutouts and chroma key.
 - `references/plan-schema.md`: every field of plan.json.
+- `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.
 - `references/motion.md`: zooms, transitions, pops, and custom GSAP scenes.
 - `references/audio.md`: sound effects, music bed, loudness.
 - `references/formats.md`: sizes, safe zones, captions per format.

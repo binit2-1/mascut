@@ -73,3 +73,12 @@
 - Asset tools: `assets logo | clip | shot | cutout | key` tested for real (Rust/C++/Go logos, a YouTube clip, the rust-lang.org page, a person cutout, a keyed green-screen clip that renders with transparency).
 - Remake: `~/Downloads/rust-in-20-seconds-v2.mp4` (16 shots in 22 s, -14.9 LUFS). Project in `~/Videos/mascut/rust-in-20-seconds-v2`.
 - Next: the hand-editable timeline in the editor (phase 6).
+
+## Studio editor (2026-12-21, in progress; see PLAN.md section 15)
+
+- Open project accepts a Mascut export (MP4 tagged with its project folder) or a plan.json.
+- Edit engine: `plan.Apply` with move, trim, split, delete, insert, set (one field or several), edge; batches are all or nothing. Table tests for each.
+- Editor: media panel, program monitor, Inspector, timeline with snapping to words/cuts/playhead, voice waveform, undo/redo, live reload of agent edits. Checked in headless Chrome against the Rust project: drag moved a sticker into the next beat and saved; selection opened the inspector.
+- Agent tools: `mascut timeline [--at T] [--json]`, `mascut edit move|trim|split|delete|insert|set|edge|batch|undo`, `mascut frame --at …|--every N` (contact sheet). Tried on a copy of the Rust project: set, insert, move, batch, delete, two undos, bad field refused, 4-frame sheet in 1.7 s.
+- Skill pack: new `references/editing.md`; SKILL.md, CLAUDE.md and AGENTS.md tell agents to edit with these tools after the first draft.
+- Next: program monitor editing (select, drag, scale, text in place), then Premiere timeline tools.

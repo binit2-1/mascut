@@ -18,7 +18,7 @@ consistent and gets better as you correct the agent.
 **Non-goals**
 - No AI video generation. No custom renderer. No scraping or auto-discovery of media from the web.
 - Mascut never posts to YouTube, Instagram or anywhere else.
-- No timeline editor in the GUI: HyperFrames Studio already has one.
+- ~~No timeline editor in the GUI.~~ Reversed on 2026-12-21: the app now has its own editor with a timeline (section 15).
 
 ## 2. What I read versus what I assumed (2026-12-21)
 
@@ -188,3 +188,22 @@ mascut golden                             # run approved example plans through v
 - Which narration voice and ElevenLabs plan? (Needed before paid generation.)
 - Mascot: do you want to commission or draw a final character? Pip is a placeholder.
 - Target platform first: Shorts/Reels (9:16) or YouTube (16:9)? Both are supported, but the style guide is tuned for 9:16.
+
+## 15. Studio editor: by hand or by agent (approved 2026-12-21)
+
+Goal: an editor that looks and works like Remocn Studio, with a Premiere-style timeline. You can edit a Fireship-style
+video by hand, or by asking your own Claude Code or Codex, whichever is quicker. plan.json stays the
+source of truth; agents may add custom GSAP scenes when the built-in types are not enough.
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Edit engine in Go (`plan.Apply`: move, trim, split, delete, insert, set, edge), checked saves, live reload, undo/redo | done |
+| 2 | Own timeline component: beats, shots, overlay lanes, sounds, voice waveform with words, snapping, keyboard | done (first pass) |
+| 2b | Agent tools: `mascut timeline`, `mascut edit …`, `mascut frame`, history + `mascut edit undo`, skill `references/editing.md` | done |
+| 3 | Program monitor: click to select, drag and scale overlays, edit text in place; inspector per type | in progress |
+| 4 | Premiere-style timeline tools: select/razor, multi-select, copy/paste/duplicate, ripple delete, J/K/L, markers, nudge | next |
+| 5 | Media panel: import, Library, Giphy, Unsplash, Pexels, Openverse, Logos, Clip, Web page; drag onto the timeline | |
+| 6 | Agent chat pane (claude / codex stream-json, sessions, stop, element and snapshot chips), custom scenes | |
+| 7 | Export dialog with presets, command palette (Ctrl+K), docs | |
+
+Every phase ships with Go tests, tsc + Biome, a headless screenshot of the editor, and a small commit.
