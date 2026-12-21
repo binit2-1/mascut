@@ -1,0 +1,37 @@
+{
+  "compiler-rage": {
+    "file": "files/compiler-rage.trim-0-3.mp4",
+    "kind": "video",
+    "source": "giphy",
+    "sourceUrl": "https://giphy.com/gifs/reaction-9o9dh1JRGThC1qxGTJ",
+    "license": "GIPHY API Terms; underlying content unverified",
+    "author": "GIPHY",
+    "fetched": "2026-12-21",
+    "duration": 3,
+    "id": "compiler-rage",
+    "title": "I Hate My Job Office Rage GIF"
+  },
+  "memory-fire": {
+    "file": "files/memory-fire.trim-0-2.5.mp4",
+    "kind": "video",
+    "source": "giphy",
+    "sourceUrl": "https://giphy.com/gifs/loop-Z1BTGhofioRxK",
+    "license": "GIPHY API Terms; underlying content unverified",
+    "author": "GIPHY",
+    "fetched": "2026-12-21",
+    "duration": 2.5,
+    "id": "memory-fire",
+    "title": "Loop This Is Fine Meme GIF"
+  },
+  "server-racks": {
+    "file": "files/server-racks.jpg",
+    "kind": "image",
+    "source": "unsplash",
+    "sourceUrl": "https://unsplash.com/photos/a-rack-of-servers-in-a-server-room-2JJ3wBHu4_0",
+    "license": "Unsplash License",
+    "author": "Kevin Ache on Unsplash",
+    "fetched": "2026-12-21",
+    "id": "server-racks",
+    "title": "a rack of servers in a server room"
+  }
+}

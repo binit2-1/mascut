@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "title": "Rust ownership in 20 seconds",
+  "format": "vertical",
+  "theme": "catppuccin-mocha",
+  "captions": { "enabled": true, "style": "pop", "wordsPerLine": 3 },
+  "audio": { "narration": "", "transcript": "" },
+  "beats": [
+    { "id": "hook", "text": "Rust promises memory safety without a garbage collector.", "start": 0, "end": 3.1,
+      "visual": { "type": "keyword", "text": "NO GC?", "emoji": "🦀" } },
+    { "id": "how", "text": "But how does it actually do that?", "start": 3.1, "end": 5,
+      "visual": { "type": "emoji", "emoji": "🤔", "text": "but how?" } },
+    { "id": "borrow", "text": "The answer is the borrow checker.", "start": 5, "end": 7,
+      "visual": { "type": "keyword", "text": "BORROW CHECKER" },
+      "overlays": [ { "type": "label", "text": "the hero", "at": 0.6 } ] },
+    { "id": "owner", "text": "Every value has exactly one owner.", "start": 7, "end": 9.2,
+      "visual": { "type": "code", "lang": "rust", "code": "let s = String::from(\"hi\");\nlet t = s; // move", "highlight": [2] } },
+    { "id": "scope", "text": "When the owner goes out of scope, the memory is freed.", "start": 9.2, "end": 12.4,
+      "visual": { "type": "code", "lang": "rust", "code": "{\n    let s = String::from(\"hi\");\n} // s dropped here", "highlight": [3] } },
+    { "id": "punch", "text": "Simple, fast, and a little bit terrifying.", "start": 12.4, "end": 15,
+      "visual": { "type": "emoji", "emoji": "💀", "text": "terrifying" } }
+  ]
+}

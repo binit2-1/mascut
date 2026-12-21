@@ -1,0 +1,15 @@
+Rust gives you speed without memory roulette.
+
+A compiled language for seriously fast systems.
+
+No garbage collector stalking your server.
+
+Each value gets one owner.
+
+Borrow references instead of copying everything.
+
+The compiler blocks unsafe memory access.
+
+Fight the borrow checker before your bugs fight production.
+
+Rust: emotional damage at compile time.

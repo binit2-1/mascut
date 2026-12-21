@@ -1,0 +1,314 @@
+[
+  {
+    "text": "Rust",
+    "start": 0,
+    "end": 0.24,
+    "id": "w0"
+  },
+  {
+    "text": "gives",
+    "start": 0.26,
+    "end": 0.58,
+    "id": "w1"
+  },
+  {
+    "text": "you",
+    "start": 0.58,
+    "end": 0.77,
+    "id": "w2"
+  },
+  {
+    "text": "speed",
+    "start": 0.77,
+    "end": 1.09,
+    "id": "w3"
+  },
+  {
+    "text": "without",
+    "start": 1.09,
+    "end": 1.54,
+    "id": "w4"
+  },
+  {
+    "text": "memory",
+    "start": 1.54,
+    "end": 1.78,
+    "id": "w5"
+  },
+  {
+    "text": "let.",
+    "start": 2.16,
+    "end": 2.2,
+    "id": "w6"
+  },
+  {
+    "text": "A",
+    "start": 2.2,
+    "end": 2.27,
+    "id": "w7"
+  },
+  {
+    "text": "compiled",
+    "start": 2.27,
+    "end": 2.82,
+    "id": "w8"
+  },
+  {
+    "text": "language",
+    "start": 2.82,
+    "end": 3.37,
+    "id": "w9"
+  },
+  {
+    "text": "for",
+    "start": 3.37,
+    "end": 3.57,
+    "id": "w10"
+  },
+  {
+    "text": "seriously",
+    "start": 3.58,
+    "end": 3.98,
+    "id": "w11"
+  },
+  {
+    "text": "fast",
+    "start": 4.43,
+    "end": 4.48,
+    "id": "w12"
+  },
+  {
+    "text": "systems.",
+    "start": 4.48,
+    "end": 5,
+    "id": "w13"
+  },
+  {
+    "text": "No",
+    "start": 5,
+    "end": 5.12,
+    "id": "w14"
+  },
+  {
+    "text": "garbage",
+    "start": 5.12,
+    "end": 5.56,
+    "id": "w15"
+  },
+  {
+    "text": "collector",
+    "start": 5.56,
+    "end": 6.1,
+    "id": "w16"
+  },
+  {
+    "text": "stalking",
+    "start": 6.14,
+    "end": 6.64,
+    "id": "w17"
+  },
+  {
+    "text": "your",
+    "start": 6.64,
+    "end": 6.79,
+    "id": "w18"
+  },
+  {
+    "text": "server.",
+    "start": 7.23,
+    "end": 7.3,
+    "id": "w19"
+  },
+  {
+    "text": "Each",
+    "start": 7.3,
+    "end": 7.62,
+    "id": "w20"
+  },
+  {
+    "text": "value",
+    "start": 7.62,
+    "end": 8.02,
+    "id": "w21"
+  },
+  {
+    "text": "gets",
+    "start": 8.02,
+    "end": 8.34,
+    "id": "w22"
+  },
+  {
+    "text": "one",
+    "start": 8.34,
+    "end": 8.58,
+    "id": "w23"
+  },
+  {
+    "text": "owner.",
+    "start": 8.58,
+    "end": 9,
+    "id": "w24"
+  },
+  {
+    "text": "Follow",
+    "start": 9,
+    "end": 9.34,
+    "id": "w25"
+  },
+  {
+    "text": "references",
+    "start": 9.34,
+    "end": 9.91,
+    "id": "w26"
+  },
+  {
+    "text": "instead",
+    "start": 9.91,
+    "end": 10.31,
+    "id": "w27"
+  },
+  {
+    "text": "of",
+    "start": 10.31,
+    "end": 10.42,
+    "id": "w28"
+  },
+  {
+    "text": "copying",
+    "start": 10.42,
+    "end": 10.78,
+    "id": "w29"
+  },
+  {
+    "text": "everything.",
+    "start": 11.23,
+    "end": 11.6,
+    "id": "w30"
+  },
+  {
+    "text": "The",
+    "start": 11.6,
+    "end": 11.78,
+    "id": "w31"
+  },
+  {
+    "text": "compiler",
+    "start": 11.78,
+    "end": 12.26,
+    "id": "w32"
+  },
+  {
+    "text": "blocks",
+    "start": 12.26,
+    "end": 12.62,
+    "id": "w33"
+  },
+  {
+    "text": "unsafe",
+    "start": 12.62,
+    "end": 12.97,
+    "id": "w34"
+  },
+  {
+    "text": "memory",
+    "start": 12.98,
+    "end": 13.31,
+    "id": "w35"
+  },
+  {
+    "text": "access.",
+    "start": 13.34,
+    "end": 13.89,
+    "id": "w36"
+  },
+  {
+    "text": "Fight",
+    "start": 13.9,
+    "end": 14.12,
+    "id": "w37"
+  },
+  {
+    "text": "the",
+    "start": 14.12,
+    "end": 14.25,
+    "id": "w38"
+  },
+  {
+    "text": "borrow",
+    "start": 14.25,
+    "end": 14.5,
+    "id": "w39"
+  },
+  {
+    "text": "checker",
+    "start": 14.51,
+    "end": 14.81,
+    "id": "w40"
+  },
+  {
+    "text": "before",
+    "start": 14.81,
+    "end": 15.07,
+    "id": "w41"
+  },
+  {
+    "text": "your",
+    "start": 15.07,
+    "end": 15.24,
+    "id": "w42"
+  },
+  {
+    "text": "bird's",
+    "start": 15.24,
+    "end": 15.56,
+    "id": "w43"
+  },
+  {
+    "text": "fight",
+    "start": 15.56,
+    "end": 15.69,
+    "id": "w44"
+  },
+  {
+    "text": "production.",
+    "start": 16.13,
+    "end": 16.79,
+    "id": "w45"
+  },
+  {
+    "text": "Rust,",
+    "start": 16.8,
+    "end": 17.14,
+    "id": "w46"
+  },
+  {
+    "text": "emotional",
+    "start": 17.14,
+    "end": 17.67,
+    "id": "w47"
+  },
+  {
+    "text": "damage",
+    "start": 17.67,
+    "end": 18.02,
+    "id": "w48"
+  },
+  {
+    "text": "at",
+    "start": 18.02,
+    "end": 18.13,
+    "id": "w49"
+  },
+  {
+    "text": "compile",
+    "start": 18.13,
+    "end": 18.51,
+    "id": "w50"
+  },
+  {
+    "text": "time.",
+    "start": 18.55,
+    "end": 19,
+    "id": "w51"
+  }
+]

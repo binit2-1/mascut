@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "title": "Rust in 20 seconds",
+  "format": "landscape",
+  "theme": "gruvbox-dark",
+  "fonts": {},
+  "captions": {
+    "enabled": false,
+    "style": "pop",
+    "wordsPerLine": 3
+  },
+  "audio": {
+    "narration": "audio/narration.wav",
+    "transcript": "audio/transcript.json"
+  },
+  "beats": [
+    {
+      "id": "b01",
+      "text": "Rust gives you speed without memory roulette.",
+      "start": 0,
+      "end": 2.2,
+      "visual": {
+        "type": "keyword",
+        "text": "SPEED. SAFETY.",
+        "emoji": "🦀"
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "RUST / 20 SECONDS",
+          "at": 0.12
+        }
+      ]
+    },
+    {
+      "id": "b02",
+      "text": "A compiled language for seriously fast systems.",
+      "start": 2.2,
+      "end": 5,
+      "visual": {
+        "type": "image",
+        "asset": "server-racks"
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "NATIVE SPEED · Kevin Ache / Unsplash",
+          "at": 0.12
+        }
+      ],
+      "notes": "Photo credit: Kevin Ache / Unsplash."
+    },
+    {
+      "id": "b03",
+      "text": "No garbage collector stalking your server.",
+      "start": 5,
+      "end": 7.3,
+      "visual": {
+        "type": "clip",
+        "asset": "memory-fire",
+        "muted": true
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "NO GARBAGE COLLECTOR · Powered by GIPHY",
+          "at": 0.12
+        }
+      ],
+      "commentary": true,
+      "notes": "User approved GIPHY memes. Muted, under five seconds, narrated commentary. Powered by GIPHY."
+    },
+    {
+      "id": "b04",
+      "text": "Each value gets one owner.",
+      "start": 7.3,
+      "end": 9,
+      "visual": {
+        "type": "code",
+        "code": "let data = String::from(\"hello\");\nlet owner = data; // ownership moves",
+        "lang": "rust · ownership",
+        "reveal": "lines",
+        "highlight": [
+          2
+        ]
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "ONE VALUE → ONE OWNER",
+          "at": 0.12
+        }
+      ]
+    },
+    {
+      "id": "b05",
+      "text": "Borrow references instead of copying everything.",
+      "start": 9,
+      "end": 11.6,
+      "visual": {
+        "type": "code",
+        "code": "let data = String::from(\"hello\");\nlet borrowed = \u0026data; // borrow, don’t move",
+        "lang": "rust · borrowing",
+        "reveal": "lines",
+        "highlight": [
+          2
+        ]
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "BORROW WITH \u0026",
+          "at": 0.12
+        }
+      ]
+    },
+    {
+      "id": "b06",
+      "text": "The compiler blocks unsafe memory access.",
+      "start": 11.6,
+      "end": 13.9,
+      "visual": {
+        "type": "code",
+        "code": "let data = String::from(\"hello\");\nlet owner = data;\nprintln!(\"{}\", data);\n// error[E0382]: borrow of moved value",
+        "lang": "rustc · rejected before runtime",
+        "reveal": "lines",
+        "highlight": [
+          3,
+          4
+        ]
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "SAFE RUST: CHECKED AT COMPILE TIME",
+          "at": 0.12
+        }
+      ],
+      "notes": "Claim applies to safe Rust; unsafe blocks require programmer-maintained invariants."
+    },
+    {
+      "id": "b07",
+      "text": "Fight the borrow checker before your bugs fight production.",
+      "start": 13.9,
+      "end": 16.8,
+      "visual": {
+        "type": "clip",
+        "asset": "compiler-rage",
+        "muted": true
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "ME VS. THE BORROW CHECKER · Powered by GIPHY",
+          "at": 0.12
+        }
+      ],
+      "commentary": true,
+      "notes": "User approved GIPHY memes. Muted, under five seconds, narrated commentary. Powered by GIPHY."
+    },
+    {
+      "id": "b08",
+      "text": "Rust: emotional damage at compile time.",
+      "start": 16.8,
+      "end": 20,
+      "visual": {
+        "type": "keyword",
+        "text": "COMPILE-TIME THERAPY",
+        "emoji": "🦀"
+      },
+      "overlays": [
+        {
+          "type": "label",
+          "text": "MEMORY SAFE. EGO UNSAFE.",
+          "at": 0.12
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "compiler-rage": {
+      "file": "/home/binit/Projects/Personal/mascut/videos/library/files/compiler-rage.trim-0-3.mp4",
+      "kind": "video",
+      "source": "giphy",
+      "sourceUrl": "https://giphy.com/gifs/reaction-9o9dh1JRGThC1qxGTJ",
+      "license": "GIPHY API Terms; underlying content unverified",
+      "author": "GIPHY",
+      "fetched": "2026-12-21",
+      "duration": 3
+    },
+    "memory-fire": {
+      "file": "/home/binit/Projects/Personal/mascut/videos/library/files/memory-fire.trim-0-2.5.mp4",
+      "kind": "video",
+      "source": "giphy",
+      "sourceUrl": "https://giphy.com/gifs/loop-Z1BTGhofioRxK",
+      "license": "GIPHY API Terms; underlying content unverified",
+      "author": "GIPHY",
+      "fetched": "2026-12-21",
+      "duration": 2.5
+    },
+    "server-racks": {
+      "file": "/home/binit/Projects/Personal/mascut/videos/library/files/server-racks.jpg",
+      "kind": "image",
+      "source": "unsplash",
+      "sourceUrl": "https://unsplash.com/photos/a-rack-of-servers-in-a-server-room-2JJ3wBHu4_0",
+      "license": "Unsplash License",
+      "author": "Kevin Ache on Unsplash",
+      "fetched": "2026-12-21"
+    }
+  }
+}
