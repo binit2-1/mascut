@@ -35,6 +35,7 @@ export namespace gui {
 		}
 	}
 	export class EditResult {
+	    thumbnails?: Record<string, string>;
 	    revision: string;
 	    doc: string;
 	    plan: string;
@@ -47,6 +48,7 @@ export namespace gui {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.thumbnails = source["thumbnails"];
 	        this.revision = source["revision"];
 	        this.doc = source["doc"];
 	        this.plan = source["plan"];

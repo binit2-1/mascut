@@ -11,7 +11,7 @@
 - **Audio.** `mascut audio` cleans narration to -14 LUFS. `mascut voice` covers espeak (free) and ElevenLabs (asks before spending).
 - **Thumbnails.**
 - **Themes.** 8 themes (all four Catppuccin flavours, Gruvbox, Nord, Tokyo Night, Rose Pine), each passing a WCAG AA test.
-- **Desktop app** (Wails v2 + React, Geist, Phosphor, pnpm, Biome). Project overview, caption picker (writes plan.json), lessons review, and an app theme switcher with live previews (the window background follows the theme).
+- **Desktop app** (Wails v2 + React, Geist, Phosphor, pnpm, Biome). Projects, a live timeline and program monitor, media import, caption editing, audio levels, export controls, and an app theme switcher.
 - **Tests.** `make check` passes: gofmt, vet, Go tests for every package (validator, compiler golden files, diff and lessons, alignment, assets with fake HTTP, audio, GUI service), plus Biome.
 
 ## What doesn't, or wasn't tested
@@ -19,7 +19,7 @@
 - Pexels, Pixabay, Unsplash and Giphy were not called live (no keys). ElevenLabs was not called (paid, no key). yt-dlp was not run on a URL, because only you may supply URLs.
 - Espeak narration lands at about -15.3 LUFS on very spiky input, inside the check's window but not exactly -14.
 - In the GUI, the native window launched and the screens were checked in a browser with real data. I did not click through the folder dialog or the Preview button by hand.
-- No mascot (postponed by your call), no Tenor, no in-app timeline (HyperFrames Studio does preview and editing).
+- Mascot support and Tenor are postponed.
 
 ## How to run
 

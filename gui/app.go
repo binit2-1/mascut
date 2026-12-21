@@ -57,7 +57,7 @@ func (a *App) ApplyAtRevision(dir, revision string, edits []plan.Edit) (gui.Edit
 func (a *App) RestoreAtRevision(dir, revision, planJSON string) (gui.EditResult, error) {
 	return a.svc.RestoreAtRevision(dir, revision, planJSON)
 }
-func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []plan.Ref) (gui.AgentProposal, error) {
+func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []plan.Ref, attachFrame bool) (gui.AgentProposal, error) {
 	a.agentMu.Lock()
 	if a.agentCancel != nil {
 		a.agentMu.Unlock()
@@ -72,7 +72,7 @@ func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []p
 		a.agentCancel = nil
 		a.agentMu.Unlock()
 	}()
-	return a.svc.Propose(ctx, dir, engine, request, at, selected)
+	return a.svc.Propose(ctx, dir, engine, request, at, selected, attachFrame)
 }
 
 func (a *App) StopAgent() {

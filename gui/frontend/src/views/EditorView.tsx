@@ -415,7 +415,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
               playhead={playhead}
               onEdit={apply}
               importing={importing}
-              thumbnails={ed.doc.binThumbs}
+              thumbnails={ed.res?.thumbnails}
               onImport={() => void importMedia()}
               onMusic={(id) => {
                 setSide("audio");

@@ -322,12 +322,15 @@ export default function Timeline(p: Props) {
       p.playhead.subscribe((time) => {
         const x = time * pps;
         if (head.current) head.current.style.transform = `translateX(${x}px)`;
-        if (timecode.current) timecode.current.textContent = clock(time);
+        const label = timecode.current?.firstChild;
+        const displayTime = p.playing ? Math.floor(time * 10) / 10 : time;
+        const display = clock(displayTime);
+        if (label && label.nodeValue !== display) label.nodeValue = display;
         const el = scroll.current;
         if (!el || drag || scrubbing) return;
         if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = Math.max(0, x - 80);
       }),
-    [p.playhead, pps, drag, scrubbing],
+    [p.playhead, p.playing, pps, drag, scrubbing],
   );
 
   // Narration waveform.

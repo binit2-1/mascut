@@ -18,11 +18,12 @@ import (
 
 // EditResult is what the editor needs after any change to plan.json.
 type EditResult struct {
-	Revision string           `json:"revision"`
-	Doc      string           `json:"doc"`  // render document (JSON) for the preview
-	Plan     string           `json:"plan"` // plan.json as saved, for undo
-	Ref      plan.Ref         `json:"ref"`  // where the edited item is now
-	Issues   []validate.Issue `json:"issues"`
+	Thumbnails map[string]string `json:"thumbnails,omitempty"`
+	Revision   string            `json:"revision"`
+	Doc        string            `json:"doc"`  // render document (JSON) for the preview
+	Plan       string            `json:"plan"` // plan.json as saved, for undo
+	Ref        plan.Ref          `json:"ref"`  // where the edited item is now
+	Issues     []validate.Issue  `json:"issues"`
 }
 
 // LoadEditor returns the current plan, preview doc and validator issues.
@@ -125,7 +126,7 @@ func (s *Service) result(pr *project.Project, pl *plan.Plan, ref plan.Ref) (Edit
 		res.Issues = []validate.Issue{}
 	}
 	if pl.Duration() > 0 {
-		if res.Doc, err = s.docFor(pr, pl); err != nil {
+		if res.Doc, res.Thumbnails, err = s.docFor(pr, pl); err != nil {
 			return res, err
 		}
 	}

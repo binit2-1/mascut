@@ -82,7 +82,8 @@ narration and align the beats. Import local media in **Project media**, then dra
 Overlays track. Use **Inspector** for the selected element, **Audio** for track gain and background music,
 and **Captions** for style, word corrections, and timing. The export controls offer Draft and Final MP4 quality and let you
 cancel an in-progress render. In **Agent**, choose your installed Codex or Claude Code CLI, then
-request edits or a first visual draft. Review the proposal before applying it as one undoable edit.
+request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal
+before applying it as one undoable edit.
 
 ## Development
 

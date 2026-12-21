@@ -53,4 +53,4 @@ These are the rules the code and the UI follow. If you add something that breaks
 - Move the playhead directly from the preview clock. Rasterize the waveform independently and keep keyboard focus consistent when an edit refreshes the preview.
 - Keep export preset selection next to Export. While exporting, display progress and a Cancel action. Give errors a visible dismissal control.
 - Inspector timing fields use integer frames and convert to absolute project time. The caption editor uses seconds for individual word timing.
-- The Agent panel sends the current plan, playhead time and selected references to a local provider CLI. Review each change and jump to its time before applying the batch.
+- The Agent panel sends the current plan, playhead time, selected references, and an optional rendered frame to a local provider CLI. Review each change and jump to its time before applying the batch.

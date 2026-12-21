@@ -15,6 +15,7 @@ type Props = {
 
 export default function AgentPanel({ dir, playhead, selected, revision, onSaved, onSeek }: Props) {
   const [engine, setEngine] = useState("codex");
+  const [attachFrame, setAttachFrame] = useState(false);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -35,7 +36,9 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
     setError("");
     setProposal(null);
     try {
-      setProposal(await Api.ProposeEdits(dir, engine, prompt, playhead.time, selected as plan.Ref[]));
+      setProposal(
+        await Api.ProposeEdits(dir, engine, prompt, playhead.time, selected as plan.Ref[], attachFrame),
+      );
     } catch (err) {
       const message = errorText(err);
       setError(message.includes("context canceled") ? "Agent stopped." : message);
@@ -75,6 +78,15 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
           onChange={(e) => setRequest(e.target.value)}
           placeholder="Make the opening punchier…"
         />
+      </label>
+      <label className="agent-attach">
+        <input
+          type="checkbox"
+          checked={attachFrame}
+          onChange={(e) => setAttachFrame(e.target.checked)}
+          disabled={busy}
+        />
+        Attach the current frame
       </label>
       <div className="agent-actions">
         {busy ? (

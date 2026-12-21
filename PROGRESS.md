@@ -98,4 +98,12 @@
 - Added frame-based trim fields, caption word and timing corrections, cached preview proxies, media thumbnails, and the Agent proposal panel with first-draft and apply actions.
 - Added regression tests for concurrent edits from the same revision and for generating an agent proposal without saving it. The provider test uses a fake executable.
 - The Rust demo exported from Studio as 1920×1080 H.264 with AAC at 30 fps, 20.00 s and −14.3 LUFS. One comparison run took 22.55 s for Studio and 105.89 s for the HyperFrames fallback. HyperFrames reported two media readiness timeouts and produced −11.6 LUFS. Keep Studio as the default. This was a CLI workflow comparison, not a parity or repeatability benchmark.
-- The native test reached the editor and played the project. Repeat playback verification after the fix for preview refreshes. Per-frame latency and audio drift have not been measured.
+- The initial native test exposed a playback reset during preview refreshes. The follow-up verification is recorded below.
+
+## Professional editor verification
+
+- Added optional rendered playhead frames to Codex and Claude Code proposals. The proposal preview includes the selected references, proposed actions and the project revision. Live authenticated provider sessions were not exercised.
+- A separate Studio smoke export with a synthesized music bed succeeded at 1920×1080, 30 fps, H.264/AAC and 20.00 s. It measured −14.3 LUFS.
+- Studio remains the default after the HyperFrames comparison. A repeated renderer benchmark with equivalent composition inputs, scrub and drag latency percentiles, and native audio-drift profiling remain open.
+- Native Fedora/WebKitGTK smoke tests advanced the playhead by 1.4 s in 1.51 s on the Rust demo and 1.5 s in 1.52 s on the 60-second fixture. Adding a sticker during playback saved it while the playhead continued, and Undo restored the prior plan.
+- Final verification passed with `make gui`, `make check`, and the frontend TypeScript check.

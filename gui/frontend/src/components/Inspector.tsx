@@ -262,7 +262,13 @@ export default function Inspector({ plan, selection, item, fps, playhead, count,
               onBlur={(e) => {
                 const frame = e.currentTarget.valueAsNumber;
                 if (Number.isInteger(frame) && frame >= 0 && frame !== Math.round(item[edge] * fps))
-                  onEdit({ op: "trim", ref: selection, [edge]: frame / fps });
+                  onEdit({
+                    op: "trim",
+                    ref: selection,
+                    start: item.start,
+                    end: item.end,
+                    [edge]: frame / fps,
+                  });
                 e.currentTarget.value = String(Math.round(item[edge] * fps));
               }}
             />

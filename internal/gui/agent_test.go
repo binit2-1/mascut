@@ -24,7 +24,7 @@ printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{
 	if err != nil {
 		t.Fatal(err)
 	}
-	proposal, err := s.Propose(context.Background(), dir, "codex", "Mark the opening", 0, nil)
+	proposal, err := s.Propose(context.Background(), dir, "codex", "Mark the opening", 0, nil, false)
 	if err != nil || len(proposal.Edits) != 1 || proposal.Revision != before.Revision {
 		t.Fatalf("proposal %+v: %v", proposal, err)
 	}

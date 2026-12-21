@@ -131,14 +131,15 @@ func (s *Service) PreviewDoc(dir string) (string, error) {
 	if pl.Duration() <= 0 {
 		return "", fmt.Errorf("this video has no timed beats yet: add narration and a script, then sync (the agent does this with `mascut plan sync`)")
 	}
-	return s.docFor(pr, pl)
+	doc, _, err := s.docFor(pr, pl)
+	return doc, err
 }
 
 // docFor compiles pl into the preview bundle and returns its doc as JSON.
-func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
+func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string]string, error) {
 	out, doc, err := pipeline.StudioBundle(pr, pl)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	for id, media := range doc.Media {
 		source := out.Copies[media.URL]
@@ -153,7 +154,7 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
 			doc.Media[id] = media
 		}
 	}
-	doc.BinThumbs = map[string]string{}
+	thumbs := map[string]string{}
 	for id, asset := range pl.Assets {
 		src := asset.File
 		if !filepath.IsAbs(src) {
@@ -165,13 +166,13 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
 		switch ext {
 		case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif":
 			out.Copies[url] = src
-			doc.BinThumbs[id] = url
+			thumbs[id] = url
 		case ".mp4", ".mov", ".webm", ".m4v", ".mkv":
 			if _, file := s.proxy(pr.Dir, src); file != "" {
 				if _, err := os.Stat(file + ".jpg"); err == nil {
 					url := fmt.Sprintf("assets/bin/%x.jpg", key[:12])
 					out.Copies[url] = file + ".jpg"
-					doc.BinThumbs[id] = url
+					thumbs[id] = url
 				}
 			}
 		}
@@ -181,7 +182,7 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
 	s.preview.out = out
 	s.preview.mu.Unlock()
 	b, err := json.Marshal(doc)
-	return string(b), err
+	return string(b), thumbs, err
 }
 
 // Handler serves the current preview bundle at /studio/... to the web view.

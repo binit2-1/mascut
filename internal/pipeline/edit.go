@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -113,6 +114,10 @@ func undoLocked(pr *project.Project) error {
 // Stills renders the frames at times ts (seconds) to PNG files outs, with
 // the same renderer the export uses.
 func Stills(pr *project.Project, pl *plan.Plan, ts []float64, outs []string) error {
+	return StillsContext(context.Background(), pr, pl, ts, outs)
+}
+
+func StillsContext(ctx context.Context, pr *project.Project, pl *plan.Plan, ts []float64, outs []string) error {
 	if len(ts) != len(outs) {
 		return errors.New("stills: one output per time")
 	}
@@ -125,7 +130,7 @@ func Stills(pr *project.Project, pl *plan.Plan, ts []float64, outs []string) err
 		return err
 	}
 	defer stop()
-	c, err := run.StartChrome(doc.Width, doc.Height)
+	c, err := run.StartChromeContext(ctx, doc.Width, doc.Height)
 	if err != nil {
 		return err
 	}
