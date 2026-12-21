@@ -38,7 +38,9 @@ func StudioBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.
 	}
 	var words []transcript.Word
 	if pl.Captions.Enabled {
-		if pl.Audio.Transcript == "" || !fileExists(pr.Abs(pl.Audio.Transcript)) {
+		if len(pl.Captions.Words) > 0 {
+			words = pl.Captions.Words
+		} else if pl.Audio.Transcript == "" || !fileExists(pr.Abs(pl.Audio.Transcript)) {
 			words = SyntheticWords(pl) // not transcribed yet: spread the script over the beats
 		} else if words, err = Words(pr, pl); err != nil {
 			return nil, nil, err

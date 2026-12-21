@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import CaptionWords from "../components/CaptionWords";
 import { Api, errorText, type gui, type theme } from "../lib/api";
 import { resolve } from "../lib/theme";
 
@@ -120,6 +121,7 @@ export default function CaptionsView({ project, themes, onSaved }: Props) {
         </button>
         {msg && <span className={msg.ok ? "muted" : "notice error"}>{msg.text}</span>}
       </div>
+      <CaptionWords key={project.dir + project.captionStyle} dir={project.dir} />
     </>
   );
 }

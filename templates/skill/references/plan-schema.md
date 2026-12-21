@@ -116,3 +116,10 @@ Common fields:
 
 ## Assets
 Reference media by id. `mascut assets use <id> <dir>` copies its provenance into `plan.assets`, and `credits.md` lists every source at render.
+
+### Manual caption and audio adjustments
+
+- `captions.words` is an optional array of `{text, start, end}` entries in video seconds. It overrides
+  automatic caption words in preview and export. Omit it to use aligned narration captions.
+- `audio.narrationGain`, `audio.musicGain`, and `audio.effectsGain` are optional linear gains from
+  0 (mute) to 1. Omit them to use the default mix.

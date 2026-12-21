@@ -212,5 +212,5 @@ Every phase ships with Go tests, tsc + Biome, a headless screenshot of the edito
 
 1. Workspace and responsive playback. Compact Geist interface, native WebKitGTK playback, and a timeline clock that does not invalidate the workspace every frame.
 2. Manual workflows. Local media import and placement, editing and audio controls, caption corrections, and preview proxies. Use project revisions to coordinate desktop and CLI edits.
-3. Delivery. Draft/final MP4, progress and cancellation, and temporary outputs. Keep Studio as the default while evaluating parity and throughput against the open-source HyperFrames engine.
+3. Delivery. Draft/final MP4, progress and cancellation, and temporary outputs. Keep Studio as the default. The initial Rust demo comparison found media-readiness warnings in the HyperFrames fallback and a longer export time. Use a repeated same-composition benchmark before reconsidering an engine switch.
 4. Agent workflows. Run local coding-agent CLIs, show proposed plan changes, and apply an approved batch through the same editor.

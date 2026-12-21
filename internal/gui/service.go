@@ -22,6 +22,7 @@ type Service struct {
 	preview      preview
 	watch        watcher
 	media        mediaServer
+	proxies      previewCache
 }
 
 // New uses ~/.config/mascut/gui.json for settings.

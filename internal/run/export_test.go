@@ -33,7 +33,7 @@ func TestFFmpegArgs(t *testing.T) {
 func TestFFmpegArgsMusicIsDuckedUnderVoice(t *testing.T) {
 	a := strings.Join(ffmpegArgs(ExportJob{FPS: 30, Duration: 9, Narration: "n.wav", Music: "m.mp3", Out: "o.mp4"}), " ")
 	for _, want := range []string{
-		"-stream_loop -1 -i m.mp3",
+		"-stream_loop -1 -i m.mp3 -map 0:v",
 		"[1:a]asplit=2[voice][key]",
 		"[2:a]volume=-17dB[bed]",
 		"[bed][key]sidechaincompress=threshold=0.05:ratio=6:attack=15:release=250[mus]",

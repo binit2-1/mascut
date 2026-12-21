@@ -52,3 +52,5 @@ These are the rules the code and the UI follow. If you add something that breaks
 - Search and import in the media bin. Dropping an asset on the overlay lane creates an overlay. Other timeline drops create a shot. Use the Audio tab to select background music and adjust narration, music, and effects levels.
 - Move the playhead directly from the preview clock. Rasterize the waveform independently and keep keyboard focus consistent when an edit refreshes the preview.
 - Keep export preset selection next to Export. While exporting, display progress and a Cancel action. Give errors a visible dismissal control.
+- Inspector timing fields use integer frames and convert to absolute project time. The caption editor uses seconds for individual word timing.
+- The Agent panel sends the current plan, playhead time and selected references to a local provider CLI. Review each change and jump to its time before applying the batch.

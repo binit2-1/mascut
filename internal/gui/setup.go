@@ -51,6 +51,7 @@ func (s *Service) SaveScript(dir, text string) error {
 	}
 	fresh := plan.FromScript(pl.Title, pl.Format, text)
 	pl.Beats = fresh.Beats
+	pl.Captions.Words = nil
 	EstimateTiming(pl)
 	if pl.Audio.Transcript != "" {
 		_ = os.Remove(pr.Abs(pl.Audio.Transcript)) // old timings no longer match the script
@@ -140,6 +141,7 @@ func (s *Service) useNarration(pr *project.Project, pl *plan.Plan, out string) e
 		return err
 	}
 	pl.Audio.Narration = rel
+	pl.Captions.Words = nil
 	if pl.Audio.Transcript != "" {
 		_ = os.Remove(pr.Abs(pl.Audio.Transcript)) // timings were for the old audio
 	}

@@ -99,7 +99,7 @@ export default function Player({
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<RPlayer | null>(null);
-  const resume = useRef(false);
+  const wantsPlayback = useRef(false);
   const seekFrame = useRef(0);
   const pendingSeek = useRef(0);
   const [previewError, setPreviewError] = useState("");
@@ -127,11 +127,17 @@ export default function Player({
         p = pl;
         player.current = pl;
         pl.onTime = (t) => playhead.set(t);
-        pl.onPlaying = onPlaying;
+        pl.onPlaying = (playing) => {
+          wantsPlayback.current = playing;
+          onPlaying(playing);
+        };
         await pl.seek(playhead.time);
         if (gone) return;
-        if (resume.current && playhead.time < doc.duration) pl.play();
-        else onPlaying(false);
+        if (wantsPlayback.current && playhead.time < doc.duration) pl.play();
+        else {
+          wantsPlayback.current = false;
+          onPlaying(false);
+        }
         setMounted((n) => n + 1);
       })
       .catch((err) => {
@@ -144,7 +150,6 @@ export default function Player({
       gone = true;
       cancelAnimationFrame(seekFrame.current);
       seekFrame.current = 0;
-      if (p) resume.current = p.playing;
       p?.destroy();
       player.current = null;
     };
@@ -364,10 +369,13 @@ export default function Player({
 
   const toggle = () => {
     const p = player.current;
-    if (!p) return;
-    if (p.playing) p.pause();
-    else p.play();
-    onPlaying(p.playing);
+    wantsPlayback.current = !wantsPlayback.current;
+    if (p) {
+      if (wantsPlayback.current) p.play();
+      else p.pause();
+    } else {
+      onPlaying(wantsPlayback.current);
+    }
   };
   transport.current = { toggle, seek };
 

@@ -2,7 +2,7 @@
 // change is one "set" edit on plan.json (and one undo step).
 import { Play, Scissors, Trash } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { type EditInput, lookup, type PPlan, type Ref } from "../lib/editor";
+import { type EditInput, type Item, lookup, type PPlan, type Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 
 type Field =
@@ -150,12 +150,14 @@ const beatFields: Field[] = [
 type Props = {
   plan: PPlan;
   selection: Ref | null;
+  item?: Item;
+  fps: number;
   playhead: Playhead;
   count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
 };
 
-export default function Inspector({ plan, selection, playhead, count, onEdit }: Props) {
+export default function Inspector({ plan, selection, item, fps, playhead, count, onEdit }: Props) {
   const obj = selection ? lookup(plan, selection) : null;
   if (!selection || !obj) {
     return (
@@ -244,6 +246,28 @@ export default function Inspector({ plan, selection, playhead, count, onEdit }: 
           </button>
         )}
       </div>
+      {item &&
+        item.track !== "sfx" &&
+        (["start", "end"] as const).map((edge) => (
+          <Row label={edge === "start" ? "Start frame" : "End frame"} key={edge}>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              key={`${selection.beat}-${selection.index}-${Math.round(item[edge] * fps)}`}
+              defaultValue={Math.round(item[edge] * fps)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              onBlur={(e) => {
+                const frame = e.currentTarget.valueAsNumber;
+                if (Number.isInteger(frame) && frame >= 0 && frame !== Math.round(item[edge] * fps))
+                  onEdit({ op: "trim", ref: selection, [edge]: frame / fps });
+                e.currentTarget.value = String(Math.round(item[edge] * fps));
+              }}
+            />
+          </Row>
+        ))}
       {typeOptions && (
         <Row label="Type">
           <select value={type} onChange={(e) => set("type", e.target.value)}>

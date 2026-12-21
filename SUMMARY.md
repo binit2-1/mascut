@@ -57,4 +57,4 @@ All 26 are in DECISIONS.md. The main ones:
 
 ## Current editor direction
 
-The desktop app has its own Studio timeline and program monitor. It uses Geist, supports local media import and placement, and aligns manual and CLI edits through a common project format. Chrome and FFmpeg produce the default MP4 export. See `PROGRESS.md` for what was tested and `PLAN.md` for the remaining desktop work.
+The desktop app has its own Studio timeline and program monitor. It uses Geist, supports local media import and placement, and aligns manual and CLI edits through a common project format. Chrome and FFmpeg produce the default MP4 export. Manual caption changes and agent proposals are available from the desktop app. See `PROGRESS.md` for what was tested and `PLAN.md` for the remaining desktop work.

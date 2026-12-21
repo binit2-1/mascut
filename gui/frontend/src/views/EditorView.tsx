@@ -15,6 +15,7 @@ import {
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventsOn, OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
+import AgentPanel from "../components/AgentPanel";
 import Inspector from "../components/Inspector";
 import MediaBin from "../components/MediaBin";
 import Player, { type Transport } from "../components/Player";
@@ -395,7 +396,9 @@ export default function EditorView({ project, formats, onChanged }: Props) {
       {(empty || showSetup) && (
         <SetupPanel
           dir={dir}
+          onDone={() => setShowSetup(false)}
           onChanged={() => {
+            if (empty) setShowSetup(true);
             onChanged();
             void ed.load();
           }}
@@ -412,6 +415,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
               playhead={playhead}
               onEdit={apply}
               importing={importing}
+              thumbnails={ed.doc.binThumbs}
               onImport={() => void importMedia()}
               onMusic={(id) => {
                 setSide("audio");
@@ -461,6 +465,8 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                 <Inspector
                   plan={ed.plan}
                   selection={selection}
+                  item={selection ? items.find((item) => sameRef(item.ref, selection)) : undefined}
+                  fps={fps}
                   count={selected.length}
                   playhead={playhead}
                   onEdit={apply}
@@ -512,14 +518,17 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                     </label>
                   ))}
                 </div>
-              ) : (
-                <div className="insp empty-insp">
-                  <p className="muted">
-                    The agent chat is coming next. For now, run <code>claude</code> or <code>codex</code> in{" "}
-                    <code>{dir}</code>: its edits show up here live, and each one is a single undo step.
-                  </p>
-                </div>
-              )}
+              ) : null}
+              <div className="agent-host" hidden={side !== "chat"}>
+                <AgentPanel
+                  dir={dir}
+                  playhead={playhead}
+                  selected={selected}
+                  revision={revision ?? ""}
+                  onSaved={accept}
+                  onSeek={seek}
+                />
+              </div>
             </aside>
           </div>
           <Splitter dir="y" size={tlH} onSize={setTlH} invert />

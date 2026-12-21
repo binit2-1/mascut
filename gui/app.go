@@ -12,6 +12,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/theme"
+	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
 // App is bound to the frontend. Each method is a thin call into
@@ -22,6 +23,8 @@ type App struct {
 	svc          *gui.Service
 	exportMu     sync.Mutex
 	exportCancel context.CancelFunc
+	agentMu      sync.Mutex
+	agentCancel  context.CancelFunc
 }
 
 func NewApp() *App { return &App{svc: gui.New()} }
@@ -54,6 +57,36 @@ func (a *App) ApplyAtRevision(dir, revision string, edits []plan.Edit) (gui.Edit
 func (a *App) RestoreAtRevision(dir, revision, planJSON string) (gui.EditResult, error) {
 	return a.svc.RestoreAtRevision(dir, revision, planJSON)
 }
+func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []plan.Ref) (gui.AgentProposal, error) {
+	a.agentMu.Lock()
+	if a.agentCancel != nil {
+		a.agentMu.Unlock()
+		return gui.AgentProposal{}, fmt.Errorf("an agent request is already running")
+	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.agentCancel = cancel
+	a.agentMu.Unlock()
+	defer func() {
+		cancel()
+		a.agentMu.Lock()
+		a.agentCancel = nil
+		a.agentMu.Unlock()
+	}()
+	return a.svc.Propose(ctx, dir, engine, request, at, selected)
+}
+
+func (a *App) StopAgent() {
+	a.agentMu.Lock()
+	defer a.agentMu.Unlock()
+	if a.agentCancel != nil {
+		a.agentCancel()
+	}
+}
+
+func (a *App) SaveCaptionWords(dir, revision string, words []transcript.Word) (gui.EditResult, error) {
+	return a.svc.SaveCaptionWords(dir, revision, words)
+}
+
 func (a *App) PickMedia(dir, revision string) (gui.EditResult, error) {
 	files, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Import project media",

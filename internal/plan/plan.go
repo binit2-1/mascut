@@ -9,6 +9,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
 // Version is the current schema version.
@@ -49,9 +51,10 @@ type Font struct {
 }
 
 type Captions struct {
-	Enabled      bool   `json:"enabled"`
-	Style        string `json:"style,omitempty"`        // caption style id, e.g. "pop"
-	WordsPerLine int    `json:"wordsPerLine,omitempty"` // default 3
+	Words        []transcript.Word `json:"words,omitempty"` // optional hand-edited text and timing
+	Enabled      bool              `json:"enabled"`
+	Style        string            `json:"style,omitempty"`        // caption style id, e.g. "pop"
+	WordsPerLine int               `json:"wordsPerLine,omitempty"` // default 3
 }
 
 type Audio struct {

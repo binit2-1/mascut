@@ -187,6 +187,9 @@ const MinShot = 0.2
 // Apply performs e on p and returns where the edited item is now (for the
 // selection to follow it).
 func (p *Plan) Apply(e Edit) (Ref, error) {
+	if e.Ref.Index < 0 {
+		return Ref{}, fmt.Errorf("an edit reference cannot have a negative index")
+	}
 	switch e.Op {
 	case "move":
 		return p.move(e.Ref, e.Start)

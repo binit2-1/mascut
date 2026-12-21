@@ -86,6 +86,10 @@ export function PreviewDoc(arg1) {
   return window['go']['main']['App']['PreviewDoc'](arg1);
 }
 
+export function ProposeEdits(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['ProposeEdits'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function RecentProjects() {
   return window['go']['main']['App']['RecentProjects']();
 }
@@ -100,6 +104,10 @@ export function RestorePlan(arg1, arg2) {
 
 export function RevealFile(arg1) {
   return window['go']['main']['App']['RevealFile'](arg1);
+}
+
+export function SaveCaptionWords(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveCaptionWords'](arg1, arg2, arg3);
 }
 
 export function SaveScript(arg1, arg2) {
@@ -124,6 +132,10 @@ export function Settings() {
 
 export function Setup(arg1) {
   return window['go']['main']['App']['Setup'](arg1);
+}
+
+export function StopAgent() {
+  return window['go']['main']['App']['StopAgent']();
 }
 
 export function SyncToNarration(arg1) {

@@ -1,11 +1,11 @@
 // The three steps that turn an empty project into a timed video: the script,
 // the narration and the sync. Every step writes the same files the CLI and the
 // agent use (script.txt, audio/, plan.json).
-import { CheckCircle, Circle, MicrophoneStage, Robot, Waveform } from "@phosphor-icons/react";
+import { ArrowRight, CheckCircle, Circle, MicrophoneStage, Robot, Waveform } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Api, errorText, type gui } from "../lib/api";
 
-type Props = { dir: string; onChanged: () => void };
+type Props = { dir: string; onChanged: () => void; onDone: () => void };
 
 function Mark({ done }: { done: boolean }) {
   return done ? (
@@ -15,7 +15,7 @@ function Mark({ done }: { done: boolean }) {
   );
 }
 
-export default function SetupPanel({ dir, onChanged }: Props) {
+export default function SetupPanel({ dir, onChanged, onDone }: Props) {
   const [st, setSt] = useState<gui.Setup | null>(null);
   const [script, setScript] = useState("");
   const [busy, setBusy] = useState("");
@@ -54,6 +54,17 @@ export default function SetupPanel({ dir, onChanged }: Props) {
 
   return (
     <div className="setup">
+      <header className="setup-heading">
+        <h1>Script &amp; voice</h1>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={onDone}
+          disabled={st.beats === 0 || busy !== ""}
+        >
+          Open timeline <ArrowRight size={16} />
+        </button>
+      </header>
       <section>
         <h2>
           <Mark done={savedScript} /> 1. Script
@@ -62,6 +73,7 @@ export default function SetupPanel({ dir, onChanged }: Props) {
           What the narrator says. Each sentence becomes a beat (one visual). Your agent can write this too.
         </p>
         <textarea
+          aria-label="Narration script"
           value={script}
           onChange={(e) => setScript(e.target.value)}
           rows={8}

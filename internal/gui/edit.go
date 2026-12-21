@@ -147,10 +147,11 @@ func openPlan(dir string) (*project.Project, *plan.Plan, error) {
 // back when someone else (an agent, a text editor) changed them. Polling every
 // 250 ms is cheap and needs no platform file-watch API.
 type watcher struct {
-	mu   sync.Mutex
-	dir  string
-	stop chan struct{}
-	mine [32]byte // hash of the last plan.json we wrote ourselves
+	mu      sync.Mutex
+	dir     string
+	stop    chan struct{}
+	changed func()
+	mine    [32]byte // hash of the last plan.json we wrote ourselves
 }
 
 func (w *watcher) wrote(path string) {
@@ -163,6 +164,16 @@ func (w *watcher) wrote(path string) {
 	w.mu.Unlock()
 }
 
+func (w *watcher) notify(dir string) {
+	w.mu.Lock()
+	changed := w.changed
+	active := dir == w.dir
+	w.mu.Unlock()
+	if active && changed != nil {
+		changed()
+	}
+}
+
 // Watch starts watching dir (stopping any earlier watch). changed is called
 // from a background goroutine.
 func (s *Service) Watch(dir string, changed func()) {
@@ -172,7 +183,7 @@ func (s *Service) Watch(dir string, changed func()) {
 		close(w.stop)
 	}
 	stop := make(chan struct{})
-	w.dir, w.stop = dir, stop
+	w.dir, w.stop, w.changed = dir, stop, changed
 	w.mu.Unlock()
 	w.wrote(filepath.Join(dir, "plan.json"))
 	go func() {

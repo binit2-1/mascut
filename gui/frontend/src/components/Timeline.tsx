@@ -388,7 +388,10 @@ export default function Timeline(p: Props) {
           {p.playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
         </button>
         <span className="timecode tl-time">
-          <span ref={timecode}>{clock(p.playhead.time)}</span> / {clock(p.duration)}
+          <span ref={timecode} role="timer" aria-label="Playhead time">
+            {clock(p.playhead.time)}
+          </span>{" "}
+          / {clock(p.duration)}
         </span>
         <span className="bar-sep" />
         <button

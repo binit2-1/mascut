@@ -197,3 +197,35 @@ func TestMediaBaseServesThePreviewWithRanges(t *testing.T) {
 		}
 	}
 }
+
+func TestEditRevisionRejectsStaleBatch(t *testing.T) {
+	s, dir := setup(t)
+	initial, err := s.LoadEditor(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := plan.Edit{Op: "mark", T: 0, Value: []byte(`"first"`)}
+	second := plan.Edit{Op: "mark", T: 0, Value: []byte(`"second"`)}
+	errs := make(chan error, 2)
+	for _, edit := range []plan.Edit{first, second} {
+		go func() {
+			_, err := s.ApplyAtRevision(dir, initial.Revision, []plan.Edit{edit})
+			errs <- err
+		}()
+	}
+	success := 0
+	for range 2 {
+		if err := <-errs; err == nil {
+			success++
+		} else if !strings.Contains(err.Error(), "project changed") {
+			t.Fatal(err)
+		}
+	}
+	p, err := plan.Load(filepath.Join(dir, "plan.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if success != 1 || len(p.Markers) != 1 {
+		t.Fatalf("success=%d markers=%+v", success, p.Markers)
+	}
+}

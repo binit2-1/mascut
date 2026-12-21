@@ -5,7 +5,6 @@ import type { Playhead } from "../lib/playhead";
 
 export const mediaDragType = "application/x-mascut-media";
 const videoExt = /\.(mp4|webm|mov|m4v|gif)$/i;
-const imageExt = /\.(png|jpe?g|webp|svg|gif)$/i;
 const audioExt = /\.(mp3|wav|m4a|ogg|flac)$/i;
 
 export function mediaEdit(plan: PPlan, id: string, time: number, overlay: boolean): EditInput | null {
@@ -25,9 +24,18 @@ type Props = {
   onImport: () => void;
   onMusic: (id: string) => void;
   importing: boolean;
+  thumbnails?: Record<string, string>;
 };
 
-export default function MediaBin({ plan, playhead, onEdit, onImport, onMusic, importing }: Props) {
+export default function MediaBin({
+  plan,
+  playhead,
+  onEdit,
+  onImport,
+  onMusic,
+  importing,
+  thumbnails,
+}: Props) {
   const [query, setQuery] = useState("");
   const assets = Object.entries(plan.assets ?? {});
   const words = query.toLowerCase().trim().split(/\s+/);
@@ -75,12 +83,8 @@ export default function MediaBin({ plan, playhead, onEdit, onImport, onMusic, im
               }}
             >
               <span className="bin-icon">
-                {imageExt.test(a.file) ? (
-                  <img
-                    src={`/studio/assets/bin/${encodeURIComponent(id)}?v=${encodeURIComponent(a.file)}`}
-                    alt=""
-                    loading="lazy"
-                  />
+                {thumbnails?.[id] ? (
+                  <img src={`/studio/${thumbnails[id]}`} alt="" loading="lazy" />
                 ) : audio ? (
                   <MusicNote size={16} />
                 ) : video ? (

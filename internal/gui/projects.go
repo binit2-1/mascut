@@ -2,10 +2,10 @@ package gui
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,16 +140,43 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	for id, media := range doc.Media {
+		source := out.Copies[media.URL]
+		// GIF-derived MP4s need their original frame timing. Apply proxies only
+		// to source footage and keep the original for every export.
+		if media.Kind != "video" || media.Loop {
+			continue
+		}
+		if key, file := s.proxy(pr.Dir, source); file != "" {
+			media.URL = "assets/proxy/" + key + ".mp4"
+			out.Copies[media.URL] = file
+			doc.Media[id] = media
+		}
+	}
+	doc.BinThumbs = map[string]string{}
 	for id, asset := range pl.Assets {
 		src := asset.File
 		if !filepath.IsAbs(src) {
 			src = pr.Abs(src)
 		}
-		switch strings.ToLower(filepath.Ext(src)) {
+		ext := strings.ToLower(filepath.Ext(src))
+		key := sha256.Sum256([]byte(id))
+		url := fmt.Sprintf("assets/bin/%x%s", key[:12], ext)
+		switch ext {
 		case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif":
-			out.Copies["assets/bin/"+url.PathEscape(id)] = src
+			out.Copies[url] = src
+			doc.BinThumbs[id] = url
+		case ".mp4", ".mov", ".webm", ".m4v", ".mkv":
+			if _, file := s.proxy(pr.Dir, src); file != "" {
+				if _, err := os.Stat(file + ".jpg"); err == nil {
+					url := fmt.Sprintf("assets/bin/%x.jpg", key[:12])
+					out.Copies[url] = file + ".jpg"
+					doc.BinThumbs[id] = url
+				}
+			}
 		}
 	}
+
 	s.preview.mu.Lock()
 	s.preview.out = out
 	s.preview.mu.Unlock()

@@ -236,7 +236,7 @@ func extFromURL(raw, kind string) string {
 
 func kindFromExt(ext string) string {
 	switch strings.ToLower(ext) {
-	case ".mp4", ".webm", ".mov", ".mkv":
+	case ".mp4", ".webm", ".mov", ".mkv", ".m4v":
 		return "video"
 	case ".gif":
 		return "gif"

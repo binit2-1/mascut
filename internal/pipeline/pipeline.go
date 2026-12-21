@@ -94,7 +94,9 @@ func Build(pr *project.Project, pl *plan.Plan, force bool) error {
 	}
 	var words []transcript.Word
 	if pl.Captions.Enabled {
-		if words, err = Words(pr, pl); err != nil {
+		if len(pl.Captions.Words) > 0 {
+			words = pl.Captions.Words
+		} else if words, err = Words(pr, pl); err != nil {
 			return err
 		}
 	}

@@ -135,6 +135,7 @@ export interface Doc {
   captions: { style: CaptionStyle; lines: { start: number; end: number; words: Word[] }[] } | null;
   beats: Beat[];
   media: Record<string, Media>;
+  binThumbs?: Record<string, string>;
   narration: string;
   music?: string;
   narrationGain?: number;

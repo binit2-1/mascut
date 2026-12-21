@@ -80,8 +80,9 @@ make gui                       # → gui/build/bin/mascut-gui
 Open a project or create one through **Projects**. In **Editor**, use **Script & voice** to draft the
 narration and align the beats. Import local media in **Project media**, then drag it onto the Shots or
 Overlays track. Use **Inspector** for the selected element, **Audio** for track gain and background music,
-and **Captions** for caption style. The export controls offer Draft and Final MP4 quality and let you
-cancel an in-progress render.
+and **Captions** for style, word corrections, and timing. The export controls offer Draft and Final MP4 quality and let you
+cancel an in-progress render. In **Agent**, choose your installed Codex or Claude Code CLI, then
+request edits or a first visual draft. Review the proposal before applying it as one undoable edit.
 
 ## Development
 

@@ -60,6 +60,7 @@ type Doc struct {
 	Captions      *Captions         `json:"captions"`
 	Beats         []plan.Beat       `json:"beats"`
 	Media         map[string]Media  `json:"media"`
+	BinThumbs     map[string]string `json:"binThumbs,omitempty"`
 	Narration     string            `json:"narration"`
 	Music         string            `json:"music,omitempty"`
 	NarrationGain float64           `json:"narrationGain"`

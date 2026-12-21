@@ -92,3 +92,10 @@
 - Commit `c9af0b9` adds the compact workspace, active-scene playback, local media import and placement, audio levels, edit revision checks, and draft/final cancellable exports.
 - `make check` and the frontend TypeScript check passed. Native playback timing and export parity still require a fresh run.
 - Corrected FFmpeg argument order when an export includes a music input.
+
+## Professional editor checkpoint 2
+
+- Added frame-based trim fields, caption word and timing corrections, cached preview proxies, media thumbnails, and the Agent proposal panel with first-draft and apply actions.
+- Added regression tests for concurrent edits from the same revision and for generating an agent proposal without saving it. The provider test uses a fake executable.
+- The Rust demo exported from Studio as 1920×1080 H.264 with AAC at 30 fps, 20.00 s and −14.3 LUFS. One comparison run took 22.55 s for Studio and 105.89 s for the HyperFrames fallback. HyperFrames reported two media readiness timeouts and produced −11.6 LUFS. Keep Studio as the default. This was a CLI workflow comparison, not a parity or repeatability benchmark.
+- The native test reached the editor and played the project. Repeat playback verification after the fix for preview refreshes. Per-frame latency and audio drift have not been measured.
