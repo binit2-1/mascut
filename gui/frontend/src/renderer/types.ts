@@ -1,4 +1,5 @@
-// The render document. It mirrors internal/compile/studio.Doc; keep both in step.
+// The render document. It mirrors internal/compile/studio.Doc and
+// internal/plan (Beat, Visual, Overlay); keep them in step.
 
 export interface Word {
   text: string;
@@ -7,15 +8,59 @@ export interface Word {
 }
 
 export interface Overlay {
-  type: "emoji" | "label";
-  text: string;
+  type: "sticker" | "nametag" | "arrow" | "pointer" | "image" | "emoji" | "label";
+  text?: string;
+  at?: number;
+  dur?: number;
+  style?: string;
+  x?: number;
+  y?: number;
+  tx?: number;
+  ty?: number;
+  rot?: number;
+  scale?: number;
+  asset?: string;
+  enter?: string;
+  color?: string;
+}
+
+export interface Card {
+  style: "tweet" | "headline" | "doc";
+  name?: string;
+  handle?: string;
+  avatar?: string;
+  outlet?: string;
+  title?: string;
+  text?: string;
+  mark?: string[];
+  stats?: boolean;
   at?: number;
 }
 
+export interface DiagramItem {
+  id: string;
+  text?: string;
+  kind?: "box" | "grid" | "label";
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  color?: string;
+  at?: number;
+}
+
+export interface DiagramArrow {
+  from: string;
+  to: string;
+  at?: number;
+  color?: string;
+}
+
 export interface Visual {
-  type: string; // title | keyword | emoji | code | image | clip | screen
+  type: string;
   text?: string;
   subtitle?: string;
+  title?: string;
   emoji?: string;
   code?: string;
   lang?: string;
@@ -24,6 +69,27 @@ export interface Visual {
   asset?: string;
   trim?: number[];
   muted?: boolean;
+  font?: string;
+  fit?: string;
+  bg?: string;
+  enter?: string;
+  vs?: string;
+  cards?: Card[];
+  items?: DiagramItem[];
+  arrows?: DiagramArrow[];
+  from?: number;
+  to?: number;
+  decimals?: number;
+  prefix?: string;
+  suffix?: string;
+  zoom?: string;
+  zoomAt?: number;
+  transition?: string;
+}
+
+export interface Shot {
+  at: number;
+  visual: Visual;
 }
 
 export interface Beat {
@@ -31,8 +97,11 @@ export interface Beat {
   text: string;
   start: number;
   end: number;
+  locked?: boolean;
   visual: Visual;
+  shots?: Shot[];
   overlays?: Overlay[];
+  sfx?: { at: number; sound: string }[];
 }
 
 export interface CaptionStyle {
@@ -47,6 +116,12 @@ export interface CaptionStyle {
   box: boolean;
 }
 
+export interface Media {
+  url: string;
+  kind: "image" | "video";
+  loop?: boolean;
+}
+
 export interface Doc {
   version: number;
   title: string;
@@ -55,16 +130,18 @@ export interface Doc {
   fps: number;
   duration: number;
   colors: Record<string, string>;
-  fonts: Record<"display" | "body" | "mono", { family: string; url?: string }>;
+  // display, body, mono, plus the bundled condensed, comic, comic2 and pixel faces.
+  fonts: Record<string, { family: string; url?: string }>;
   captions: { style: CaptionStyle; lines: { start: number; end: number; words: Word[] }[] } | null;
   beats: Beat[];
-  media: Record<string, { url: string; kind: "image" | "video"; loop?: boolean }>;
+  media: Record<string, Media>;
   narration: string;
+  sfx?: { at: number; sound: string; url: string }[];
 }
 
 export interface MountOptions {
   // export: every seek waits for media and paint; audio is left to ffmpeg.
-  // preview: real-time playback with narration and unmuted clips.
+  // preview: real-time playback with narration, unmuted clips and sound effects.
   mode: "export" | "preview";
   // Prefix for the document's relative URLs (e.g. "/studio/").
   base?: string;

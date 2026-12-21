@@ -2,11 +2,15 @@
 // desktop app uses it for the live preview, and `mascut render` loads it in
 // headless Chrome and grabs one frame per seek. Time is the only input, so a
 // frame looks the same however you got to it.
+//
+// A beat (one narrated sentence) holds one or more shots (cuts) and a layer
+// of overlays that stays over all of its shots.
 
 import { cssFor } from "./css";
 import { esc } from "./highlight";
 import { layoutFor } from "./layout";
-import { sceneFor, type Timeline } from "./scenes";
+import { overlaysScene } from "./overlays";
+import { type Ctx, shotScene, type Timeline } from "./scenes";
 import type { Doc, MountOptions, Player } from "./types";
 
 export type { Doc, MountOptions, Player } from "./types";
@@ -15,15 +19,20 @@ declare const gsap: { timeline(o: object): Timeline };
 
 let mounts = 0;
 
-interface BeatView {
+interface VideoRef {
+  el: HTMLVideoElement;
+  t0: number; // absolute time the element's clock starts
+  from: number; // seconds into the file at t0 (trim start)
+  loop: boolean;
+  unmuted: boolean;
+}
+
+interface View {
   el: HTMLElement;
   start: number;
   end: number;
   tl: Timeline;
-  video: HTMLVideoElement | null;
-  from: number; // clip trim start
-  unmuted: boolean;
-  loop: boolean; // converted GIF: wrap time around its length
+  videos: VideoRef[];
 }
 
 export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
@@ -49,28 +58,79 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     faces.push(face);
   }
 
-  // Beats.
-  const beats: BeatView[] = doc.beats.map((b) => {
+  const views: View[] = [];
+  const build = (
+    cls: string,
+    html: string,
+    start: number,
+    end: number,
+    fill: (v: View) => void,
+    t0: number,
+  ) => {
     const el = document.createElement("div");
-    el.className = "beat";
-    el.dataset.beat = b.id;
-    const scene = sceneFor(doc, L, b, url);
-    el.innerHTML = scene.html;
+    el.className = cls;
+    el.innerHTML = html;
     root.append(el);
     const tl = gsap.timeline({ paused: true });
-    scene.animate((sel) => el.querySelector(sel), tl);
-    const video = el.querySelector("video");
-    if (video && b.visual.asset && doc.media[b.visual.asset]?.loop) video.loop = true;
-    return {
-      el,
-      start: b.start,
-      end: b.end,
-      tl,
-      video,
-      from: b.visual.trim?.[0] ?? 0,
-      unmuted: b.visual.muted === false,
-      loop: !!(b.visual.asset && doc.media[b.visual.asset]?.loop),
-    };
+    const view: View = { el, start, end, tl, videos: [] };
+    fill(view);
+    for (const v of el.querySelectorAll<HTMLVideoElement>("video")) {
+      if ("loop" in v.dataset) v.loop = true;
+      view.videos.push({ el: v, t0, from: Number(v.dataset.from ?? 0), loop: v.loop, unmuted: false });
+    }
+    views.push(view);
+    return view;
+  };
+
+  let seed = 1;
+  doc.beats.forEach((b) => {
+    const shots = [{ at: 0, visual: b.visual }, ...(b.shots ?? [])];
+    shots.forEach((sh, i) => {
+      const start = b.start + sh.at;
+      const end = i + 1 < shots.length ? b.start + shots[i + 1].at : b.end;
+      const ctx: Ctx = { doc, L, url, dur: end - start, seed: seed++ };
+      const scene = shotScene(ctx, sh.visual);
+      const view = build(
+        "shot",
+        scene.html,
+        start,
+        end,
+        (v) => {
+          v.el.dataset.beat = b.id;
+          scene.animate(
+            (sel) => v.el.querySelector(sel),
+            v.tl,
+            (sel) => [...v.el.querySelectorAll(sel)],
+          );
+        },
+        start,
+      );
+      const main = view.videos.find((r) => r.el.classList.contains("fg"));
+      if (main) main.unmuted = sh.visual.muted === false;
+    });
+    const ovs = b.overlays ?? [];
+    if (ovs.length > 0) {
+      const ctx: Ctx = { doc, L, url, dur: b.end - b.start, seed: seed++ };
+      const scene = overlaysScene(ctx, ovs, b.end - b.start);
+      const view = build(
+        "ovl",
+        scene.html,
+        b.start,
+        b.end,
+        (v) =>
+          scene.animate(
+            (sel) => v.el.querySelector(sel),
+            v.tl,
+            (sel) => [...v.el.querySelectorAll(sel)],
+          ),
+        b.start,
+      );
+      // Overlay videos (meme stickers) start with their overlay.
+      for (const r of view.videos) {
+        const i = Number(r.el.closest<HTMLElement>("[data-ov]")?.dataset.ov ?? 0);
+        r.t0 = b.start + (ovs[i]?.at ?? 0);
+      }
+    }
   });
 
   // Captions: a pure function of time, no timeline needed.
@@ -100,46 +160,64 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     narration = new Audio(url(doc.narration));
     narration.preload = "auto";
   }
+  // Sound effects play in the preview only; the exporter mixes them itself.
+  const sfx = exporting
+    ? []
+    : (doc.sfx ?? []).map((c) => {
+        const a = new Audio(url(c.url));
+        a.preload = "auto";
+        a.volume = 0.45;
+        return { at: c.at, a };
+      });
 
   let time = 0;
   let playing = false;
   let raf = 0;
   let clock0 = 0; // performance.now() at t=0 when there is no narration
+  const last = doc.duration;
 
-  const isActive = (b: BeatView, t: number, i: number) =>
-    t >= b.start && (t < b.end || (i === beats.length - 1 && t <= b.end));
+  const isActive = (v: View, t: number) => t >= v.start && (t < v.end || (v.end >= last && t <= v.end));
 
   // draw updates the DOM for time t and returns the videos that must seek.
   function draw(t: number): Promise<void>[] {
+    if (playing) {
+      for (const c of sfx) {
+        if (c.at > time && c.at <= t) {
+          c.a.currentTime = 0;
+          void c.a.play().catch(() => {});
+        }
+      }
+    }
     time = t;
     const waits: Promise<void>[] = [];
-    beats.forEach((b, i) => {
-      const on = isActive(b, t, i);
-      b.el.style.visibility = on ? "visible" : "hidden";
-      if (on) b.tl.seek(t - b.start, false);
-      if (!b.video) return;
-      let want = b.from + (t - b.start);
-      if (b.loop && b.video.duration > 0) want %= b.video.duration;
-      if (!on) {
-        if (!b.video.paused) b.video.pause();
-        return;
-      }
-      if (exporting) {
-        waits.push(seekVideo(b.video, want));
-      } else if (playing) {
-        b.video.muted = !b.unmuted;
-        b.video.volume = 0.6;
-        if (b.video.paused) {
-          b.video.currentTime = want;
-          void b.video.play().catch(() => {});
-        } else if (Math.abs(b.video.currentTime - want) > 0.2) {
-          b.video.currentTime = want;
+    for (const v of views) {
+      const on = isActive(v, t);
+      v.el.style.visibility = on ? "visible" : "hidden";
+      if (on) v.tl.seek(t - v.start, false);
+      for (const r of v.videos) {
+        if (!on || t < r.t0) {
+          if (!r.el.paused) r.el.pause();
+          continue;
         }
-      } else {
-        if (!b.video.paused) b.video.pause();
-        if (Math.abs(b.video.currentTime - want) > 0.01) b.video.currentTime = want;
+        let want = r.from + (t - r.t0);
+        if (r.loop && r.el.duration > 0) want %= r.el.duration;
+        if (exporting) {
+          waits.push(seekVideo(r.el, want));
+        } else if (playing) {
+          r.el.muted = !r.unmuted;
+          r.el.volume = 0.6;
+          if (r.el.paused) {
+            r.el.currentTime = want;
+            void r.el.play().catch(() => {});
+          } else if (Math.abs(r.el.currentTime - want) > 0.2) {
+            r.el.currentTime = want;
+          }
+        } else {
+          if (!r.el.paused) r.el.pause();
+          if (Math.abs(r.el.currentTime - want) > 0.01) r.el.currentTime = want;
+        }
       }
-    });
+    }
     if (doc.captions) {
       const st = doc.captions.style;
       for (const ln of capLines) {
@@ -175,7 +253,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     playing = false;
     cancelAnimationFrame(raf);
     narration?.pause();
-    for (const b of beats) b.video?.pause();
+    for (const v of views) for (const r of v.videos) r.el.pause();
     draw(time);
   }
 
@@ -193,7 +271,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       await Promise.all(faces.map((f) => f.load().catch(() => {})));
       await document.fonts.ready;
       const imgs = [...root.querySelectorAll("img")].map((im) => im.decode().catch(() => {}));
-      const vids = beats.filter((b) => b.video).map((b) => loaded(b.video as HTMLVideoElement));
+      const vids = views.flatMap((v) => v.videos.map((r) => loaded(r.el)));
       await Promise.all([...imgs, ...vids]);
     },
     async seek(t: number) {
@@ -222,9 +300,9 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       playing = false;
       cancelAnimationFrame(raf);
       narration?.pause();
-      for (const b of beats) {
-        b.tl.kill();
-        b.video?.pause();
+      for (const v of views) {
+        v.tl.kill();
+        for (const r of v.videos) r.el.pause();
       }
       for (const f of faces) document.fonts.delete(f);
       root.remove();
