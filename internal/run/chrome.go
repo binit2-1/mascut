@@ -219,6 +219,30 @@ func (c *Chrome) Screenshot(w io.Writer, quality int) error {
 	return err
 }
 
+// Rect is a page area in CSS pixels.
+type Rect struct{ X, Y, W, H float64 }
+
+// ScreenshotPNG writes the viewport, or just clip when it is set, as a PNG.
+func (c *Chrome) ScreenshotPNG(w io.Writer, clip *Rect) error {
+	params := map[string]any{"format": "png", "fromSurface": true}
+	if clip != nil {
+		params["clip"] = map[string]any{"x": clip.X, "y": clip.Y, "width": clip.W, "height": clip.H, "scale": 1}
+		params["captureBeyondViewport"] = true
+	}
+	var res struct {
+		Data string `json:"data"`
+	}
+	if err := c.Call("Page.captureScreenshot", params, &res); err != nil {
+		return err
+	}
+	data, err := base64.StdEncoding.DecodeString(res.Data)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
 // Close stops the browser and removes its profile directory.
 func (c *Chrome) Close() {
 	if c.conn != nil {

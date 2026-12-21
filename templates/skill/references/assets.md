@@ -11,8 +11,8 @@ Literal first: the real person, the real product, the real headline. Fetch with 
 | Stock footage or photos | `mascut assets search pexels\|pixabay\|unsplash\|wikimedia\|openverse <query>` then `mascut assets add <ref> --id x` | For ideas ("hacker typing", "server room"). |
 | Archive photos of people and history | `mascut assets search wikimedia <query>` | Wikimedia Commons has most famous engineers, chips and computers. |
 | Memes and reactions | `mascut assets search giphy <query>` (add `-kind sticker` for transparent ones) | Search the emotion plus the meme name ("this is fine", "surprised pikachu", "cheems"). |
-| A cutout (background removed) | `mascut assets cutout <asset-id> [--id x]` | Makes a transparent PNG. Use it for people, products, chips and meme characters to slide over other shots. |
-| Green-screen footage made transparent | `mascut assets key <asset-id> [--color green\|blue\|#hex] [--id x]` | Chroma key to an alpha WebM. Use it for green-screen meme clips and stock with a green backdrop. |
+| A cutout (background removed) | `mascut assets cutout <asset-id> [--id x]` | Makes a transparent PNG (or WebM for video). Photos of people use a local AI model, which drops what they hold; cartoons, logos and products on a flat colour are keyed by that colour. The first run downloads the model (a few minutes). Open the PNG and look before using it. |
+| Green-screen footage made transparent | `mascut assets key <asset-id> [--color auto\|green\|blue\|#hex] [--id x]` | `auto` samples the top-left corner. Chroma key to an alpha WebM. Use it for green-screen meme clips and stock with a green backdrop. |
 | An avatar for a tweet card | `mascut assets add <url> --id x`, or `assets search wikimedia "<name>"` | It must be the real person's photo. |
 | The human's own file | `mascut assets add <path-or-url> --id x` | |
 

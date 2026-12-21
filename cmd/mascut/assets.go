@@ -19,8 +19,14 @@ const assetsHelp = `usage:
   mascut assets providers                         licensed sources and the env var each needs
   mascut assets search <provider> <query> [--kind image|video|gif|sticker] [-n 8]
   mascut assets add <provider:id> [--id name] [--trim 1.5-4] [--tag t]
-  mascut assets add <url> [--id name] [--trim 1.5-4] [--own]    (URLs only from you; tagged unverified)
+  mascut assets add <url> [--id name] [--trim 1.5-4] [--own]
   mascut assets add <file> [--id name] [--own]                  (local file, e.g. a screen recording)
+  mascut assets logo <name> [--id name]            brand logo (svgl, then Simple Icons)
+  mascut assets clip <url|ytsearch:query> --at 12 --dur 3 [--id name]   footage via yt-dlp
+  mascut assets clip <url|ytsearch:query> --sheet out.png              contact sheet to pick --at
+  mascut assets shot <url> [--selector css] [--id name]                screenshot of a web page
+  mascut assets cutout <asset-id> [--id name]      remove the background (local AI model)
+  mascut assets key <asset-id> [--color auto|green|blue|#hex] [--id name]   chroma key
   mascut assets list [query]
   mascut assets use <id> [dir]                     copy provenance into a project's plan.json
 library: ` + "$MASCUT_LIBRARY or ~/.local/share/mascut/library"
@@ -38,6 +44,11 @@ func cmdAssets(args []string) error {
 	trim := fs.String("trim", "", "keep only this part of a video, e.g. 1.5-4")
 	own := fs.Bool("own", false, "this is your own media (not third-party)")
 	tag := fs.String("tag", "", "comma-separated search tags")
+	at := fs.Float64("at", 0, "clip: start time in seconds")
+	dur := fs.Float64("dur", 3, "clip: length in seconds")
+	sheet := fs.String("sheet", "", "clip: write a contact sheet to this PNG instead of adding")
+	selector := fs.String("selector", "", "shot: CSS selector of the element to keep")
+	color := fs.String("color", "auto", "key: backdrop colour (auto, green, blue, #hex)")
 	pos, err := parse(fs, rest)
 	if err != nil {
 		return err
@@ -97,9 +108,40 @@ func cmdAssets(args []string) error {
 			return err
 		}
 		fmt.Printf("added %q (%s, %s)\n  file:    %s\n  source:  %s\n  license: %s\n", e.ID, e.Kind, e.Source, lib.Path(e), e.SourceURL, e.License)
-		if !e.Verified() {
-			fmt.Println("  note:    unverified: using it in a final render needs --allow-unverified (your decision)")
+	case "logo", "clip", "shot", "cutout", "key":
+		if len(pos) < 1 {
+			return fmt.Errorf("usage: see `mascut assets`")
 		}
+		o := assets.AddOptions{ID: *id}
+		if *tag != "" {
+			o.Tags = strings.Split(*tag, ",")
+		}
+		var e assets.Entry
+		switch sub {
+		case "logo":
+			e, err = lib.Logo(strings.Join(pos, " "), o)
+		case "clip":
+			if *sheet != "" {
+				info, err := assets.ClipSheet(strings.Join(pos, " "), *sheet, 2)
+				if err != nil {
+					return err
+				}
+				fmt.Printf("contact sheet: %s\n  video: %s\nthen: mascut assets clip <same ref> --at <s> --dur <s> --id <name>\n", *sheet, info)
+				return nil
+			}
+			e, err = lib.Clip(strings.Join(pos, " "), assets.ClipOptions{At: *at, Dur: *dur, AddOptions: o})
+		case "shot":
+			e, err = lib.Shot(pos[0], *selector, o)
+		case "cutout":
+			e, err = lib.Cutout(pos[0], o)
+		case "key":
+			e, err = lib.Key(pos[0], *color, o)
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Printf("added %q (%s, %s)\n  file:    %s\n  source:  %s\n", e.ID, e.Kind, e.Source, lib.Path(e), e.SourceURL)
+		fmt.Printf("look at the file, then: mascut assets use %s <project-dir>\n", e.ID)
 	case "list":
 		for _, e := range lib.Find(strings.Join(pos, " ")) {
 			fmt.Printf("%-28s %-6s %-10s %s\n", e.ID, e.Kind, e.Source, e.License)
