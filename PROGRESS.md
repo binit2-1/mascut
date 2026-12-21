@@ -63,3 +63,13 @@
 - `make check`: gofmt, vet, all Go tests and the Biome check pass.
 
 - Follow-up: the GUI theme switcher is for the app only (decision 27). Checked headlessly (Theme screen dark, Captions light) and in the native window launched in Catppuccin Latte: the background matches, with no dark flash.
+
+## Fireship pass (2026-12-21)
+
+- Study: three Code Report videos measured (median shot 2.0–2.6 s, ~210 wpm, glitch/bulge/smear on about 1 in 5 cuts); results in `templates/skill/references/fireship-study.md`.
+- Skill pack rewritten (SKILL.md + 8 references), embedded and installed into every project.
+- Renderer: kinetic, cutout, cards (tweet/headline/doc), diagram, counter, logo and footage shots; glitch, bulge, wipe, smear and flash transitions; push and punch zooms; stickers, name tags, arrows, pointers, image overlays; preview sound effects. Fixture of every type rendered and checked; two renders are identical frame for frame.
+- Export: SFX cues mixed in, optional music bed ducked under the voice, loudness normalised to -14 LUFS.
+- Asset tools: `assets logo | clip | shot | cutout | key` tested for real (Rust/C++/Go logos, a YouTube clip, the rust-lang.org page, a person cutout, a keyed green-screen clip that renders with transparency).
+- Remake: `~/Downloads/rust-in-20-seconds-v2.mp4` (16 shots in 22 s, -14.9 LUFS). Project in `~/Videos/mascut/rust-in-20-seconds-v2`.
+- Next: the hand-editable timeline in the editor (phase 6).
