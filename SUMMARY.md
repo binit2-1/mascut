@@ -54,3 +54,7 @@ All 26 are in DECISIONS.md. The main ones:
 1. Make one real video with your own voice and an agent, then run `mascut learn` on your edits. That's where the skill pack earns its keep.
 2. Add API keys for Unsplash or Pexels and Giphy in `.env` and test those providers live (a few free calls).
 3. Mascot support (the optional overlay layer is designed in PLAN.md), plus more caption styles and music ducking.
+
+## Current editor direction
+
+The desktop app has its own Studio timeline and program monitor. It uses Geist, supports local media import and placement, and aligns manual and CLI edits through a common project format. Chrome and FFmpeg produce the default MP4 export. See `PROGRESS.md` for what was tested and `PLAN.md` for the remaining desktop work.

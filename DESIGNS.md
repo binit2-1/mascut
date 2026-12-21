@@ -45,3 +45,10 @@ These are the rules the code and the UI follow. If you add something that breaks
 - **Accessibility:** every theme passes WCAG AA (4.5:1 for body text, 3:1 for large text and UI), checked by a Go test. Keyboard reachable, with a visible focus ring.
 - **Motion:** 120–200 ms transitions on hover and focus only. Respect `prefers-reduced-motion`.
 - **State:** the GUI reads and writes the same files as the CLI (via Go bindings). It has no separate database.
+
+### Professional workspace
+
+- Use a compact icon rail in the editor so resizable media and inspector panels flank a larger program monitor. Use Geist for UI and Geist Mono for timecode and technical metadata.
+- Search and import in the media bin. Dropping an asset on the overlay lane creates an overlay. Other timeline drops create a shot. Use the Audio tab to select background music and adjust narration, music, and effects levels.
+- Move the playhead directly from the preview clock. Rasterize the waveform independently and keep keyboard focus consistent when an edit refreshes the preview.
+- Keep export preset selection next to Export. While exporting, display progress and a Cancel action. Give errors a visible dismissal control.

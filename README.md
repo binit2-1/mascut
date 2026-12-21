@@ -2,8 +2,7 @@
 
 A terminal-first toolkit that lets a coding agent (Claude Code or Codex) make Fireship-style explainer videos:
 voiceover-first beats, word-timed captions, keyword/emoji/code/media scenes, licensed media with provenance, and
-a skill pack that learns from your corrections. Rendering uses [HyperFrames](https://github.com/heygen-com/hyperframes)
-(pinned 0.10.57); transcription is local whisper.cpp.
+a skill pack that learns from your corrections. Mascut Studio previews and renders the same animated scenes. Export uses Chrome and FFmpeg. Transcription uses local whisper.cpp via [HyperFrames](https://github.com/heygen-com/hyperframes) (pinned 0.10.57), which is also available as a legacy renderer.
 
 ## Install
 
@@ -17,7 +16,7 @@ mascut help
 ```
 
 The first transcription builds whisper.cpp and downloads the `base.en` model (~150 MB) into
-`~/.cache/hyperframes`; the first render downloads a headless Chrome. Both happen once.
+`~/.cache/hyperframes`. The default renderer uses an installed Chrome or Chromium (`MASCUT_CHROME` can set its path).
 
 API keys (all optional) go in env vars or a gitignored `.env`; see `.env.example`. Never paste them into chat.
 
@@ -78,8 +77,11 @@ make gui                       # → gui/build/bin/mascut-gui
 ./gui/build/bin/mascut-gui
 ```
 
-It has a project overview, a caption-style picker (writes plan.json), the lessons review screen and an app theme
-switcher (8 themes, Theme screen or the sidebar dropdown). A video's own colours are set by `theme` in plan.json. Preview and timeline editing stay in HyperFrames Studio.
+Open a project or create one through **Projects**. In **Editor**, use **Script & voice** to draft the
+narration and align the beats. Import local media in **Project media**, then drag it onto the Shots or
+Overlays track. Use **Inspector** for the selected element, **Audio** for track gain and background music,
+and **Captions** for caption style. The export controls offer Draft and Final MP4 quality and let you
+cancel an in-progress render.
 
 ## Development
 

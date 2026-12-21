@@ -60,3 +60,8 @@ This file records every deviation from the brief, and every default I picked wit
 | 54 | 2026-12-21 | Text overlays get `scale` as a size in % (images keep it as width %), applied on an inner box. | The preview's resize handle needs a size field; an inner box keeps it from fighting the pop animation. |
 | 55 | 2026-12-21 | The preview loads media from a loopback HTTP server (127.0.0.1, random port, secret path) instead of the app's wails:// scheme. | WebKitGTK cannot stream audio/video from Wails' custom scheme, so Play froze in the desktop app on Linux (it worked in Chrome). |
 | 56 | 2026-12-21 | Preview playback runs on the wall clock; the narration is kept within 0.15 s of it. | With the audio as the clock, a voice that failed to load froze the picture. |
+
+| 57 | 2026-12-21 | Keep the desktop editor narration-first and prioritize Fedora/Linux verification. | Existing beats, caption timing, and agent tools already share a narration-first project model. |
+| 58 | 2026-12-21 | Move the playhead outside React render state and use Studio for native preview and final composition. | Playback work scales with active scenes and captions. The export keeps the same scene implementation. |
+| 59 | 2026-12-21 | Serialize desktop edits and CLI timeline edits with a per-project OS lock. Desktop requests include the revision they edited. | A stale timeline gesture should fail visibly before it can replace newer agent or manual edits. |
+| 60 | 2026-12-21 | Write MP4 exports to a temporary sibling and rename after successful encoding. | A failed or cancelled render can leave an existing delivery file intact. |

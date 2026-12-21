@@ -86,3 +86,9 @@
 - Fixed: the preview remounted on every frame (plan and doc were re-parsed each render), so Play stopped immediately. Playback now runs (2.5 s of real time = 2.5 s of video).
 - Fixed: Play froze in the desktop app (Linux WebKitGTK cannot stream media from the wails:// scheme). Media now come from a loopback server and playback runs on the wall clock. Verified in Chrome; the native window is for you to confirm.
 - Next: media panel (import, search tabs, drag to the timeline), then the agent chat.
+
+## Professional editor checkpoint 1
+
+- Commit `c9af0b9` adds the compact workspace, active-scene playback, local media import and placement, audio levels, edit revision checks, and draft/final cancellable exports.
+- `make check` and the frontend TypeScript check passed. Native playback timing and export parity still require a fresh run.
+- Corrected FFmpeg argument order when an export includes a music input.
