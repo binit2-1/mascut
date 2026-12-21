@@ -50,7 +50,7 @@ func TestSetCaptionStyleLeavesVideoThemeAlone(t *testing.T) {
 		t.Fatal("unknown caption style should be refused")
 	}
 	p, _ := plan.Load(filepath.Join(dir, "plan.json"))
-	if p.Captions.Style != "boxed" || p.Theme != "catppuccin-mocha" {
+	if p.Captions.Style != "boxed" || p.Theme != "newsroom" {
 		t.Fatalf("plan.json: captions %s theme %s", p.Captions.Style, p.Theme)
 	}
 	info, err := s.OpenProject(dir)
@@ -62,7 +62,7 @@ func TestSetCaptionStyleLeavesVideoThemeAlone(t *testing.T) {
 func TestAllThemesListedWithAA(t *testing.T) {
 	s, _ := setup(t)
 	ts, err := s.Themes()
-	if err != nil || len(ts) != 8 {
+	if err != nil || len(ts) != 9 {
 		t.Fatalf("%d themes, %v", len(ts), err)
 	}
 	for _, th := range ts {

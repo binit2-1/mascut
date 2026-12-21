@@ -40,8 +40,8 @@ func TestPacingAndStructure(t *testing.T) {
 		lvl Level
 		sub string
 	}{
-		{Warning, "hook takes 4.0s"},
-		{Warning, "visual lasts 7.0s"},
+		{Warning, "first shot holds 4.0s"},
+		{Warning, "emoji shot runs 7.0s"},
 		{Error, "duplicate beat id"},
 		{Error, `unknown visual type "gif"`},
 	} {
@@ -65,24 +65,53 @@ func TestUntimedPlanAsksForSync(t *testing.T) {
 func TestThirdPartyClipRules(t *testing.T) {
 	p := good()
 	p.Beats[1].Visual = plan.Visual{Type: "clip", Asset: "meme"}
-	p.Beats[1].End = 9 // 7s on screen
 	p.Assets = map[string]plan.Asset{"meme": {File: "x.mp4", Kind: "video", Source: "user-url",
 		SourceURL: "https://example.com/v", License: "unverified, user-supplied", Fetched: "2026-12-21"}}
 
 	is := Check(p, Defaults())
-	if !has(is, Error, "needs your commentary") || !has(is, Warning, "cap for third-party clips") || !has(is, Warning, "unverified") {
-		t.Fatalf("draft issues: %v", is)
+	if !has(is, Warning, "talk over it") || HasErrors(is) {
+		t.Fatalf("an unverified clip without commentary should only warn: %v", is)
 	}
-
+	p.Beats[1].Commentary = true
 	r := Defaults()
 	r.Final = true
-	if !has(Check(p, r), Error, "--allow-unverified") {
-		t.Fatal("final render must block unverified assets")
+	if is := Check(p, r); HasErrors(is) || has(is, Warning, "unverified") {
+		t.Fatalf("any source is allowed (user decision): %v", is)
 	}
-	r.AllowUnverified = true
-	p.Beats[1].Commentary = true
-	if has(Check(p, r), Error, "") {
-		t.Fatalf("explicit allow + commentary should leave no errors: %v", Check(p, r))
+}
+
+func TestShotsOverlaysAndStills(t *testing.T) {
+	p := good()
+	b := &p.Beats[1]
+	b.Start, b.End = 2.5, 7.5
+	b.Visual = plan.Visual{Type: "keyword", Text: "HI"}
+	is := Check(p, Defaults())
+	if !has(is, Warning, "nothing changes for 5.0s") {
+		t.Fatalf("a 5 s still should warn: %v", is)
+	}
+	b.Shots = []plan.Shot{{At: 2, Visual: plan.Visual{Type: "kinetic", Text: "WOW", Transition: "glitch"}}}
+	b.Overlays = []plan.Overlay{{Type: "sticker", Text: "lol", At: 1}, {Type: "arrow", At: 3}, {Type: "nope"}}
+	b.Sfx = []plan.Sfx{{At: 1, Sound: "pop"}, {At: 2, Sound: "airhorn"}}
+	is = Check(p, Defaults())
+	for _, want := range []string{"needs a head position", `unknown overlay type "nope"`, `unknown sound "airhorn"`} {
+		if !has(is, Error, want) {
+			t.Errorf("missing error %q in %v", want, is)
+		}
+	}
+	if has(is, Warning, "nothing changes") {
+		t.Errorf("cuts and stickers every <2.5 s should satisfy the still rule: %v", is)
+	}
+	b.Shots[0].At = 9
+	if !has(Check(p, Defaults()), Error, "inside the beat") {
+		t.Error("a shot after the beat ends should be an error")
+	}
+}
+
+func TestDiagramArrowsNeedItems(t *testing.T) {
+	p := good()
+	p.Beats[1].Visual = plan.Visual{Type: "diagram", Items: []plan.DiagramItem{{ID: "a"}}, Arrows: []plan.DiagramArrow{{From: "a", To: "b"}}}
+	if !has(Check(p, Defaults()), Error, "does not exist") {
+		t.Fatal("arrow to a missing item should error")
 	}
 }
 

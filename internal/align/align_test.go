@@ -36,3 +36,15 @@ func TestBeatsAreContiguous(t *testing.T) {
 		t.Fatalf("got a=%v..%v b=%v..%v", a.Start, a.End, b.Start, b.End)
 	}
 }
+
+func TestLockedBeatsKeepTheirTimes(t *testing.T) {
+	p := &plan.Plan{Beats: []plan.Beat{{Text: "one two"}, {Text: "three", Locked: true, Start: 5, End: 6}, {Text: "four"}}}
+	ws := []transcript.Word{w("one", 0, 0.5), w("two", 0.5, 1), w("three", 1, 1.5), w("four", 1.5, 2)}
+	Beats(p, ws, 0.5)
+	if b := p.Beats[1]; b.Start != 5 || b.End != 6 {
+		t.Fatalf("locked beat moved: %+v", b)
+	}
+	if p.Beats[0].End != 5 || p.Beats[2].Start != 6 {
+		t.Fatalf("neighbours should meet the locked beat: %+v", p.Beats)
+	}
+}

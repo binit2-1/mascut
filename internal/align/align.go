@@ -117,8 +117,27 @@ func interpolate(ws []transcript.Word, total float64) {
 
 // Beats sets each beat's Start/End from the aligned words. Beat i spans from
 // its first word to the start of beat i+1, so there are no gaps; the last beat
-// ends tail seconds after its last word.
+// ends tail seconds after its last word. Locked beats (hand-timed in the
+// editor) keep their times, and their neighbours stop at their edges.
 func Beats(p *plan.Plan, words []transcript.Word, tail float64) {
+	type span struct{ s, e float64 }
+	locked := map[int]span{}
+	for i, b := range p.Beats {
+		if b.Locked {
+			locked[i] = span{b.Start, b.End}
+		}
+	}
+	defer func() {
+		for i, sp := range locked {
+			p.Beats[i].Start, p.Beats[i].End = sp.s, sp.e
+			if i > 0 && !p.Beats[i-1].Locked {
+				p.Beats[i-1].End = sp.s
+			}
+			if i+1 < len(p.Beats) && !p.Beats[i+1].Locked {
+				p.Beats[i+1].Start = sp.e
+			}
+		}
+	}()
 	k := 0
 	for i := range p.Beats {
 		n := len(strings.Fields(p.Beats[i].Text))

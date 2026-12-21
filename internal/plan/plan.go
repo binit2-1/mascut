@@ -49,18 +49,83 @@ type Captions struct {
 type Audio struct {
 	Narration  string `json:"narration"`            // path relative to the project
 	Transcript string `json:"transcript,omitempty"` // word timings (HyperFrames/whisper format)
-	Music      string `json:"music,omitempty"`      // optional background music asset id
+	Music      string `json:"music,omitempty"`      // optional background music asset id, ducked under the voice
+	AutoSfx    *bool  `json:"autoSfx,omitempty"`    // whoosh on effect cuts, pop on stickers; nil = on
 }
+
+// SfxOn reports whether automatic sound effects are on (the default).
+func (a Audio) SfxOn() bool { return a.AutoSfx == nil || *a.AutoSfx }
 
 type Beat struct {
 	ID         string    `json:"id"`
-	Text       string    `json:"text"`   // what the narrator says in this beat
-	Start      float64   `json:"start"`  // seconds, filled by `mascut plan sync`
-	End        float64   `json:"end"`    // seconds, filled by `mascut plan sync`
-	Visual     Visual    `json:"visual"` // what is on screen
+	Text       string    `json:"text"`             // what the narrator says in this beat
+	Start      float64   `json:"start"`            // seconds, filled by `mascut plan sync`
+	End        float64   `json:"end"`              // seconds, filled by `mascut plan sync`
+	Locked     bool      `json:"locked,omitempty"` // hand-timed in the editor: sync keeps Start/End
+	Visual     Visual    `json:"visual"`           // what is on screen first
+	Shots      []Shot    `json:"shots,omitempty"`  // more cuts inside the beat
 	Overlays   []Overlay `json:"overlays,omitempty"`
+	Sfx        []Sfx     `json:"sfx,omitempty"`
 	Commentary bool      `json:"commentary,omitempty"` // narrator comments over a third-party clip
 	Notes      string    `json:"notes,omitempty"`      // free text for the human/agent, ignored by render
+}
+
+// Shot is an extra cut inside a beat, At seconds after the beat starts.
+type Shot struct {
+	At     float64 `json:"at"`
+	Visual Visual  `json:"visual"`
+}
+
+// Sfx is a sound effect At seconds into the beat (see SfxSounds).
+type Sfx struct {
+	At    float64 `json:"at"`
+	Sound string  `json:"sound"`
+}
+
+// SfxSounds are the bundled sound effects.
+var SfxSounds = []string{"whoosh", "pop", "glitch", "ding", "click", "boom", "riser", "scratch", "typing", "cash"}
+
+// Visuals returns every visual of the beat with its start time (seconds
+// into the beat), in order: the main visual, then the shots.
+func (b Beat) Visuals() []Shot {
+	out := []Shot{{At: 0, Visual: b.Visual}}
+	return append(out, b.Shots...)
+}
+
+// Card is one tweet, headline or document card in a "cards" visual.
+type Card struct {
+	Style  string   `json:"style"` // tweet | headline | doc
+	Name   string   `json:"name,omitempty"`
+	Handle string   `json:"handle,omitempty"`
+	Avatar string   `json:"avatar,omitempty"` // asset id
+	Outlet string   `json:"outlet,omitempty"`
+	Title  string   `json:"title,omitempty"`
+	Text   string   `json:"text,omitempty"`
+	Mark   []string `json:"mark,omitempty"` // phrases to highlight
+	Stats  bool     `json:"stats,omitempty"`
+	At     float64  `json:"at,omitempty"`
+}
+
+// DiagramItem is a box, grid or label in a "diagram" visual. Positions and
+// sizes are % of the frame; X/Y is the centre.
+type DiagramItem struct {
+	ID    string  `json:"id"`
+	Text  string  `json:"text,omitempty"`
+	Kind  string  `json:"kind,omitempty"` // box (default) | grid | label
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	W     float64 `json:"w,omitempty"`
+	H     float64 `json:"h,omitempty"`
+	Color string  `json:"color,omitempty"`
+	At    float64 `json:"at,omitempty"`
+}
+
+// DiagramArrow joins two diagram items.
+type DiagramArrow struct {
+	From  string  `json:"from"`
+	To    string  `json:"to"`
+	At    float64 `json:"at,omitempty"`
+	Color string  `json:"color,omitempty"`
 }
 
 // Visual is one scene. Type decides which fields matter:
@@ -72,25 +137,93 @@ type Beat struct {
 //	image:   Asset
 //	clip:    Asset, Trim [from, to] seconds, Muted
 //	screen:  Asset (a screen recording), Trim
+//	footage: Asset (video), Trim, Muted
+//	kinetic: Text, Font (comic | condensed | pixel)
+//	cutout:  Asset (transparent), Bg (asset behind), Enter
+//	cards:   Cards
+//	diagram: Title, Items, Arrows
+//	counter: Text (label), From, To, Decimals, Prefix, Suffix
+//	logo:    Asset, Text (name), Vs (second logo asset)
+//
+// Every visual also takes Zoom, ZoomAt and Transition (see plan-schema.md).
 type Visual struct {
-	Type      string    `json:"type"`
-	Text      string    `json:"text,omitempty"`
-	Subtitle  string    `json:"subtitle,omitempty"`
-	Emoji     string    `json:"emoji,omitempty"`
-	Code      string    `json:"code,omitempty"`
-	Lang      string    `json:"lang,omitempty"`
-	Reveal    string    `json:"reveal,omitempty"`
-	Highlight []int     `json:"highlight,omitempty"`
-	Asset     string    `json:"asset,omitempty"`
-	Trim      []float64 `json:"trim,omitempty"`
-	Muted     *bool     `json:"muted,omitempty"`
+	Type       string         `json:"type"`
+	Text       string         `json:"text,omitempty"`
+	Subtitle   string         `json:"subtitle,omitempty"`
+	Title      string         `json:"title,omitempty"`
+	Emoji      string         `json:"emoji,omitempty"`
+	Code       string         `json:"code,omitempty"`
+	Lang       string         `json:"lang,omitempty"`
+	Reveal     string         `json:"reveal,omitempty"`
+	Highlight  []int          `json:"highlight,omitempty"`
+	Asset      string         `json:"asset,omitempty"`
+	Trim       []float64      `json:"trim,omitempty"`
+	Muted      *bool          `json:"muted,omitempty"`
+	Font       string         `json:"font,omitempty"`
+	Fit        string         `json:"fit,omitempty"` // cover | contain (default depends on type and format)
+	Bg         string         `json:"bg,omitempty"`
+	Enter      string         `json:"enter,omitempty"`
+	Vs         string         `json:"vs,omitempty"`
+	Cards      []Card         `json:"cards,omitempty"`
+	Items      []DiagramItem  `json:"items,omitempty"`
+	Arrows     []DiagramArrow `json:"arrows,omitempty"`
+	From       *float64       `json:"from,omitempty"`
+	To         *float64       `json:"to,omitempty"`
+	Decimals   int            `json:"decimals,omitempty"`
+	Prefix     string         `json:"prefix,omitempty"`
+	Suffix     string         `json:"suffix,omitempty"`
+	Zoom       string         `json:"zoom,omitempty"`   // push | punch | out | none
+	ZoomAt     float64        `json:"zoomAt,omitempty"` // seconds into the shot, for punch
+	Transition string         `json:"transition,omitempty"`
 }
 
-// Overlay is a small element on top of the visual (an emoji sticker or label).
+// Assets lists every asset id the visual uses.
+func (v Visual) Assets() []string {
+	var out []string
+	for _, id := range []string{v.Asset, v.Bg, v.Vs} {
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	for _, c := range v.Cards {
+		if c.Avatar != "" {
+			out = append(out, c.Avatar)
+		}
+	}
+	return out
+}
+
+// Assets lists every asset id the beat uses (visuals and overlays).
+func (b Beat) Assets() []string {
+	var out []string
+	for _, s := range b.Visuals() {
+		out = append(out, s.Visual.Assets()...)
+	}
+	for _, o := range b.Overlays {
+		if o.Asset != "" {
+			out = append(out, o.Asset)
+		}
+	}
+	return out
+}
+
+// Overlay is an element on top of whatever shot is showing. X/Y are % of the
+// frame (the element's centre); 0 means "the type's default place".
 type Overlay struct {
-	Type string  `json:"type"` // "emoji" | "label"
-	Text string  `json:"text"`
-	At   float64 `json:"at,omitempty"` // seconds into the beat
+	Type  string  `json:"type"` // sticker | nametag | arrow | pointer | image | emoji | label
+	Text  string  `json:"text,omitempty"`
+	At    float64 `json:"at,omitempty"`  // seconds into the beat
+	Dur   float64 `json:"dur,omitempty"` // seconds; 0 = until the beat ends
+	Style string  `json:"style,omitempty"`
+	X     float64 `json:"x,omitempty"`
+	Y     float64 `json:"y,omitempty"`
+	TX    float64 `json:"tx,omitempty"` // arrow head
+	TY    float64 `json:"ty,omitempty"`
+	Rot   float64 `json:"rot,omitempty"`
+	Scale float64 `json:"scale,omitempty"` // width as % of the frame
+	Asset string  `json:"asset,omitempty"`
+	Enter string  `json:"enter,omitempty"`
+	Color string  `json:"color,omitempty"`
 }
 
 // Asset records where a third-party file came from. Seconds used is derived
@@ -132,16 +265,22 @@ func (p *Plan) Duration() float64 {
 func (p *Plan) SecondsUsed() map[string]float64 {
 	out := map[string]float64{}
 	for _, b := range p.Beats {
-		if b.Visual.Asset == "" {
-			continue
-		}
-		d := b.End - b.Start
-		if len(b.Visual.Trim) == 2 && b.Visual.Trim[1] > b.Visual.Trim[0] {
-			if t := b.Visual.Trim[1] - b.Visual.Trim[0]; t < d {
-				d = t
+		shots := b.Visuals()
+		for i, s := range shots {
+			v := s.Visual
+			if v.Asset == "" {
+				continue
 			}
+			end := b.End - b.Start
+			if i+1 < len(shots) {
+				end = shots[i+1].At
+			}
+			d := max(end-s.At, 0)
+			if len(v.Trim) == 2 && v.Trim[1] > v.Trim[0] {
+				d = min(d, v.Trim[1]-v.Trim[0])
+			}
+			out[v.Asset] += d
 		}
-		out[b.Visual.Asset] += d
 	}
 	return out
 }
@@ -155,10 +294,17 @@ func New(title, format string) *Plan {
 		Version:  Version,
 		Title:    title,
 		Format:   format,
-		Theme:    "catppuccin-mocha",
-		Captions: Captions{Enabled: true, Style: "pop", WordsPerLine: 3},
+		Theme:    "newsroom",
+		Captions: Captions{Enabled: DefaultCaptions(format), Style: "pop", WordsPerLine: 3},
 		Audio:    Audio{Narration: "audio/narration.wav", Transcript: "audio/transcript.json"},
 	}
+}
+
+// DefaultCaptions: no burned-in captions on 16:9 YouTube videos (as in the
+// format we copy), word-chunk captions on vertical and feed formats.
+func DefaultCaptions(format string) bool {
+	f, err := LookupFormat(format)
+	return err != nil || f.Width <= f.Height
 }
 
 // Load reads and parses a plan file.

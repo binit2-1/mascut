@@ -5,6 +5,7 @@ package validate
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -43,17 +44,31 @@ type Rules struct {
 	MaxMusic         float64 // max seconds of third-party music
 	MaxKeywordWords  int
 	MaxCodeLines     int
-	Final            bool // final render: unverified assets become errors
-	AllowUnverified  bool // explicit human decision to use unverified assets
+	MaxStill         float64 // seconds with nothing changing on a still shot
+	MaxBuild         float64 // seconds a building shot (diagram, counter, cards, code) may run
+	Final            bool    // final render: unverified assets become errors
+	AllowUnverified  bool    // explicit human decision to use unverified assets
 }
 
 func Defaults() Rules {
 	return Rules{MinBeat: 1, MaxBeat: 5, HookMax: 3.5, HookWindow: 60, HookWindowMax: 4,
-		MaxClip: 5, MaxMusic: 30, MaxKeywordWords: 6, MaxCodeLines: 12}
+		MaxClip: 5, MaxMusic: 30, MaxKeywordWords: 6, MaxCodeLines: 12, MaxStill: 2.5, MaxBuild: 40}
 }
 
 var visualTypes = map[string]bool{"title": true, "keyword": true, "emoji": true, "code": true,
-	"image": true, "clip": true, "screen": true}
+	"image": true, "clip": true, "screen": true, "footage": true, "kinetic": true, "cutout": true,
+	"cards": true, "diagram": true, "counter": true, "logo": true}
+
+// moving visuals change on their own (video plays, numbers roll, parts build).
+var moving = map[string]bool{"clip": true, "screen": true, "footage": true, "counter": true}
+
+// building visuals may hold the screen longer because something keeps arriving.
+var building = map[string]bool{"diagram": true, "counter": true, "cards": true, "code": true}
+
+var overlayTypes = map[string]bool{"sticker": true, "nametag": true, "arrow": true, "pointer": true,
+	"image": true, "emoji": true, "label": true}
+
+var transitions = map[string]bool{"": true, "cut": true, "glitch": true, "bulge": true, "wipe": true, "smear": true, "flash": true}
 
 // Check returns all issues, errors first.
 func Check(p *plan.Plan, r Rules) []Issue {
@@ -61,7 +76,7 @@ func Check(p *plan.Plan, r Rules) []Issue {
 	add := func(l Level, beat, f string, a ...any) {
 		out = append(out, Issue{Level: l, Beat: beat, Msg: fmt.Sprintf(f, a...)})
 	}
-	if p.Version != plan.Version {
+	if p.Version != plan.Version && p.Version != 1 {
 		add(Error, "", "plan version %d is not supported (want %d)", p.Version, plan.Version)
 	}
 	if _, err := plan.LookupFormat(p.Format); err != nil {
@@ -93,16 +108,39 @@ func Check(p *plan.Plan, r Rules) []Issue {
 		if i > 0 && b.Start < p.Beats[i-1].End-0.001 {
 			add(Error, id, "overlaps the previous beat (starts %.2fs, previous ends %.2fs)", b.Start, p.Beats[i-1].End)
 		}
-		checkVisual(add, id, b, r)
+		shots := b.Visuals()
+		for j, sh := range shots {
+			checkVisual(add, id, sh.Visual, r)
+			if j > 0 && (sh.At <= shots[j-1].At || (d > 0 && sh.At >= d)) {
+				add(Error, id, "shot %d starts at %.2fs: shots must be in order and inside the beat (0–%.2fs)", j+1, sh.At, d)
+			}
+		}
+		checkOverlays(add, id, b)
 		if !timed {
 			continue
 		}
-		switch {
-		case d > r.MaxBeat:
-			add(Warning, id, "visual lasts %.1fs (> %.0fs): split the beat or add a second visual", d, r.MaxBeat)
-		case b.Start < r.HookWindow && d > r.HookWindowMax && i > 0:
-			add(Warning, id, "%.1fs beat inside the first %.0fs: keep the opening fast (≤ %.0fs)", d, r.HookWindow, r.HookWindowMax)
-		case d < r.MinBeat && i < len(p.Beats)-1:
+		for j, sh := range shots {
+			end := d
+			if j+1 < len(shots) {
+				end = shots[j+1].At
+			}
+			sd := end - sh.At
+			t := sh.Visual.Type
+			switch {
+			case building[t] && sd > r.MaxBuild:
+				add(Warning, id, "%s shot runs %.1fs (> %.0fs): split it", t, sd, r.MaxBuild)
+			case !building[t] && sd > r.MaxBeat:
+				add(Warning, id, "%s shot runs %.1fs (> %.0fs): add a cut (\"shots\") or split the beat", t, sd, r.MaxBeat)
+			case b.Start < r.HookWindow && !building[t] && sd > r.HookWindowMax && i > 0:
+				add(Warning, id, "%.1fs shot inside the first %.0fs: keep the opening fast (≤ %.0fs)", sd, r.HookWindow, r.HookWindowMax)
+			}
+			if !moving[t] && !building[t] {
+				if still := longestStill(b, sh.At, end); still > r.MaxStill {
+					add(Warning, id, "nothing changes for %.1fs on the %s shot at %.1fs: add a sticker, pointer, arrow or another cut", still, t, b.Start+sh.At)
+				}
+			}
+		}
+		if d < r.MinBeat && i < len(p.Beats)-1 && len(shots) == 1 {
 			add(Warning, id, "visual lasts only %.2fs (< %.0fs): too short to read; merge with a neighbour", d, r.MinBeat)
 		}
 	}
@@ -110,11 +148,15 @@ func Check(p *plan.Plan, r Rules) []Issue {
 		add(Error, "", "some beats have no timing: run `mascut plan sync` after transcribing")
 	} else {
 		first := p.Beats[0]
-		if first.End-first.Start > r.HookMax {
-			add(Warning, first.ID, "hook takes %.1fs: the first beat should land within %.1fs", first.End-first.Start, r.HookMax)
+		firstShot := first.End - first.Start
+		if len(first.Shots) > 0 {
+			firstShot = first.Shots[0].At
 		}
-		if t := first.Visual.Type; t != "keyword" && t != "title" && t != "emoji" && t != "code" {
-			add(Warning, first.ID, "hook visual is %q: open with a bold keyword, title, emoji or code", t)
+		if firstShot > r.HookMax {
+			add(Warning, first.ID, "the first shot holds %.1fs: cut to a second picture within %.1fs", firstShot, r.HookMax)
+		}
+		if first.Visual.Type == "title" && len(first.Shots) == 0 {
+			add(Warning, first.ID, "the video opens on a title card: open on the hook (kinetic words or a real picture) and put the title after it")
 		}
 	}
 	out = append(out, checkAssets(p, r)...)
@@ -122,14 +164,21 @@ func Check(p *plan.Plan, r Rules) []Issue {
 	return out
 }
 
-func checkVisual(add func(Level, string, string, ...any), id string, b plan.Beat, r Rules) {
-	v := b.Visual
+func checkVisual(add func(Level, string, string, ...any), id string, v plan.Visual, r Rules) {
 	if !visualTypes[v.Type] {
-		add(Error, id, "unknown visual type %q (title, keyword, emoji, code, image, clip, screen)", v.Type)
+		add(Error, id, "unknown visual type %q (see references/plan-schema.md)", v.Type)
 		return
 	}
+	if !transitions[v.Transition] {
+		add(Error, id, "unknown transition %q (cut, glitch, bulge, wipe, smear, flash)", v.Transition)
+	}
+	switch v.Zoom {
+	case "", "push", "punch", "out", "none":
+	default:
+		add(Error, id, "unknown zoom %q (push, punch, out, none)", v.Zoom)
+	}
 	switch v.Type {
-	case "title", "keyword":
+	case "title", "keyword", "kinetic":
 		if v.Text == "" {
 			add(Error, id, "%s visual needs text", v.Type)
 		}
@@ -147,35 +196,131 @@ func checkVisual(add func(Level, string, string, ...any), id string, b plan.Beat
 		if n := len(strings.Split(strings.TrimRight(v.Code, "\n"), "\n")); n > r.MaxCodeLines {
 			add(Warning, id, "code has %d lines (> %d): show only the lines that matter", n, r.MaxCodeLines)
 		}
-	case "image", "clip", "screen":
+	case "image", "clip", "screen", "footage", "cutout", "logo":
 		if v.Asset == "" {
 			add(Error, id, "%s visual needs an asset id", v.Type)
 		}
 		if len(v.Trim) != 0 && (len(v.Trim) != 2 || v.Trim[1] <= v.Trim[0]) {
 			add(Error, id, "trim must be [from, to] with to > from")
 		}
+	case "cards":
+		if len(v.Cards) == 0 {
+			add(Error, id, "cards visual needs at least one card")
+		}
+		for _, c := range v.Cards {
+			switch c.Style {
+			case "tweet", "headline", "doc":
+			default:
+				add(Error, id, "card style %q (tweet, headline, doc)", c.Style)
+			}
+			if c.Text == "" && c.Title == "" {
+				add(Error, id, "a %s card needs text or a title", c.Style)
+			}
+		}
+	case "diagram":
+		if len(v.Items) == 0 {
+			add(Error, id, "diagram needs items")
+		}
+		ids := map[string]bool{}
+		for _, it := range v.Items {
+			ids[it.ID] = true
+		}
+		for _, a := range v.Arrows {
+			if !ids[a.From] || !ids[a.To] {
+				add(Error, id, "diagram arrow %s→%s points at an item that does not exist", a.From, a.To)
+			}
+		}
+	case "counter":
+		if v.To == nil {
+			add(Error, id, "counter needs \"to\"")
+		}
 	}
+}
+
+func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Beat) {
+	for _, o := range b.Overlays {
+		if !overlayTypes[o.Type] {
+			add(Error, id, "unknown overlay type %q (sticker, nametag, arrow, pointer, image, emoji, label)", o.Type)
+			continue
+		}
+		switch o.Type {
+		case "image":
+			if o.Asset == "" {
+				add(Error, id, "image overlay needs an asset id")
+			}
+		case "arrow":
+			if o.TX == 0 && o.TY == 0 {
+				add(Error, id, "arrow overlay needs a head position (tx, ty)")
+			}
+		case "sticker", "nametag", "label", "emoji":
+			if o.Text == "" {
+				add(Error, id, "%s overlay needs text", o.Type)
+			}
+		}
+		if d := b.End - b.Start; d > 0 && o.At >= d {
+			add(Warning, id, "%s overlay at %.2fs never shows (the beat lasts %.2fs)", o.Type, o.At, d)
+		}
+	}
+	for _, f := range b.Sfx {
+		if !slices.Contains(plan.SfxSounds, f.Sound) {
+			add(Error, id, "unknown sound %q (%s)", f.Sound, strings.Join(plan.SfxSounds, ", "))
+		}
+	}
+}
+
+// longestStill is the longest stretch inside [from, to) (seconds into the
+// beat) with no new element: overlay entrances and the shot's own builds
+// (cards, diagram parts) count as changes.
+func longestStill(b plan.Beat, from, to float64) float64 {
+	marks := []float64{from, to}
+	for _, o := range b.Overlays {
+		if o.At > from && o.At < to {
+			marks = append(marks, o.At)
+		}
+	}
+	for _, sh := range b.Visuals() {
+		if sh.At != from {
+			continue
+		}
+		for _, c := range sh.Visual.Cards {
+			marks = append(marks, from+c.At)
+		}
+		for _, it := range sh.Visual.Items {
+			marks = append(marks, from+it.At)
+		}
+		if sh.Visual.Zoom == "punch" {
+			marks = append(marks, from+sh.Visual.ZoomAt)
+		}
+	}
+	sort.Float64s(marks)
+	longest := 0.0
+	for i := 1; i < len(marks); i++ {
+		longest = max(longest, marks[i]-marks[i-1])
+	}
+	return longest
 }
 
 func checkAssets(p *plan.Plan, r Rules) []Issue {
 	var out []Issue
 	used := p.SecondsUsed()
 	for _, b := range p.Beats {
-		id := b.Visual.Asset
-		if id == "" {
-			continue
+		for _, id := range b.Assets() {
+			if _, ok := p.Assets[id]; !ok {
+				out = append(out, Issue{Error, b.ID, fmt.Sprintf("asset %q has no provenance in plan.assets: run `mascut assets use %s .`", id, id)})
+			}
 		}
-		a, ok := p.Assets[id]
-		if !ok {
-			out = append(out, Issue{Error, b.ID, fmt.Sprintf("asset %q has no provenance in plan.assets: run `mascut assets use %s .`", id, id)})
-			continue
-		}
-		thirdParty := a.Source != "own"
-		if thirdParty && (b.Visual.Type == "clip") && !b.Commentary {
-			out = append(out, Issue{Error, b.ID, fmt.Sprintf("third-party clip %q needs your commentary over it: set \"commentary\": true only if the narration comments on the clip", id)})
-		}
-		if thirdParty && b.Visual.Type == "clip" && b.Visual.Muted != nil && !*b.Visual.Muted {
-			out = append(out, Issue{Warning, b.ID, fmt.Sprintf("clip %q plays its original audio: higher Content ID risk", id)})
+		for _, sh := range b.Visuals() {
+			v := sh.Visual
+			a, ok := p.Assets[v.Asset]
+			if !ok || a.Source == "own" || (v.Type != "clip" && v.Type != "footage") {
+				continue
+			}
+			if !b.Commentary {
+				out = append(out, Issue{Warning, b.ID, fmt.Sprintf("third-party %s %q: talk over it and set \"commentary\": true", v.Type, v.Asset)})
+			}
+			if v.Muted != nil && !*v.Muted {
+				out = append(out, Issue{Warning, b.ID, fmt.Sprintf("%s %q plays its original audio: higher Content ID risk", v.Type, v.Asset)})
+			}
 		}
 	}
 	ids := make([]string, 0, len(used))
@@ -188,30 +333,21 @@ func checkAssets(p *plan.Plan, r Rules) []Issue {
 		if !ok {
 			continue
 		}
-		if a.Source != "own" && (a.Kind == "video" || a.Kind == "gif") && used[id] > r.MaxClip {
-			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q is on screen %.1fs in total (> %.0fs cap for third-party clips)", id, used[id], r.MaxClip)})
-		}
-		if !a.Verified() {
-			lvl, extra := Warning, ""
-			if r.Final && !r.AllowUnverified {
-				lvl, extra = Error, " (final render needs --allow-unverified, your explicit decision)"
-			}
-			out = append(out, Issue{lvl, "", fmt.Sprintf("asset %q is unverified (%s)%s", id, a.SourceURL, extra)})
+		if a.Source != "own" && (a.Kind == "video" || a.Kind == "gif") && used[id] > 2*r.MaxClip {
+			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q is on screen %.1fs in total: vary the footage", id, used[id])})
 		}
 		if lic := " " + strings.ToUpper(a.License) + " "; strings.Contains(lic, "-NC") || strings.Contains(lic, " NC ") {
 			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q is %s: non-commercial licenses do not fit a company or monetised channel", id, a.License)})
 		} else if strings.Contains(lic, "-ND") || strings.Contains(lic, " ND ") {
 			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q is %s: no-derivatives licenses forbid cropping, overlays or edits", id, a.License)})
 		}
-		if a.Source != "own" && (a.SourceURL == "" || a.License == "" || a.Fetched == "") {
-			out = append(out, Issue{Error, "", fmt.Sprintf("asset %q is missing provenance (sourceUrl, license, fetched)", id)})
+		if a.Source != "own" && a.SourceURL == "" {
+			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q has no source URL: credits.md will not list where it came from", id)})
 		}
 	}
 	if m := p.Audio.Music; m != "" {
 		if a, ok := p.Assets[m]; !ok {
 			out = append(out, Issue{Error, "", fmt.Sprintf("music %q has no provenance in plan.assets", m)})
-		} else if !a.Verified() {
-			out = append(out, Issue{Error, "", fmt.Sprintf("music %q is unverified: use licensed music only", m)})
 		} else if a.Source != "own" && a.Duration > r.MaxMusic && p.Duration() > r.MaxMusic {
 			out = append(out, Issue{Warning, "", fmt.Sprintf("music %q runs %.0fs: long third-party songs are a strike risk", m, a.Duration)})
 		}
