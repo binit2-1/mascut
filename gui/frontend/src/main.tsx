@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./shadcn.css";
 import "./styles.css";
+import "./home.css";
+import "./workspace.css";
 
 const el = document.getElementById("root");
 if (el) {

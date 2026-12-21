@@ -7,6 +7,7 @@ import {
   ArrowUUpLeft,
   ArrowUUpRight,
   ChatCircleDots,
+  ClosedCaptioning,
   Export,
   MusicNote,
   Notepad,
@@ -24,10 +25,12 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EventsOn, OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
 import AgentPanel from "../components/AgentPanel";
+import { CaptionsPanel } from "../components/CaptionsPanel";
 import Inspector from "../components/Inspector";
-import MediaBin from "../components/MediaBin";
+import MediaBin, { mediaEdit } from "../components/MediaBin";
 import Player, { type Transport } from "../components/Player";
 import SetupPanel from "../components/SetupPanel";
+import SourceMonitor from "../components/SourceMonitor";
 import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan } from "../lib/api";
@@ -56,10 +59,12 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   const importingRef = useRef(false);
   const [result, setResult] = useState("");
   const [showSetup, setShowSetup] = useState(false);
-  const [side, setSide] = useState<"inspect" | "audio" | "chat">("inspect");
-  const [binW, setBinW] = useSize("bin", 220, 160, 480);
-  const [sideW, setSideW] = useSize("side", 272, 220, 560);
-  const [tlH, setTlH] = useSize("timeline", 250, 140, 520);
+  const [side, setSide] = useState<"inspect" | "captions" | "audio" | "chat">("inspect");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [srcW, setSrcW] = useSize("source", 520, 240, 1100);
+  const [binW, setBinW] = useSize("bin", 330, 180, 640);
+  const [sideW, setSideW] = useSize("side", 330, 240, 600);
+  const [tlH, setTlH] = useSize("timeline2", 390, 160, 700);
   const [hidden, setHidden] = useState<Hidden>({ overlays: false, sfx: false, voice: false });
 
   const dir = project?.dir ?? "";
@@ -443,152 +448,188 @@ export default function EditorView({ project, formats, onChanged }: Props) {
         />
       )}
       {ed.plan && ed.doc && !showSetup && (
-        <div className="studio" style={{ gridTemplateRows: `minmax(0, 1fr) 6px ${tlH}px` }}>
-          <div
-            className="studio-top"
-            style={{ gridTemplateColumns: `${binW}px 6px minmax(0, 1fr) 6px ${sideW}px` }}
-          >
-            <MediaBin
-              plan={ed.plan}
-              playhead={playhead}
-              onEdit={apply}
-              importing={importing}
-              thumbnails={ed.res?.thumbnails}
-              onImport={() => void importMedia()}
-              onMusic={(id) => {
-                setSide("audio");
-                void apply({ op: "mix", field: "music", value: id });
-              }}
-            />
-            <Splitter dir="x" size={binW} onSize={setBinW} />
-            <Player
-              doc={shown ?? ed.doc}
-              playhead={playhead}
-              onPlaying={setPlaying}
-              transport={transport}
-              plan={ed.plan}
-              selection={selection}
-              onSelect={ed.setSelection}
-              onEdit={(e) => void apply(e)}
-            />
-            <Splitter dir="x" size={sideW} onSize={setSideW} invert />
-            <Tabs
-              className="side"
-              value={side}
-              onValueChange={(value) => {
-                if (value === "inspect" || value === "audio" || value === "chat") setSide(value);
-              }}
-            >
-              <TabsList variant="line" className="side-tabs" aria-label="Editor panels">
-                <TabsTrigger value="inspect">
-                  <SlidersHorizontal /> Inspector
-                </TabsTrigger>
-                <TabsTrigger value="audio">
-                  <MusicNote /> Audio
-                </TabsTrigger>
-                <TabsTrigger value="chat">
-                  <ChatCircleDots /> Agent
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="inspect" className="side-panel">
-                <Inspector
-                  plan={ed.plan}
-                  selection={selection}
-                  item={selection ? items.find((item) => sameRef(item.ref, selection)) : undefined}
-                  onImportFont={async (target) => {
-                    if (!revision) return;
-                    const imported = await Api.PickFont(dir, revision, target as plan.Ref);
-                    if (imported.font) accept(imported.edit);
-                  }}
-                  fps={fps}
-                  count={selected.length}
-                  playhead={playhead}
-                  onEdit={apply}
-                />
-              </TabsContent>
-              <TabsContent value="audio" className="side-panel">
-                <div className="insp mixer">
-                  <Label htmlFor="mixer-music">
-                    Music
-                    <NativeSelect
-                      id="mixer-music"
-                      value={ed.plan.audio?.music ?? ""}
-                      onChange={(e) => void apply({ op: "mix", field: "music", value: e.target.value })}
-                    >
-                      <NativeSelectOption value="">No music</NativeSelectOption>
-                      {Object.entries(ed.plan.assets ?? {})
-                        .filter(([, a]) => a.kind === "audio")
-                        .map(([id]) => (
-                          <NativeSelectOption key={id} value={id}>
-                            {id}
-                          </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
-                  </Label>
-                  {(
-                    [
-                      ["Narration", "narrationGain", 1],
-                      ["Music", "musicGain", 0.14],
-                      ["Effects", "effectsGain", 0.45],
-                    ] as const
-                  ).map(([label, field, fallback]) => (
-                    <Label key={field} htmlFor={`mixer-${field}`}>
-                      {label} level (%)
-                      <Input
-                        id={`mixer-${field}`}
-                        key={ed.plan?.audio?.[field] ?? fallback}
-                        type="number"
-                        min={0}
-                        max={100}
-                        defaultValue={Math.round((ed.plan?.audio?.[field] ?? fallback) * 100)}
-                        onBlur={(e) => {
-                          const value = e.target.valueAsNumber / 100;
-                          if (
-                            Number.isFinite(value) &&
-                            value >= 0 &&
-                            value <= 1 &&
-                            value !== Math.round((ed.plan?.audio?.[field] ?? fallback) * 100) / 100
-                          )
-                            void apply({ op: "mix", field, value });
-                        }}
-                      />
-                    </Label>
-                  ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="chat" className="side-panel agent-host" keepMounted>
-                <AgentPanel
-                  dir={dir}
-                  playhead={playhead}
-                  selected={selected}
-                  revision={revision ?? ""}
-                  onSaved={accept}
-                  onSeek={seek}
-                />
-              </TabsContent>
-            </Tabs>
+        <div className="studio" style={{ gridTemplateColumns: `minmax(0, 1fr) 4px ${sideW}px` }}>
+          <div className="studio-main" style={{ gridTemplateRows: `minmax(0, 1fr) 4px ${tlH}px` }}>
+            <div className="studio-row" style={{ gridTemplateColumns: `${srcW}px 4px minmax(0, 1fr)` }}>
+              <SourceMonitor
+                plan={ed.plan}
+                id={picked && ed.plan.assets?.[picked] ? picked : null}
+                thumbnails={ed.res?.thumbnails}
+                onInsert={(id, overlay) => {
+                  if (!ed.plan) return;
+                  const edit = mediaEdit(ed.plan, id, playhead.time, overlay);
+                  if (edit) void apply(edit);
+                }}
+                onMusic={(id) => {
+                  setSide("audio");
+                  void apply({ op: "mix", field: "music", value: id });
+                }}
+              />
+              <Splitter dir="x" size={srcW} onSize={setSrcW} />
+              <Player
+                doc={shown ?? ed.doc}
+                playhead={playhead}
+                onPlaying={setPlaying}
+                playing={playing}
+                title={project.title}
+                transport={transport}
+                plan={ed.plan}
+                selection={selection}
+                onSelect={ed.setSelection}
+                onEdit={(e) => void apply(e)}
+              />
+            </div>
+            <Splitter dir="y" size={tlH} onSize={setTlH} invert />
+            <div className="studio-row" style={{ gridTemplateColumns: `${binW}px 4px minmax(0, 1fr)` }}>
+              <MediaBin
+                plan={ed.plan}
+                title={project.title}
+                picked={picked}
+                onPick={setPicked}
+                playhead={playhead}
+                onEdit={apply}
+                importing={importing}
+                thumbnails={ed.res?.thumbnails}
+                onImport={() => void importMedia()}
+                onMusic={(id) => {
+                  setSide("audio");
+                  void apply({ op: "mix", field: "music", value: id });
+                }}
+              />
+              <Splitter dir="x" size={binW} onSize={setBinW} />
+              <Timeline
+                title={project.title}
+                fps={fps}
+                plan={ed.plan}
+                items={items}
+                duration={duration}
+                playhead={playhead}
+                voice={voice}
+                issues={ed.issues}
+                selection={selection}
+                selected={selected}
+                hidden={hidden}
+                onToggleTrack={(t) => setHidden((h) => ({ ...h, [t]: !h[t] }))}
+                onToggleSelect={ed.toggleSelect}
+                onCopy={copy}
+                onDelete={(refs) => void applyMany(deletesFor(refs))}
+                playing={playing}
+                onToggle={() => transport.current?.toggle()}
+                onSeek={(t) => seek(t)}
+                onSelect={ed.setSelection}
+                onEdit={(e) => void apply(e)}
+              />
+            </div>
           </div>
-          <Splitter dir="y" size={tlH} onSize={setTlH} invert />
-          <Timeline
-            plan={ed.plan}
-            items={items}
-            duration={duration}
-            playhead={playhead}
-            voice={voice}
-            issues={ed.issues}
-            selection={selection}
-            selected={selected}
-            hidden={hidden}
-            onToggleTrack={(t) => setHidden((h) => ({ ...h, [t]: !h[t] }))}
-            onToggleSelect={ed.toggleSelect}
-            onCopy={copy}
-            onDelete={(refs) => void applyMany(deletesFor(refs))}
-            playing={playing}
-            onToggle={() => transport.current?.toggle()}
-            onSeek={(t) => seek(t)}
-            onSelect={ed.setSelection}
-            onEdit={(e) => void apply(e)}
-          />
+          <Splitter dir="x" size={sideW} onSize={setSideW} invert />
+          <Tabs
+            className="side"
+            value={side}
+            onValueChange={(value) => {
+              if (value === "inspect" || value === "captions" || value === "audio" || value === "chat")
+                setSide(value);
+            }}
+          >
+            <TabsList variant="line" className="side-tabs" aria-label="Editor panels">
+              <TabsTrigger value="inspect">
+                <SlidersHorizontal /> Inspector
+              </TabsTrigger>
+              <TabsTrigger value="captions">
+                <ClosedCaptioning /> Captions
+              </TabsTrigger>
+              <TabsTrigger value="audio">
+                <MusicNote /> Audio
+              </TabsTrigger>
+              <TabsTrigger value="chat">
+                <ChatCircleDots /> Agent
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="inspect" className="side-panel">
+              <Inspector
+                plan={ed.plan}
+                selection={selection}
+                item={selection ? items.find((item) => sameRef(item.ref, selection)) : undefined}
+                onImportFont={async (target) => {
+                  if (!revision) return;
+                  const imported = await Api.PickFont(dir, revision, target as plan.Ref);
+                  if (imported.font) accept(imported.edit);
+                }}
+                fps={fps}
+                count={selected.length}
+                playhead={playhead}
+                onEdit={apply}
+              />
+            </TabsContent>
+            <TabsContent value="captions" className="side-panel">
+              <CaptionsPanel
+                project={project}
+                onSaved={() => {
+                  onChanged();
+                  void ed.load();
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="audio" className="side-panel">
+              <div className="insp mixer">
+                <Label htmlFor="mixer-music">
+                  Music
+                  <NativeSelect
+                    id="mixer-music"
+                    value={ed.plan.audio?.music ?? ""}
+                    onChange={(e) => void apply({ op: "mix", field: "music", value: e.target.value })}
+                  >
+                    <NativeSelectOption value="">No music</NativeSelectOption>
+                    {Object.entries(ed.plan.assets ?? {})
+                      .filter(([, a]) => a.kind === "audio")
+                      .map(([id]) => (
+                        <NativeSelectOption key={id} value={id}>
+                          {id}
+                        </NativeSelectOption>
+                      ))}
+                  </NativeSelect>
+                </Label>
+                {(
+                  [
+                    ["Narration", "narrationGain", 1],
+                    ["Music", "musicGain", 0.14],
+                    ["Effects", "effectsGain", 0.45],
+                  ] as const
+                ).map(([label, field, fallback]) => (
+                  <Label key={field} htmlFor={`mixer-${field}`}>
+                    {label} level (%)
+                    <Input
+                      id={`mixer-${field}`}
+                      key={ed.plan?.audio?.[field] ?? fallback}
+                      type="number"
+                      min={0}
+                      max={100}
+                      defaultValue={Math.round((ed.plan?.audio?.[field] ?? fallback) * 100)}
+                      onBlur={(e) => {
+                        const value = e.target.valueAsNumber / 100;
+                        if (
+                          Number.isFinite(value) &&
+                          value >= 0 &&
+                          value <= 1 &&
+                          value !== Math.round((ed.plan?.audio?.[field] ?? fallback) * 100) / 100
+                        )
+                          void apply({ op: "mix", field, value });
+                      }}
+                    />
+                  </Label>
+                ))}
+              </div>
+            </TabsContent>
+            <TabsContent value="chat" className="side-panel agent-host" keepMounted>
+              <AgentPanel
+                dir={dir}
+                playhead={playhead}
+                selected={selected}
+                revision={revision ?? ""}
+                onSaved={accept}
+                onSeek={seek}
+              />
+            </TabsContent>
+          </Tabs>
         </div>
       )}
     </div>

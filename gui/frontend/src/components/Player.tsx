@@ -3,13 +3,22 @@
 // the pointer; drag moves an overlay; the corner handle resizes it;
 // double-click edits text in place. Every change is one edit through Go.
 
-import { SquaresFour } from "@phosphor-icons/react";
+import {
+  BookmarkSimple,
+  FastForward,
+  Pause,
+  Play,
+  Rewind,
+  SkipBack,
+  SkipForward,
+  SquaresFour,
+} from "@phosphor-icons/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText } from "../lib/api";
 import { type EditInput, lookup, type PPlan, type Ref, refKey } from "../lib/editor";
-import type { Playhead } from "../lib/playhead";
+import { type Playhead, tc } from "../lib/playhead";
 import { type Doc, mount, type Player as RPlayer } from "../renderer";
 import { layoutFor } from "../renderer/layout";
 
@@ -25,6 +34,8 @@ type Props = {
   selection: Ref | null;
   onSelect: (r: Ref | null) => void;
   onEdit: (e: EditInput) => void;
+  title: string;
+  playing: boolean;
 };
 
 const TEXT_OVERLAYS = new Set(["sticker", "label", "emoji", "pointer"]);
@@ -98,6 +109,8 @@ export default function Player({
   selection,
   onSelect,
   onEdit,
+  title,
+  playing,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -400,9 +413,11 @@ export default function Player({
   return (
     <section className="player" aria-label="Program monitor">
       <div className="panel-heading">
-        <span>Program monitor</span>
+        <span className="panel-tab" aria-current="true">
+          Program: {title}
+        </span>
         <span className="panel-detail">
-          {doc.width} × {doc.height}
+          {doc.width} × {doc.height} · {doc.fps} fps
         </span>
       </div>
       {previewError && (
@@ -479,20 +494,164 @@ export default function Player({
             />
           )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          className="player-guides"
-          aria-pressed={guides}
-          onClick={() => setGuides((g) => !g)}
-          title="Safe-area guides"
-          aria-label="Safe-area guides"
-        >
-          <SquaresFour size={16} weight={guides ? "bold" : "regular"} />
-        </Button>
       </div>
+      <MonitorControls
+        playhead={playhead}
+        duration={doc.duration}
+        fps={doc.fps}
+        playing={playing}
+        onToggle={toggle}
+        onSeek={(t) => {
+          const next = Math.max(0, Math.min(doc.duration, t));
+          playhead.set(next);
+          seek(next);
+        }}
+        onMarker={() => onEdit({ op: "mark", t: playhead.time })}
+        extra={
+          <button
+            type="button"
+            className="mc-btn"
+            aria-pressed={guides}
+            onClick={() => setGuides((g) => !g)}
+            title="Safe-area guides"
+            aria-label="Safe-area guides"
+          >
+            <SquaresFour size={17} weight={guides ? "fill" : "regular"} />
+          </button>
+        }
+      />
     </section>
+  );
+}
+
+// The monitor's footer: timecode, a mini scrubber, and the transport buttons.
+// It follows the playhead through refs, so playback never re-renders React.
+export function MonitorControls({
+  playhead,
+  duration,
+  fps,
+  playing,
+  onToggle,
+  onSeek,
+  onMarker,
+  extra,
+}: {
+  playhead: Playhead;
+  duration: number;
+  fps: number;
+  playing: boolean;
+  onToggle: () => void;
+  onSeek: (t: number) => void;
+  onMarker?: () => void;
+  extra?: React.ReactNode;
+}) {
+  const time = useRef<HTMLSpanElement>(null);
+  const knob = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      playhead.subscribe((t) => {
+        if (time.current) time.current.textContent = tc(t, fps);
+        if (knob.current) knob.current.style.left = `${(100 * t) / Math.max(duration, 0.001)}%`;
+      }),
+    [playhead, fps, duration],
+  );
+  const at = (x: number) => {
+    const r = bar.current?.getBoundingClientRect();
+    if (!r) return 0;
+    return Math.max(0, Math.min(1, (x - r.left) / r.width)) * duration;
+  };
+  const frame = 1 / fps;
+  const ticks = Math.min(60, Math.max(4, Math.floor(duration)));
+  return (
+    <div className="mc">
+      <div className="mc-row">
+        <span ref={time} className="mc-time" role="timer" aria-label="Playhead time">
+          {tc(playhead.time, fps)}
+        </span>
+        <span className="mc-fit">Fit</span>
+        <span className="mc-spacer" />
+        <span className="mc-total" title="Duration">
+          {tc(duration, fps)}
+        </span>
+      </div>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; arrow keys move the playhead */}
+      <div
+        ref={bar}
+        className="mc-scrub"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          onSeek(at(e.clientX));
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons === 1) onSeek(at(e.clientX));
+        }}
+      >
+        <span className="mc-ticks" style={{ backgroundSize: `${100 / ticks}% 100%` }} aria-hidden="true" />
+        <span ref={knob} className="mc-knob" />
+      </div>
+      <div className="mc-transport">
+        {onMarker && (
+          <button
+            type="button"
+            className="mc-btn"
+            title="Add marker (M)"
+            aria-label="Add marker"
+            onClick={onMarker}
+          >
+            <BookmarkSimple size={16} weight="fill" />
+          </button>
+        )}
+        <span className="mc-gap" />
+        <button
+          type="button"
+          className="mc-btn"
+          title="Go to start (Home)"
+          aria-label="Go to start"
+          onClick={() => onSeek(0)}
+        >
+          <SkipBack size={16} weight="fill" />
+        </button>
+        <button
+          type="button"
+          className="mc-btn"
+          title="Step back one frame (←)"
+          aria-label="Step back one frame"
+          onClick={() => onSeek(playhead.time - frame)}
+        >
+          <Rewind size={16} weight="fill" />
+        </button>
+        <button
+          type="button"
+          className="mc-btn mc-play"
+          title="Play / pause (Space)"
+          aria-label={playing ? "Pause" : "Play"}
+          onClick={onToggle}
+        >
+          {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+        </button>
+        <button
+          type="button"
+          className="mc-btn"
+          title="Step forward one frame (→)"
+          aria-label="Step forward one frame"
+          onClick={() => onSeek(playhead.time + frame)}
+        >
+          <FastForward size={16} weight="fill" />
+        </button>
+        <button
+          type="button"
+          className="mc-btn"
+          title="Go to end (End)"
+          aria-label="Go to end"
+          onClick={() => onSeek(duration)}
+        >
+          <SkipForward size={16} weight="fill" />
+        </button>
+        <span className="mc-gap" />
+        {extra}
+      </div>
+    </div>
   );
 }
 

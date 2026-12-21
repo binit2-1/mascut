@@ -1,27 +1,26 @@
-import { ClosedCaptioning, FilmSlate, FolderSimple, GearSix, MonitorPlay } from "@phosphor-icons/react";
+import { FilmSlate, GearSix, House, MonitorPlay } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { applyTheme } from "./lib/theme";
-import CaptionsView from "./views/CaptionsView";
 import EditorView from "./views/EditorView";
 import ProjectsView from "./views/ProjectsView";
 import ThemeView from "./views/ThemeView";
 
-type Tab = "projects" | "editor" | "captions" | "settings";
+export type Tab = "projects" | "editor" | "settings";
 
-const tabs: { id: Tab; label: string; icon: typeof FolderSimple }[] = [
-  { id: "projects", label: "Projects", icon: FolderSimple },
-  { id: "editor", label: "Editor", icon: MonitorPlay },
-  { id: "captions", label: "Captions", icon: ClosedCaptioning },
-  { id: "settings", label: "Settings", icon: GearSix },
+// The work screens share a slim header; Home is a full-window welcome screen.
+const workspaces: { id: Exclude<Tab, "projects">; label: string; icon: typeof House }[] = [
+  { id: "editor", label: "Edit", icon: MonitorPlay },
+  { id: "settings", label: "Preferences", icon: GearSix },
 ];
+const ids: Tab[] = ["projects", "editor", "settings"];
 
 export default function App() {
-  // A #editor / #captions / #settings hash opens that screen (handy for screenshots).
+  // A #editor / #settings hash opens that screen (handy for screenshots).
   const [tab, setTab] = useState<Tab>(() => {
     const h = window.location.hash.slice(1) as Tab;
-    return tabs.some((t) => t.id === h) ? h : "projects";
+    return ids.includes(h) ? h : "projects";
   });
   const [themes, setThemes] = useState<gui.ThemeInfo[]>([]);
   const [formats, setFormats] = useState<plan.FormatSpec[]>([]);
@@ -74,46 +73,65 @@ export default function App() {
     Api.Settings().then(setSettings);
   };
 
+  if (tab === "projects") {
+    return (
+      <div className="shell shell-home">
+        {error && <p className="notice error">{error}</p>}
+        {settings && (
+          <ProjectsView
+            settings={settings}
+            formats={formats}
+            project={project}
+            onSettings={setSettings}
+            onOpen={open}
+            onNavigate={setTab}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={`shell ${tab === "editor" ? "shell-editor" : ""}`}>
       <header className="workspace-header">
-        <div className="brand">
-          <span className="brand-mark">
-            <FilmSlate size={17} weight="fill" />
+        <div className="workspace-start">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="home-button"
+            title="Home"
+            aria-label="Home"
+            onClick={() => setTab("projects")}
+          >
+            <House size={16} />
+          </Button>
+          <span className="brand">
+            <FilmSlate size={15} weight="fill" /> Mascut
           </span>
-          <span>Mascut</span>
         </div>
-        <nav className="workspace-nav" aria-label="Main">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <Button
+        <nav className="workspace-nav" aria-label="Workspaces">
+          {workspaces.map(({ id, label }) => (
+            <button
               key={id}
               type="button"
-              variant="ghost"
               className="nav"
               aria-current={tab === id ? "page" : undefined}
-              title={label}
-              aria-label={label}
               onClick={() => setTab(id)}
             >
-              <Icon size={16} weight={tab === id ? "bold" : "regular"} /> <span>{label}</span>
-            </Button>
+              {label}
+            </button>
           ))}
         </nav>
-        {project && tab !== "editor" && (
-          <div className="project-chip" title={project.dir}>
-            {project.title}
-          </div>
-        )}
+        <div className="project-chip" title={project?.dir}>
+          {project?.title ?? "No project open"}
+        </div>
       </header>
       <main className={`main ${tab === "editor" ? "main-full" : ""}`}>
         {error && <p className="notice error">{error}</p>}
-        {tab === "projects" && settings && (
-          <ProjectsView settings={settings} formats={formats} onSettings={setSettings} onOpen={open} />
-        )}
         {tab === "editor" && (
           <EditorView key={project?.dir} project={project} formats={formats} onChanged={reload} />
         )}
-        {tab === "captions" && <CaptionsView project={project} themes={themes} onSaved={reload} />}
         {tab === "settings" && settings && (
           <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
         )}

@@ -146,16 +146,14 @@ pre {
   max-width: 1120px;
   margin: 0 auto 24px;
 }
-.page-heading h1,
-.projects-welcome h1 {
+.page-heading h1 {
   margin-bottom: 8px;
   font-size: clamp(32px, 4vw, 48px);
   font-weight: 680;
   letter-spacing: -0.065em;
   line-height: 1.05;
 }
-.page-heading p,
-.projects-welcome p {
+.page-heading p {
   margin-bottom: 0;
   font-size: 14px;
 }
@@ -420,49 +418,6 @@ textarea:not([data-slot]) {
   font: inherit;
 }
 
-/* ---- Projects home ---------------------------------------------------- */
-.projects {
-  width: 100%;
-}
-.projects-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-.save-folder {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.save-folder .path {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl; /* keep the end of long paths visible */
-  text-align: left;
-}
-.new-project {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 14px;
-  margin-bottom: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-}
-.new-project label {
-  display: grid;
-  gap: 4px;
-  color: var(--fg-muted);
-}
-.new-project input {
-  width: 320px;
-}
 /* ---- Editor ----------------------------------------------------------- */
 .main.main-full {
   display: flex;
@@ -1367,98 +1322,10 @@ textarea:not([data-slot]) {
   min-width: 0;
 }
 
-.projects,
 .theme-grid,
 .caption-workspace {
   max-width: 1120px;
   margin-inline: auto;
-}
-.projects-welcome {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  padding: clamp(22px, 4vw, 42px);
-  border: 1px solid var(--panel-line);
-  border-radius: 20px;
-  background: radial-gradient(
-    ellipse at 92% 0%,
-    color-mix(in srgb, var(--accent) 14%, var(--panel)),
-    var(--panel) 66%
-  );
-}
-.projects-bar {
-  margin: 32px 0 14px;
-  flex-wrap: wrap;
-}
-.projects-bar h2,
-.caption-controls h2 {
-  margin: 0;
-  color: var(--fg);
-  font-size: 17px;
-  letter-spacing: -0.027em;
-  text-transform: none;
-}
-.project-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
-  gap: 12px;
-  border: 0;
-}
-.project-list li {
-  position: relative;
-  padding: 0;
-  border: 1px solid var(--panel-line);
-  border-radius: 13px;
-  background: var(--panel);
-  overflow: hidden;
-}
-.project-list li > [data-slot="button"]:last-child {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-}
-.project-row {
-  display: grid;
-  width: 100%;
-  height: auto;
-  justify-content: stretch;
-  text-align: left;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 5px;
-  padding: 15px;
-  border-radius: 12px;
-}
-.project-list .project-row strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 14px;
-}
-.project-format {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 1px 22px 8px 0;
-  font-size: 11px;
-  color: var(--accent);
-}
-.project-meta {
-  color: var(--fg-muted);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-.project-row code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 10px;
-}
-.new-project {
-  margin-top: 14px;
-  background: var(--panel);
 }
 .theme-grid {
   gap: 16px;

@@ -16,3 +16,11 @@ export class Playhead {
     };
   }
 }
+
+// Timecode as HH:MM:SS:FF, the way editors show it.
+export function tc(t: number, fps: number): string {
+  const f = Math.max(0, Math.round(t * fps));
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  const s = Math.floor(f / fps);
+  return `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}:${p2(f % fps)}`;
+}

@@ -1,4 +1,11 @@
-import { FilmStrip, Image as ImageIcon, MusicNote, Plus, Stack } from "@phosphor-icons/react";
+import {
+  FilmStrip,
+  FolderSimple,
+  Image as ImageIcon,
+  MagnifyingGlass,
+  MusicNote,
+  Plus,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,8 +13,8 @@ import type { EditInput, PPlan } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 
 export const mediaDragType = "application/x-mascut-media";
-const videoExt = /\.(mp4|webm|mov|m4v|gif)$/i;
-const audioExt = /\.(mp3|wav|m4a|ogg|flac)$/i;
+export const videoExt = /\.(mp4|webm|mov|m4v|gif)$/i;
+export const audioExt = /\.(mp3|wav|m4a|ogg|flac)$/i;
 
 export function mediaEdit(plan: PPlan, id: string, time: number, overlay: boolean): EditInput | null {
   const asset = plan.assets?.[id];
@@ -27,6 +34,9 @@ type Props = {
   onMusic: (id: string) => void;
   importing: boolean;
   thumbnails?: Record<string, string>;
+  title: string;
+  picked: string | null;
+  onPick: (id: string) => void;
 };
 
 export default function MediaBin({
@@ -37,6 +47,9 @@ export default function MediaBin({
   onMusic,
   importing,
   thumbnails,
+  title,
+  picked,
+  onPick,
 }: Props) {
   const [query, setQuery] = useState("");
   const assets = Object.entries(plan.assets ?? {});
@@ -50,20 +63,40 @@ export default function MediaBin({
   };
   return (
     <section className="bin file-drop-target" aria-label="Project media">
-      <div className="bin-head">
-        <strong>Project media</strong>
-        <Button type="button" variant="outline" size="xs" disabled={importing} onClick={onImport}>
-          <Plus size={14} /> {importing ? "Importing…" : "Import"}
-        </Button>
+      <div className="panel-heading">
+        <span className="panel-tab" aria-current="true">
+          Project: {title}
+        </span>
       </div>
-      <Input
-        className="bin-search"
-        type="search"
-        aria-label="Search project media"
-        placeholder="Search media"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <div className="bin-path">
+        <FolderSimple size={15} weight="fill" /> <span>{title}</span>
+      </div>
+      <div className="bin-tools">
+        <span className="bin-search-wrap">
+          <MagnifyingGlass size={13} aria-hidden="true" />
+          <Input
+            className="bin-search"
+            type="search"
+            aria-label="Search project media"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          disabled={importing}
+          onClick={onImport}
+          title={importing ? "Importing…" : "Import media"}
+          aria-label="Import media"
+        >
+          <Plus size={14} weight="bold" />
+        </Button>
+        <span className="bin-count">
+          {assets.length} {assets.length === 1 ? "Item" : "Items"}
+        </span>
+      </div>
       {shown.length === 0 && (
         <p className="muted bin-empty">
           {assets.length ? "No matching media." : "Import or drop media here."}
@@ -73,10 +106,12 @@ export default function MediaBin({
         {shown.map(([id, a]) => {
           const video = a.kind === "video" || videoExt.test(a.file);
           const audio = audioExt.test(a.file);
+          const kind = audio ? "audio" : video ? "video" : "image";
           return (
             <li
               key={id}
               className="bin-item"
+              data-kind={kind}
               draggable={!audio}
               onDragStart={(e) => {
                 if (audio) return;
@@ -84,46 +119,28 @@ export default function MediaBin({
                 e.dataTransfer.effectAllowed = "copy";
               }}
             >
-              <span className="bin-icon">
-                {thumbnails?.[id] ? (
-                  <img src={`/studio/${thumbnails[id]}`} alt="" loading="lazy" />
-                ) : audio ? (
-                  <MusicNote size={16} />
-                ) : video ? (
-                  <FilmStrip size={16} />
-                ) : (
-                  <ImageIcon size={16} />
-                )}
-              </span>
-              <span className="bin-name" title={a.file}>
-                {id}
-              </span>
-              {audio ? (
-                <Button type="button" variant="outline" size="xs" onClick={() => onMusic(id)}>
-                  Music
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    title="Add a shot at the playhead"
-                    onClick={() => insert(id, false)}
-                  >
-                    Shot
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    aria-label="Add an overlay at the playhead"
-                    onClick={() => insert(id, true)}
-                  >
-                    <Stack size={13} />
-                  </Button>
-                </>
-              )}
+              <button
+                type="button"
+                className="bin-row"
+                aria-pressed={picked === id}
+                title={`${a.file}\nDouble-click: ${audio ? "use as music" : "insert at the playhead"}`}
+                onClick={() => onPick(id)}
+                onDoubleClick={() => (audio ? onMusic(id) : insert(id, false))}
+              >
+                <span className="bin-label" aria-hidden="true" />
+                <span className="bin-icon">
+                  {thumbnails?.[id] ? (
+                    <img src={`/studio/${thumbnails[id]}`} alt="" loading="lazy" />
+                  ) : audio ? (
+                    <MusicNote size={15} />
+                  ) : video ? (
+                    <FilmStrip size={15} />
+                  ) : (
+                    <ImageIcon size={15} />
+                  )}
+                </span>
+                <span className="bin-name">{a.file.split("/").pop() ?? id}</span>
+              </button>
             </li>
           );
         })}
