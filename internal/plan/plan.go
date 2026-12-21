@@ -331,7 +331,13 @@ func Save(path string, p *Plan) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	// Write then rename, so a reader (the editor's watcher, an agent) never
+	// sees half a file.
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 var sentenceEnd = regexp.MustCompile(`([.!?])\s+`)

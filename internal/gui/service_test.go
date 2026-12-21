@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/skill"
@@ -98,5 +99,61 @@ func TestOpenPathFromPlanAndForeignVideo(t *testing.T) {
 	}
 	if _, err := s.OpenPath(foreign); err == nil || !strings.Contains(err.Error(), "not exported by Mascut") {
 		t.Fatalf("foreign video: %v", err)
+	}
+}
+
+func TestApplyEditSavesAndWatchIgnoresOwnWrites(t *testing.T) {
+	s, dir := setup(t)
+	before, err := s.LoadEditor(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, _ := plan.Load(filepath.Join(dir, "plan.json"))
+	b := pl.Beats[0]
+	changes := make(chan struct{}, 4)
+	s.Watch(dir, func() { changes <- struct{}{} })
+	res, err := s.ApplyEdit(dir, plan.Edit{Op: "insert", Start: b.Start, Overlay: &plan.Overlay{Type: "sticker", Text: "hey"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Ref.Kind != "overlay" || !strings.Contains(res.Plan, `"hey"`) {
+		t.Fatalf("result %+v", res.Ref)
+	}
+	select {
+	case <-changes:
+		t.Fatal("our own save must not trigger a reload")
+	case <-time.After(600 * time.Millisecond):
+	}
+	// Someone else edits plan.json: the watcher notices.
+	pl2, _ := plan.Load(filepath.Join(dir, "plan.json"))
+	pl2.Title = "changed by an agent"
+	if err := plan.Save(filepath.Join(dir, "plan.json"), pl2); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-changes:
+	case <-time.After(2 * time.Second):
+		t.Fatal("external change not noticed")
+	}
+	// Undo: restoring the earlier snapshot removes the sticker.
+	if res, err = s.RestorePlan(dir, before.Plan); err != nil || strings.Contains(res.Plan, `"hey"`) {
+		t.Fatalf("restore: %v", err)
+	}
+	if _, err := s.ApplyEdit(dir, plan.Edit{Op: "set", Ref: plan.Ref{Beat: b.ID, Kind: "shot"}, Field: "type", Value: []byte(`"nonsense"`)}); err == nil {
+		t.Log("unknown visual type is a validator issue, not a build error")
+	}
+}
+
+func TestPeaksScaleToLoudest(t *testing.T) {
+	pcm := make([]byte, 0, 16)
+	for _, v := range []int16{0, 100, -400, 50, 200, 0, 0, 10} {
+		pcm = append(pcm, byte(uint16(v)), byte(uint16(v)>>8))
+	}
+	got := peaksOf(pcm, 2)
+	want := []float64{0.25, 1, 0.5, 0.03}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("peaks %v, want %v", got, want)
+		}
 	}
 }

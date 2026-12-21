@@ -129,6 +129,11 @@ func (s *Service) PreviewDoc(dir string) (string, error) {
 	if pl.Duration() <= 0 {
 		return "", fmt.Errorf("this video has no timed beats yet: add narration and a script, then sync (the agent does this with `mascut plan sync`)")
 	}
+	return s.docFor(pr, pl)
+}
+
+// docFor compiles pl into the preview bundle and returns its doc as JSON.
+func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
 	out, doc, err := pipeline.StudioBundle(pr, pl)
 	if err != nil {
 		return "", err

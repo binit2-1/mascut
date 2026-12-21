@@ -34,6 +34,20 @@ func (a *App) RecentProjects() []gui.ProjectInfo               { return a.svc.Re
 func (a *App) ForgetProject(dir string) error                  { return a.svc.ForgetProject(dir) }
 func (a *App) SetFormat(dir, format string) error              { return a.svc.SetFormat(dir, format) }
 func (a *App) PreviewDoc(dir string) (string, error)           { return a.svc.PreviewDoc(dir) }
+func (a *App) LoadEditor(dir string) (gui.EditResult, error)   { return a.svc.LoadEditor(dir) }
+func (a *App) ApplyEdit(dir string, e plan.Edit) (gui.EditResult, error) {
+	return a.svc.ApplyEdit(dir, e)
+}
+func (a *App) RestorePlan(dir, planJSON string) (gui.EditResult, error) {
+	return a.svc.RestorePlan(dir, planJSON)
+}
+func (a *App) Voice(dir string) (gui.Voice, error) { return a.svc.Voice(dir) }
+
+// WatchProject reloads the editor when something else (an agent, a text
+// editor) changes the project: it emits "plan:changed" with the folder.
+func (a *App) WatchProject(dir string) {
+	a.svc.Watch(dir, func() { runtime.EventsEmit(a.ctx, "plan:changed", dir) })
+}
 func (a *App) SetCaptionStyle(dir, captionID string) error {
 	return a.svc.SetCaptionStyle(dir, captionID)
 }

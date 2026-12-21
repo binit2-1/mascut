@@ -1,5 +1,41 @@
 export namespace gui {
 	
+	export class EditResult {
+	    doc: string;
+	    plan: string;
+	    ref: plan.Ref;
+	    issues: validate.Issue[];
+	
+	    static createFrom(source: any = {}) {
+	        return new EditResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.doc = source["doc"];
+	        this.plan = source["plan"];
+	        this.ref = this.convertValues(source["ref"], plan.Ref);
+	        this.issues = this.convertValues(source["issues"], validate.Issue);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ProjectInfo {
 	    dir: string;
 	    title: string;
@@ -88,11 +124,319 @@ export namespace gui {
 	        this.aaFailures = source["aaFailures"];
 	    }
 	}
+	export class Voice {
+	    peaks: number[];
+	    words: transcript.Word[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Voice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.peaks = source["peaks"];
+	        this.words = this.convertValues(source["words"], transcript.Word);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
 export namespace plan {
 	
+	export class Card {
+	    style: string;
+	    name?: string;
+	    handle?: string;
+	    avatar?: string;
+	    outlet?: string;
+	    title?: string;
+	    text?: string;
+	    mark?: string[];
+	    stats?: boolean;
+	    at?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Card(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.style = source["style"];
+	        this.name = source["name"];
+	        this.handle = source["handle"];
+	        this.avatar = source["avatar"];
+	        this.outlet = source["outlet"];
+	        this.title = source["title"];
+	        this.text = source["text"];
+	        this.mark = source["mark"];
+	        this.stats = source["stats"];
+	        this.at = source["at"];
+	    }
+	}
+	export class DiagramArrow {
+	    from: string;
+	    to: string;
+	    at?: number;
+	    color?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiagramArrow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.at = source["at"];
+	        this.color = source["color"];
+	    }
+	}
+	export class DiagramItem {
+	    id: string;
+	    text?: string;
+	    kind?: string;
+	    x: number;
+	    y: number;
+	    w?: number;
+	    h?: number;
+	    color?: string;
+	    at?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiagramItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.text = source["text"];
+	        this.kind = source["kind"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.w = source["w"];
+	        this.h = source["h"];
+	        this.color = source["color"];
+	        this.at = source["at"];
+	    }
+	}
+	export class Sfx {
+	    at: number;
+	    sound: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Sfx(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.sound = source["sound"];
+	    }
+	}
+	export class Overlay {
+	    type: string;
+	    text?: string;
+	    at?: number;
+	    dur?: number;
+	    style?: string;
+	    x?: number;
+	    y?: number;
+	    tx?: number;
+	    ty?: number;
+	    rot?: number;
+	    scale?: number;
+	    asset?: string;
+	    enter?: string;
+	    color?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Overlay(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.text = source["text"];
+	        this.at = source["at"];
+	        this.dur = source["dur"];
+	        this.style = source["style"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.tx = source["tx"];
+	        this.ty = source["ty"];
+	        this.rot = source["rot"];
+	        this.scale = source["scale"];
+	        this.asset = source["asset"];
+	        this.enter = source["enter"];
+	        this.color = source["color"];
+	    }
+	}
+	export class Visual {
+	    type: string;
+	    text?: string;
+	    subtitle?: string;
+	    title?: string;
+	    emoji?: string;
+	    code?: string;
+	    lang?: string;
+	    reveal?: string;
+	    highlight?: number[];
+	    asset?: string;
+	    trim?: number[];
+	    muted?: boolean;
+	    font?: string;
+	    fit?: string;
+	    bg?: string;
+	    enter?: string;
+	    vs?: string;
+	    cards?: Card[];
+	    items?: DiagramItem[];
+	    arrows?: DiagramArrow[];
+	    from?: number;
+	    to?: number;
+	    decimals?: number;
+	    prefix?: string;
+	    suffix?: string;
+	    zoom?: string;
+	    zoomAt?: number;
+	    transition?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Visual(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.text = source["text"];
+	        this.subtitle = source["subtitle"];
+	        this.title = source["title"];
+	        this.emoji = source["emoji"];
+	        this.code = source["code"];
+	        this.lang = source["lang"];
+	        this.reveal = source["reveal"];
+	        this.highlight = source["highlight"];
+	        this.asset = source["asset"];
+	        this.trim = source["trim"];
+	        this.muted = source["muted"];
+	        this.font = source["font"];
+	        this.fit = source["fit"];
+	        this.bg = source["bg"];
+	        this.enter = source["enter"];
+	        this.vs = source["vs"];
+	        this.cards = this.convertValues(source["cards"], Card);
+	        this.items = this.convertValues(source["items"], DiagramItem);
+	        this.arrows = this.convertValues(source["arrows"], DiagramArrow);
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.decimals = source["decimals"];
+	        this.prefix = source["prefix"];
+	        this.suffix = source["suffix"];
+	        this.zoom = source["zoom"];
+	        this.zoomAt = source["zoomAt"];
+	        this.transition = source["transition"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Ref {
+	    beat: string;
+	    kind: string;
+	    index: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Ref(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.beat = source["beat"];
+	        this.kind = source["kind"];
+	        this.index = source["index"];
+	    }
+	}
+	export class Edit {
+	    op: string;
+	    ref: Ref;
+	    start: number;
+	    end: number;
+	    t: number;
+	    visual?: Visual;
+	    overlay?: Overlay;
+	    sfx?: Sfx;
+	    field?: string;
+	    value?: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Edit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.op = source["op"];
+	        this.ref = this.convertValues(source["ref"], Ref);
+	        this.start = source["start"];
+	        this.end = source["end"];
+	        this.t = source["t"];
+	        this.visual = this.convertValues(source["visual"], Visual);
+	        this.overlay = this.convertValues(source["overlay"], Overlay);
+	        this.sfx = this.convertValues(source["sfx"], Sfx);
+	        this.field = source["field"];
+	        this.value = source["value"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class FormatSpec {
 	    id: string;
 	    name: string;
@@ -113,6 +457,9 @@ export namespace plan {
 	        this.for = source["for"];
 	    }
 	}
+	
+	
+	
 
 }
 
@@ -150,6 +497,48 @@ export namespace theme {
 	        this.active = source["active"];
 	        this.activeScale = source["activeScale"];
 	        this.box = source["box"];
+	    }
+	}
+
+}
+
+export namespace transcript {
+	
+	export class Word {
+	    text: string;
+	    start: number;
+	    end: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Word(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.start = source["start"];
+	        this.end = source["end"];
+	    }
+	}
+
+}
+
+export namespace validate {
+	
+	export class Issue {
+	    level: string;
+	    beat?: string;
+	    msg: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Issue(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.level = source["level"];
+	        this.beat = source["beat"];
+	        this.msg = source["msg"];
 	    }
 	}
 

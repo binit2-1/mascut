@@ -1,0 +1,122 @@
+package plan
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// two beats: b1 0–4 (title, then image at 2), b2 4–8 (code), with an overlay
+// and a sound in b1.
+func editFixture() *Plan {
+	return &Plan{Beats: []Beat{
+		{ID: "b1", Start: 0, End: 4, Visual: Visual{Type: "title", Text: "hi"},
+			Shots:    []Shot{{At: 2, Visual: Visual{Type: "footage", Asset: "f"}}},
+			Overlays: []Overlay{{Type: "sticker", Text: "wow", At: 1, Dur: 1}},
+			Sfx:      []Sfx{{At: 0.5, Sound: "pop"}}},
+		{ID: "b2", Start: 4, End: 8, Visual: Visual{Type: "code", Code: "x"}},
+	}}
+}
+
+// shape prints every beat as "id[start-end] type@abs ... | overlays | sfx".
+func shape(p *Plan) string {
+	var out []string
+	for _, b := range p.Beats {
+		s := fmt.Sprintf("%s[%g-%g]", b.ID, b.Start, b.End)
+		for _, sg := range segsOf(&b) {
+			s += fmt.Sprintf(" %s@%g", sg.v.Type, sg.start)
+			if len(sg.v.Trim) > 0 {
+				s += fmt.Sprintf("~%g", sg.v.Trim[0])
+			}
+		}
+		for _, o := range b.Overlays {
+			s += fmt.Sprintf(" +%s@%g/%g", o.Text, b.Start+o.At, o.Dur)
+		}
+		for _, x := range b.Sfx {
+			s += fmt.Sprintf(" ♪%s@%g", x.Sound, b.Start+x.At)
+		}
+		if b.Locked {
+			s += " locked"
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " | ")
+}
+
+func mustApply(t *testing.T, p *Plan, e Edit) Ref {
+	t.Helper()
+	r, err := p.Apply(e)
+	if err != nil {
+		t.Fatalf("%s: %v", e.Op, err)
+	}
+	return r
+}
+
+func TestEditShots(t *testing.T) {
+	cases := []struct {
+		name string
+		e    Edit
+		want string
+	}{
+		{"split cuts the footage and continues it", Edit{Op: "split", T: 3},
+			"b1[0-4] title@0 footage@2 footage@3~1 +wow@1/1 ♪pop@0.5 | b2[4-8] code@4"},
+		{"trim a shot's start moves the cut", Edit{Op: "trim", Ref: Ref{"b1", "shot", 1}, Start: 1.5, End: 4},
+			"b1[0-4] title@0 footage@1.5 +wow@1/1 ♪pop@0.5 | b2[4-8] code@4"},
+		{"delete the main visual: the next shot takes the beat start", Edit{Op: "delete", Ref: Ref{"b1", "shot", 0}},
+			"b1[0-4] footage@0 +wow@1/1 ♪pop@0.5 | b2[4-8] code@4"},
+		{"move a shot into the next beat overwrites there", Edit{Op: "move", Ref: Ref{"b1", "shot", 1}, Start: 5},
+			"b1[0-4] title@0 +wow@1/1 ♪pop@0.5 | b2[4-8] code@4 footage@5 code@7"},
+		{"insert a shot at the playhead", Edit{Op: "insert", Start: 0.5, End: 1.5, Visual: &Visual{Type: "kinetic", Text: "go"}},
+			"b1[0-4] title@0 kinetic@0.5 title@1.5 footage@2 +wow@1/1 ♪pop@0.5 | b2[4-8] code@4"},
+		{"move the beat edge earlier: the footage continues into b2", Edit{Op: "edge", Ref: Ref{Beat: "b2"}, Start: 3},
+			"b1[0-3] title@0 footage@2 +wow@1/1 ♪pop@0.5 locked | b2[3-8] footage@3~1 code@4 locked"},
+		{"move the beat edge later: b1's last shot runs on", Edit{Op: "edge", Ref: Ref{Beat: "b2"}, Start: 5},
+			"b1[0-5] title@0 footage@2 code@4 +wow@1/1 ♪pop@0.5 locked | b2[5-8] code@5 locked"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := editFixture()
+			mustApply(t, p, c.e)
+			if got := shape(p); got != c.want {
+				t.Errorf("\n got %s\nwant %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestEditOverlaysAndSounds(t *testing.T) {
+	p := editFixture()
+	r := mustApply(t, p, Edit{Op: "move", Ref: Ref{"b1", "overlay", 0}, Start: 6})
+	if r != (Ref{"b2", "overlay", 0}) {
+		t.Fatalf("ref after move: %+v", r)
+	}
+	mustApply(t, p, Edit{Op: "trim", Ref: r, Start: 5, End: 8})
+	mustApply(t, p, Edit{Op: "move", Ref: Ref{"b1", "sfx", 0}, Start: 4.25})
+	mustApply(t, p, Edit{Op: "insert", Start: 1, Sfx: &Sfx{Sound: "whoosh"}})
+	want := "b1[0-4] title@0 footage@2 ♪whoosh@1 | b2[4-8] code@4 +wow@5/0 ♪pop@4.25"
+	if got := shape(p); got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestEditSet(t *testing.T) {
+	p := editFixture()
+	mustApply(t, p, Edit{Op: "set", Ref: Ref{"b1", "overlay", 0}, Field: "style", Value: json.RawMessage(`"yellow"`)})
+	mustApply(t, p, Edit{Op: "set", Ref: Ref{"b1", "shot", 1}, Field: "asset", Value: json.RawMessage(`null`)})
+	mustApply(t, p, Edit{Op: "set", Ref: Ref{"b2", "beat", 0}, Field: "locked", Value: json.RawMessage(`true`)})
+	if p.Beats[0].Overlays[0].Style != "yellow" || p.Beats[0].Shots[0].Visual.Asset != "" || !p.Beats[1].Locked {
+		t.Fatalf("set did not apply: %+v", p.Beats)
+	}
+	for _, e := range []Edit{
+		{Op: "set", Ref: Ref{"b1", "overlay", 0}, Field: "nope", Value: json.RawMessage(`1`)},
+		{Op: "set", Ref: Ref{"b1", "overlay", 0}, Field: "x", Value: json.RawMessage(`"left"`)},
+		{Op: "set", Ref: Ref{"b1", "beat", 0}, Field: "end", Value: json.RawMessage(`9`)},
+		{Op: "delete", Ref: Ref{"b2", "shot", 0}},
+		{Op: "split", T: 2.02},
+	} {
+		if _, err := p.Apply(e); err == nil {
+			t.Errorf("%s %s should fail", e.Op, e.Field)
+		}
+	}
+}
