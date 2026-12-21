@@ -136,6 +136,10 @@ export interface Doc {
   beats: Beat[];
   media: Record<string, Media>;
   narration: string;
+  music?: string;
+  narrationGain?: number;
+  musicGain?: number;
+  effectsGain?: number;
   sfx?: { at: number; sound: string; url: string }[];
 }
 
@@ -145,6 +149,7 @@ export interface MountOptions {
   mode: "export" | "preview";
   // Prefix for the document's relative URLs (e.g. "/studio/").
   base?: string;
+  onError?: (message: string) => void;
 }
 
 export interface Player {
@@ -166,5 +171,6 @@ export interface Player {
   element(ref: string): HTMLElement | null;
   // Called on every drawn frame while playing (and after seek).
   onTime?: (t: number) => void;
+  onPlaying?: (playing: boolean) => void;
   destroy(): void;
 }

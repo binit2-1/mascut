@@ -1206,3 +1206,118 @@ button.link {
 .tl-menu button:hover {
   background: var(--surface);
 }
+
+/* Editing workspace */
+.shell-editor {
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+.shell-editor .sidebar {
+  align-items: center;
+  padding: 8px 6px;
+  gap: 6px;
+}
+.shell-editor .brand {
+  padding: 10px 0 14px;
+}
+.shell-editor .brand span,
+.shell-editor .nav span,
+.shell-editor .project-chip {
+  display: none;
+}
+.shell-editor .nav {
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+.editor-bar {
+  min-height: 54px;
+  padding: 8px 14px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.editor-bar .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: clamp(90px, 20vw, 260px);
+  font-size: 14px;
+}
+.editor-bar select {
+  max-width: 138px;
+  text-overflow: ellipsis;
+}
+.panel-heading,
+.bin-head {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.panel-detail {
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+.preview-error {
+  padding: 8px 12px;
+  margin: 0;
+  color: var(--warning);
+  background: var(--bg-elevated);
+}
+.player-box {
+  background: color-mix(in srgb, var(--bg) 38%, #0b0b0d);
+}
+.tl-playhead {
+  left: 0;
+  background: var(--accent2);
+  will-change: transform;
+}
+.tl-playhead::before {
+  border-top-color: var(--accent2);
+}
+.editor :focus-visible,
+.shell-editor .sidebar :focus-visible {
+  outline: 2px solid var(--accent2);
+  outline-offset: -2px;
+}
+.file-drop-target,
+.file-drop-target * {
+  --wails-drop-target: drop;
+}
+.bin-search {
+  margin: 8px;
+  min-width: 0;
+}
+.bin-icon {
+  width: 26px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.bin-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.bin-item[draggable="true"] {
+  cursor: grab;
+}
+.export-actions {
+  display: flex;
+  gap: 6px;
+}
+.mixer label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}

@@ -198,6 +198,8 @@ func (p *Plan) Apply(e Edit) (Ref, error) {
 		return Ref{}, p.remove(e.Ref)
 	case "insert":
 		return p.insert(e)
+	case "mix":
+		return Ref{}, p.mix(e)
 	case "set":
 		return e.Ref, p.set(e.Ref, e.Field, e.Value)
 	case "edge":
@@ -215,6 +217,39 @@ func (p *Plan) Apply(e Edit) (Ref, error) {
 }
 
 // ---- lookups ---------------------------------------------------------------
+
+func (p *Plan) mix(e Edit) error {
+	var gain **float64
+	switch e.Field {
+	case "music":
+		var id string
+		if err := json.Unmarshal(e.Value, &id); err != nil {
+			return err
+		}
+		if id != "" && p.Assets[id].Kind != "audio" {
+			return fmt.Errorf("choose an audio asset for the music track")
+		}
+		p.Audio.Music = id
+		return nil
+	case "narrationGain":
+		gain = &p.Audio.NarrationGain
+	case "musicGain":
+		gain = &p.Audio.MusicGain
+	case "effectsGain":
+		gain = &p.Audio.EffectsGain
+	default:
+		return fmt.Errorf("unknown audio control %q", e.Field)
+	}
+	var value *float64
+	if err := json.Unmarshal(e.Value, &value); err != nil {
+		return err
+	}
+	if value != nil && (*value < 0 || *value > 1) {
+		return fmt.Errorf("gain must be between 0 and 1")
+	}
+	*gain = value
+	return nil
+}
 
 func (p *Plan) beatIndex(id string) (int, error) {
 	for i := range p.Beats {

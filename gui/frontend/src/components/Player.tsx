@@ -4,18 +4,18 @@
 // double-click edits text in place. Every change is one edit through Go.
 import { SquaresFour } from "@phosphor-icons/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Api } from "../lib/api";
+import { Api, errorText } from "../lib/api";
 import { type EditInput, lookup, type PPlan, type Ref, refKey } from "../lib/editor";
+import type { Playhead } from "../lib/playhead";
 import { type Doc, mount, type Player as RPlayer } from "../renderer";
 import { layoutFor } from "../renderer/layout";
 
 // Transport lets the timeline's toolbar play and pause this preview.
-export type Transport = { toggle: () => void };
+export type Transport = { toggle: () => void; seek: (time: number) => void };
 
 type Props = {
   doc: Doc;
-  time: number;
-  onTime: (t: number) => void;
+  playhead: Playhead;
   onPlaying: (playing: boolean) => void;
   transport: React.MutableRefObject<Transport | null>;
   plan: PPlan;
@@ -88,8 +88,7 @@ function loadGsap(): Promise<void> {
 
 export default function Player({
   doc,
-  time,
-  onTime,
+  playhead,
   onPlaying,
   transport,
   plan,
@@ -100,6 +99,10 @@ export default function Player({
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<RPlayer | null>(null);
+  const resume = useRef(false);
+  const seekFrame = useRef(0);
+  const pendingSeek = useRef(0);
+  const [previewError, setPreviewError] = useState("");
   const [scale, setScale] = useState(0.3);
   const [guides, setGuides] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
@@ -111,40 +114,50 @@ export default function Player({
   const [mounted, setMounted] = useState(0);
   const L = layoutFor(doc.width, doc.height);
 
-  // Mount (again) whenever the document changes; keep the current time.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: time is read once per mount on purpose
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
     let p: RPlayer | null = null;
     let gone = false;
-    void Promise.all([loadGsap(), loadMediaBase()]).then(([, base]) => {
-      if (gone) return;
-      p = mount(el, doc, { mode: "preview", base });
-      const pl = p;
-      player.current = pl;
-      pl.onTime = (t) => {
-        onTime(t);
-        if (!pl.playing) onPlaying(false);
-      };
-      void pl.ready().then(() => {
-        void pl.seek(Math.min(time, doc.duration));
+    setPreviewError("");
+    void Promise.all([loadGsap(), loadMediaBase()])
+      .then(async ([, base]) => {
+        if (gone) return;
+        const pl = mount(el, doc, { mode: "preview", base, onError: setPreviewError });
+        p = pl;
+        player.current = pl;
+        pl.onTime = (t) => playhead.set(t);
+        pl.onPlaying = onPlaying;
+        await pl.seek(playhead.time);
+        if (gone) return;
+        if (resume.current && playhead.time < doc.duration) pl.play();
+        else onPlaying(false);
         setMounted((n) => n + 1);
+      })
+      .catch((err) => {
+        if (!gone) {
+          setPreviewError(errorText(err));
+          onPlaying(false);
+        }
       });
-    });
     return () => {
       gone = true;
+      cancelAnimationFrame(seekFrame.current);
+      seekFrame.current = 0;
+      if (p) resume.current = p.playing;
       p?.destroy();
       player.current = null;
-      onPlaying(false);
     };
-  }, [doc]);
+  }, [doc, onPlaying, playhead]);
 
-  // External seeks (timeline, beat list) while paused.
-  useEffect(() => {
-    const p = player.current;
-    if (p && !p.playing && Math.abs(p.time - time) > 1 / 120) void p.seek(time);
-  }, [time]);
+  const seek = (time: number) => {
+    pendingSeek.current = time;
+    if (seekFrame.current) return;
+    seekFrame.current = requestAnimationFrame(() => {
+      seekFrame.current = 0;
+      void player.current?.seek(pendingSeek.current);
+    });
+  };
 
   // Fit the stage into the available space.
   useLayoutEffect(() => {
@@ -174,7 +187,7 @@ export default function Player({
       setSelBox(r ? rel(r) : null);
     });
     return () => cancelAnimationFrame(id);
-  }, [selection, time, scale, mounted, rel]);
+  }, [selection, scale, mounted, rel]);
 
   const objOf = (r: Ref) => lookup(plan, r) ?? {};
 
@@ -184,7 +197,7 @@ export default function Player({
     if (!p) return;
     const ref = parseRef(p.hit(e.clientX, e.clientY));
     onSelect(ref);
-    if (!ref || ref.kind !== "overlay") return;
+    if (ref?.kind !== "overlay") return;
     const o = objOf(ref);
     if (o.type === "nametag") return;
     const el = p.element(refKey(ref));
@@ -356,7 +369,7 @@ export default function Player({
     else p.play();
     onPlaying(p.playing);
   };
-  transport.current = { toggle };
+  transport.current = { toggle, seek };
 
   // Space plays and pauses (unless typing in a field).
   useEffect(() => {
@@ -372,7 +385,18 @@ export default function Player({
   });
 
   return (
-    <div className="player">
+    <section className="player" aria-label="Program monitor">
+      <div className="panel-heading">
+        <span>Program monitor</span>
+        <span className="panel-detail">
+          {doc.width} × {doc.height}
+        </span>
+      </div>
+      {previewError && (
+        <p className="preview-error" role="status">
+          {previewError}
+        </p>
+      )}
       <div className="player-box" ref={box}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer editing in the monitor; the timeline and inspector cover the keyboard */}
         <div
@@ -398,7 +422,6 @@ export default function Player({
           {selBox && (
             <div className={`pm-sel ${selection?.kind === "shot" ? "pm-sel-shot" : ""}`} style={selBox}>
               {scalable && (
-                // biome-ignore lint/a11y/noStaticElementInteractions: resize handle
                 <div
                   className="pm-handle"
                   title="Drag to resize"
@@ -455,7 +478,7 @@ export default function Player({
           <SquaresFour size={16} weight={guides ? "bold" : "regular"} />
         </button>
       </div>
-    </div>
+    </section>
   );
 }
 

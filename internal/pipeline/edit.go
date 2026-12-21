@@ -24,18 +24,21 @@ func historyDir(pr *project.Project) string { return pr.Path(".mascut", "history
 // none. The result must still build; the plan.json it replaces is kept in
 // .mascut/history so Undo can bring it back. The open editor reloads.
 func Edit(pr *project.Project, edits []plan.Edit) ([]plan.Ref, *plan.Plan, error) {
-	pl, err := pr.Plan()
-	if err != nil {
-		return nil, nil, err
-	}
-	refs, err := pl.ApplyAll(edits)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := Commit(pr, pl); err != nil {
-		return nil, nil, err
-	}
-	return refs, pl, nil
+	var refs []plan.Ref
+	var pl *plan.Plan
+	err := pr.WithPlanLock(func() error {
+		var err error
+		pl, err = pr.Plan()
+		if err != nil {
+			return err
+		}
+		refs, err = pl.ApplyAll(edits)
+		if err != nil {
+			return err
+		}
+		return Commit(pr, pl)
+	})
+	return refs, pl, err
 }
 
 // Commit saves pl after checking it builds, keeping the old plan in history.
@@ -88,6 +91,10 @@ func history(pr *project.Project) []string {
 
 // Undo restores the plan.json from before the last Edit and forgets it.
 func Undo(pr *project.Project) error {
+	return pr.WithPlanLock(func() error { return undoLocked(pr) })
+}
+
+func undoLocked(pr *project.Project) error {
 	files := history(pr)
 	if len(files) == 0 {
 		return errors.New("nothing to undo")

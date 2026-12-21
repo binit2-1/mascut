@@ -21,6 +21,8 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { gui, transcript, validate } from "../lib/api";
 import { copyOf, type EditInput, type Item, type PPlan, type Ref, refKey, sameRef } from "../lib/editor";
+import type { Playhead } from "../lib/playhead";
+import { mediaDragType, mediaEdit } from "./MediaBin";
 
 export type Hidden = { overlays: boolean; sfx: boolean; voice: boolean };
 
@@ -28,7 +30,7 @@ type Props = {
   plan: PPlan;
   items: Item[];
   duration: number;
-  time: number;
+  playhead: Playhead;
   voice: gui.Voice | null;
   issues: validate.Issue[];
   selection: Ref | null;
@@ -65,6 +67,8 @@ const EDGE = 6; // px at each end of a block that trims instead of moving
 const SNAP_PX = 8;
 
 export default function Timeline(p: Props) {
+  const head = useRef<HTMLDivElement>(null);
+  const timecode = useRef<HTMLSpanElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const [pps, setPps] = useState(60); // pixels per second
@@ -114,8 +118,9 @@ export default function Timeline(p: Props) {
   const height = y;
 
   // Snap targets: word edges, beat edges, the playhead, other blocks.
+  const draggingRef = drag?.item.ref;
   const targets = useMemo(() => {
-    const out = new Set<number>([0, p.time]);
+    const out = new Set<number>([0]);
     for (const w of p.voice?.words ?? []) {
       out.add(w.start);
       out.add(w.end);
@@ -126,17 +131,18 @@ export default function Timeline(p: Props) {
     }
     for (const m of p.plan.markers ?? []) out.add(m.t);
     for (const i of p.items) {
-      if (drag && sameRef(i.ref, drag.item.ref)) continue;
+      if (draggingRef && sameRef(i.ref, draggingRef)) continue;
       out.add(i.start);
       out.add(i.end);
     }
     return [...out];
-  }, [p.voice, p.plan, p.items, p.time, drag]);
+  }, [p.voice, p.plan, p.items, draggingRef]);
 
   const snapTo = (t: number, off: boolean): number => {
     if (!snap || off) return t;
-    let best = t;
-    let dist = SNAP_PX / pps;
+    const playTime = p.playhead.time;
+    let best = Math.abs(playTime - t) < SNAP_PX / pps ? playTime : t;
+    let dist = Math.min(Math.abs(playTime - t), SNAP_PX / pps);
     for (const s of targets) {
       const d = Math.abs(s - t);
       if (d < dist) {
@@ -311,13 +317,18 @@ export default function Timeline(p: Props) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [pps]);
 
-  // Keep the playhead in view while it moves.
-  useEffect(() => {
-    const el = scroll.current;
-    if (!el || drag || scrubbing) return;
-    const x = p.time * pps;
-    if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = Math.max(0, x - 80);
-  }, [p.time, pps, drag, scrubbing]);
+  useLayoutEffect(
+    () =>
+      p.playhead.subscribe((time) => {
+        const x = time * pps;
+        if (head.current) head.current.style.transform = `translateX(${x}px)`;
+        if (timecode.current) timecode.current.textContent = clock(time);
+        const el = scroll.current;
+        if (!el || drag || scrubbing) return;
+        if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = Math.max(0, x - 80);
+      }),
+    [p.playhead, pps, drag, scrubbing],
+  );
 
   // Narration waveform.
   useEffect(() => {
@@ -362,7 +373,6 @@ export default function Timeline(p: Props) {
     return { left: s * pps, width: Math.max(3, (e - s) * pps - 1), top: yy, height: h };
   };
 
-  const playX = p.time * pps;
   const showWords = pps >= 70;
 
   return (
@@ -378,7 +388,7 @@ export default function Timeline(p: Props) {
           {p.playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
         </button>
         <span className="timecode tl-time">
-          {clock(p.time)} / {clock(p.duration)}
+          <span ref={timecode}>{clock(p.playhead.time)}</span> / {clock(p.duration)}
         </span>
         <span className="bar-sep" />
         <button
@@ -496,6 +506,24 @@ export default function Timeline(p: Props) {
             className={`tl-canvas ${tool === "razor" ? "tl-razor" : ""}`}
             style={{ width, height }}
             onPointerMove={(e) => tool === "razor" && setRazorX(snapTo(tAt(e.clientX), e.shiftKey) * pps)}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes(mediaDragType)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+            }}
+            onDrop={(e) => {
+              const id = e.dataTransfer.getData(mediaDragType);
+              if (!id) return;
+              e.preventDefault();
+              const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+              const edit = mediaEdit(
+                p.plan,
+                id,
+                snapTo(tAt(e.clientX), e.shiftKey),
+                y >= top.overlays && y < top.sfx,
+              );
+              if (edit) p.onEdit(edit);
+            }}
             onPointerLeave={() => setRazorX(null)}
             onPointerDown={(e) => {
               if (e.button === 0 && e.target === e.currentTarget) {
@@ -505,7 +533,6 @@ export default function Timeline(p: Props) {
             }}
             onContextMenu={(e) => e.target === e.currentTarget && openMenu(e, null)}
           >
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; the keyboard moves the playhead too */}
             <div
               className="tl-ruler"
               onPointerDown={onRulerDown}
@@ -550,7 +577,6 @@ export default function Timeline(p: Props) {
             {p.plan.beats.slice(1).map((b) => {
               const t = edge?.beat === b.id ? edge.t : b.start;
               return (
-                // biome-ignore lint/a11y/noStaticElementInteractions: drag handle between beats
                 <div
                   key={`edge-${b.id}`}
                   className="tl-edge"
@@ -626,7 +652,7 @@ export default function Timeline(p: Props) {
                 style={{ left: (drag.mode === "end" ? drag.end : drag.start) * pps, height }}
               />
             )}
-            <div className="tl-playhead" style={{ left: playX, height }} />
+            <div ref={head} className="tl-playhead" style={{ height }} />
           </div>
         </div>
       </div>

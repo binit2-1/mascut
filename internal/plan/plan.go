@@ -55,10 +55,21 @@ type Captions struct {
 }
 
 type Audio struct {
-	Narration  string `json:"narration"`            // path relative to the project
-	Transcript string `json:"transcript,omitempty"` // word timings (HyperFrames/whisper format)
-	Music      string `json:"music,omitempty"`      // optional background music asset id, ducked under the voice
-	AutoSfx    *bool  `json:"autoSfx,omitempty"`    // whoosh on effect cuts, pop on stickers; nil = on
+	Narration     string   `json:"narration"`            // path relative to the project
+	Transcript    string   `json:"transcript,omitempty"` // word timings (HyperFrames/whisper format)
+	Music         string   `json:"music,omitempty"`      // optional background music asset id, ducked under the voice
+	NarrationGain *float64 `json:"narrationGain,omitempty"`
+	MusicGain     *float64 `json:"musicGain,omitempty"`
+	EffectsGain   *float64 `json:"effectsGain,omitempty"`
+	AutoSfx       *bool    `json:"autoSfx,omitempty"` // whoosh on effect cuts, pop on stickers; nil = on
+}
+
+// Gain returns the saved linear gain, or the historical default.
+func Gain(value *float64, fallback float64) float64 {
+	if value == nil {
+		return fallback
+	}
+	return max(0, min(1, *value))
 }
 
 // SfxOn reports whether automatic sound effects are on (the default).

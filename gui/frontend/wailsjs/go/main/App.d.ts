@@ -4,9 +4,13 @@ import {plan} from '../models';
 import {gui} from '../models';
 import {theme} from '../models';
 
+export function ApplyAtRevision(arg1:string,arg2:string,arg3:Array<plan.Edit>):Promise<gui.EditResult>;
+
 export function ApplyEdit(arg1:string,arg2:plan.Edit):Promise<gui.EditResult>;
 
 export function ApplyEdits(arg1:string,arg2:Array<plan.Edit>):Promise<gui.EditResult>;
+
+export function CancelExport():Promise<void>;
 
 export function CaptionStyles():Promise<Array<theme.CaptionStyle>>;
 
@@ -16,11 +20,15 @@ export function CreateProject(arg1:string,arg2:string):Promise<gui.ProjectInfo>;
 
 export function Export(arg1:string):Promise<string>;
 
+export function ExportVideo(arg1:string,arg2:string):Promise<string>;
+
 export function ForgetProject(arg1:string):Promise<void>;
 
 export function Formats():Promise<Array<plan.FormatSpec>>;
 
 export function GenerateVoice(arg1:string):Promise<void>;
+
+export function ImportMedia(arg1:string,arg2:string,arg3:Array<string>):Promise<gui.EditResult>;
 
 export function ImportNarration(arg1:string):Promise<void>;
 
@@ -30,6 +38,8 @@ export function MediaBase():Promise<string>;
 
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 
+export function PickMedia(arg1:string,arg2:string):Promise<gui.EditResult>;
+
 export function PickProject():Promise<gui.ProjectInfo>;
 
 export function PickSaveFolder():Promise<gui.Settings>;
@@ -37,6 +47,8 @@ export function PickSaveFolder():Promise<gui.Settings>;
 export function PreviewDoc(arg1:string):Promise<string>;
 
 export function RecentProjects():Promise<Array<gui.ProjectInfo>>;
+
+export function RestoreAtRevision(arg1:string,arg2:string,arg3:string):Promise<gui.EditResult>;
 
 export function RestorePlan(arg1:string,arg2:string):Promise<gui.EditResult>;
 

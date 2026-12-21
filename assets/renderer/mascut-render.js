@@ -1055,9 +1055,12 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			faces.push(face);
 		}
 		const views = [];
+		const shots = [];
+		const overlays = [];
 		const build = (cls, html, start, end, fill, t0) => {
 			const el = document.createElement("div");
 			el.className = cls;
+			el.style.visibility = "hidden";
 			el.innerHTML = html;
 			root.append(el);
 			const view = {
@@ -1069,6 +1072,10 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			};
 			fill(view);
 			for (const v of el.querySelectorAll("video")) {
+				if (!exporting) {
+					v.preload = "metadata";
+					v.addEventListener("error", () => opts.onError?.("A preview clip could not play. Check the media file and codec."));
+				}
 				if ("loop" in v.dataset) v.loop = true;
 				view.videos.push({
 					el: v,
@@ -1079,6 +1086,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				});
 			}
 			views.push(view);
+			(cls === "shot" ? shots : overlays).push(view);
 			return view;
 		};
 		let seed = 1;
@@ -1128,6 +1136,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			for (const ln of doc.captions.lines) {
 				const el = document.createElement("div");
 				el.className = "line";
+				el.style.visibility = "hidden";
 				el.innerHTML = ln.words.map((w) => `<span class="w">${esc(w.text)}</span>`).join(" ");
 				band.append(el);
 				capLines.push({
@@ -1144,11 +1153,23 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		if (!exporting && doc.narration) {
 			narration = new Audio(url(doc.narration));
 			narration.preload = "auto";
+			narration.volume = doc.narrationGain ?? 1;
+			narration.addEventListener("error", () => opts.onError?.("Narration could not play. Try importing the recording again."));
 		}
+		const music = !exporting && doc.music ? new Audio(url(doc.music)) : null;
+		if (music) {
+			music.loop = true;
+			music.volume = doc.musicGain ?? .141254;
+			music.addEventListener("error", () => opts.onError?.("The background music could not play."));
+		}
+		const seekMusic = (t) => {
+			if (music && Number.isFinite(music.duration) && music.duration > 0) music.currentTime = t % music.duration;
+		};
+		music?.addEventListener("loadedmetadata", () => seekMusic(time));
 		const sfx = exporting ? [] : (doc.sfx ?? []).map((c) => {
 			const a = new Audio(url(c.url));
 			a.preload = "auto";
-			a.volume = .45;
+			a.volume = doc.effectsGain ?? .45;
 			return {
 				at: c.at,
 				a
@@ -1159,7 +1180,20 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		let raf = 0;
 		let clock0 = 0;
 		const last = doc.duration;
-		const isActive = (v, t) => t >= v.start && (t < v.end || v.end >= last && t <= v.end);
+		let activeViews = [];
+		let activeLine;
+		let activeWord = -1;
+		function at(entries, t, includeEnd = false) {
+			let lo = 0;
+			let hi = entries.length;
+			while (lo < hi) {
+				const mid = lo + hi >>> 1;
+				if (entries[mid].start <= t) lo = mid + 1;
+				else hi = mid;
+			}
+			const entry = entries[lo - 1];
+			return entry && (t < entry.end || includeEnd && entry.end === last && t === last) ? entry : void 0;
+		}
 		function draw(t) {
 			if (playing) {
 				for (const c of sfx) if (c.at > time && c.at <= t) {
@@ -1169,12 +1203,17 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}
 			time = t;
 			const waits = [];
-			for (const v of views) {
-				const on = isActive(v, t);
-				v.el.style.visibility = on ? "visible" : "hidden";
-				if (on) v.tl.seek(t - v.start, false);
+			const nextViews = [at(shots, t, true), at(overlays, t, true)].filter((v) => v !== void 0);
+			for (const v of activeViews) {
+				if (nextViews.includes(v)) continue;
+				v.el.style.visibility = "hidden";
+				for (const r of v.videos) if (!r.el.paused) r.el.pause();
+			}
+			for (const v of nextViews) {
+				if (!activeViews.includes(v)) v.el.style.visibility = "visible";
+				v.tl.seek(t - v.start, false);
 				for (const r of v.videos) {
-					if (!on || t < r.t0) {
+					if (t < r.t0) {
 						if (!r.el.paused) r.el.pause();
 						continue;
 					}
@@ -1187,25 +1226,35 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 						if (r.el.paused) {
 							r.el.currentTime = want;
 							r.el.play().catch(() => {});
-						} else if (Math.abs(r.el.currentTime - want) > .2) r.el.currentTime = want;
+						} else if (!r.el.seeking && Math.abs(r.el.currentTime - want) > .2) r.el.currentTime = want;
 					} else {
 						if (!r.el.paused) r.el.pause();
 						if (Math.abs(r.el.currentTime - want) > .01) r.el.currentTime = want;
 					}
 				}
 			}
+			activeViews = nextViews;
 			if (doc.captions) {
+				const line = at(capLines, t);
+				const word = line?.times.findIndex(([start, end]) => t >= start && t < end) ?? -1;
 				const st = doc.captions.style;
-				for (const ln of capLines) {
-					const on = t >= ln.start && t < ln.end;
-					ln.el.style.visibility = on ? "visible" : "hidden";
-					if (!on) continue;
-					ln.words.forEach((w, i) => {
-						const [s, e] = ln.times[i];
-						const active = t >= s && t < e;
-						w.style.color = active ? st.active : st.fill;
-						w.style.transform = active ? `scale(${st.activeScale})` : "none";
-					});
+				if (line !== activeLine || word !== activeWord) {
+					const previous = activeLine?.words[activeWord];
+					if (previous) {
+						previous.style.color = st.fill;
+						previous.style.transform = "none";
+					}
+					if (line !== activeLine) {
+						if (activeLine) activeLine.el.style.visibility = "hidden";
+						if (line) line.el.style.visibility = "visible";
+					}
+					const current = line?.words[word];
+					if (current) {
+						current.style.color = st.active;
+						current.style.transform = `scale(${st.activeScale})`;
+					}
+					activeLine = line;
+					activeWord = word;
 				}
 			}
 			player.onTime?.(t);
@@ -1214,7 +1263,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		function tick() {
 			if (!playing) return;
 			let t = (performance.now() - clock0) / 1e3;
-			if (narration && !narration.paused && narration.readyState >= 2 && Math.abs(narration.currentTime - t) > .15) narration.currentTime = t;
+			if (narration && !narration.paused && !narration.seeking && narration.readyState >= 2 && Math.abs(narration.currentTime - t) > .15) narration.currentTime = t;
 			if (t >= doc.duration) {
 				t = doc.duration;
 				draw(t);
@@ -1228,6 +1277,9 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			playing = false;
 			cancelAnimationFrame(raf);
 			narration?.pause();
+			music?.pause();
+			for (const c of sfx) c.a.pause();
+			player.onPlaying?.(false);
 			for (const v of views) for (const r of v.videos) r.el.pause();
 			draw(time);
 		}
@@ -1251,7 +1303,10 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			async seek(t) {
 				t = Math.max(0, Math.min(t, doc.duration));
 				if (narration) narration.currentTime = t;
+				seekMusic(t);
 				clock0 = performance.now() - t * 1e3;
+				for (const c of sfx) c.a.pause();
+				time = t;
 				const waits = draw(t);
 				if (exporting) {
 					await Promise.all(waits);
@@ -1263,10 +1318,13 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				if (time >= doc.duration) time = 0;
 				playing = true;
 				clock0 = performance.now() - time * 1e3;
+				seekMusic(time);
+				music?.play().catch(() => {});
 				if (narration) {
 					narration.currentTime = time;
 					narration.play().catch(() => {});
 				}
+				player.onPlaying?.(true);
 				raf = requestAnimationFrame(tick);
 			},
 			pause,
@@ -1301,6 +1359,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				playing = false;
 				cancelAnimationFrame(raf);
 				narration?.pause();
+				music?.pause();
+				for (const c of sfx) c.a.pause();
 				for (const v of views) {
 					v.tl.kill();
 					for (const r of v.videos) r.el.pause();
@@ -1314,9 +1374,15 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		return player;
 	}
 	function loaded(v) {
-		if (v.readyState >= 2) return Promise.resolve();
+		if (v.readyState >= 2 || v.error) return Promise.resolve();
 		return new Promise((res) => {
-			const done = () => res();
+			const done = () => {
+				clearTimeout(timer);
+				v.removeEventListener("loadeddata", done);
+				v.removeEventListener("error", done);
+				res();
+			};
+			const timer = setTimeout(done, 5e3);
 			v.addEventListener("loadeddata", done, { once: true });
 			v.addEventListener("error", done, { once: true });
 		});

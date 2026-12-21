@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -111,7 +112,7 @@ func Serve(out *compile.Output) (string, func(), error) {
 }
 
 // renderStudio exports the plan with Mascut's renderer.
-func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string, progress func(done, total int)) error {
+func renderStudio(ctx context.Context, pr *project.Project, pl *plan.Plan, final bool, outPath string, progress func(done, total int)) error {
 	out, doc, err := StudioBundle(pr, pl)
 	if err != nil {
 		return err
@@ -123,6 +124,7 @@ func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string
 	defer stop()
 	job := run.ExportJob{
 		URL: base + "index.html", Width: doc.Width, Height: doc.Height, FPS: doc.FPS,
+		NarrationGain: &doc.NarrationGain, MusicGain: &doc.MusicGain,
 		Duration: doc.Duration, Out: outPath, Final: final, Progress: progress, Project: pr.Dir,
 	}
 	if pl.Audio.Narration != "" {
@@ -139,7 +141,7 @@ func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string
 			return fmt.Errorf("music: %w", err)
 		}
 	}
-	return run.Export(job)
+	return run.ExportContext(ctx, job)
 }
 
 // sfxAudio writes the bundled sounds the document uses to the cache (ffmpeg
@@ -159,13 +161,12 @@ func sfxAudio(out *compile.Output, doc *studio.Doc) ([]run.AudioClip, error) {
 				return nil, err
 			}
 		}
-		clips = append(clips, run.AudioClip{File: file, At: c.At, Len: 2, Volume: SfxVolume})
+		if doc.EffectsGain > 0 {
+			clips = append(clips, run.AudioClip{File: file, At: c.At, Len: 2, Volume: doc.EffectsGain})
+		}
 	}
 	return clips, nil
 }
-
-// SfxVolume keeps effects under the voice (the files peak at -4.4 dBFS).
-const SfxVolume = 0.45
 
 // clipAudio lists the unmuted clips whose audio goes into the mix.
 func clipAudio(out *compile.Output, doc *studio.Doc, pl *plan.Plan) []run.AudioClip {

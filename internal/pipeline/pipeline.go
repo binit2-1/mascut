@@ -3,6 +3,7 @@
 package pipeline
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -138,6 +139,10 @@ func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force b
 // RenderWith is Render with a progress callback (frames done, total), used
 // by the desktop app. Credits are written next to the video.
 func RenderWith(pr *project.Project, pl *plan.Plan, quality, outPath string, force bool, progress func(done, total int)) (string, error) {
+	return RenderContext(context.Background(), pr, pl, quality, outPath, force, progress)
+}
+
+func RenderContext(ctx context.Context, pr *project.Project, pl *plan.Plan, quality, outPath string, force bool, progress func(done, total int)) (string, error) {
 	if Engine == "hyperframes" {
 		if err := Build(pr, pl, force); err != nil {
 			return "", err
@@ -150,16 +155,31 @@ func RenderWith(pr *project.Project, pl *plan.Plan, quality, outPath string, for
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return "", err
 	}
+	tmp, err := os.CreateTemp(filepath.Dir(outPath), ".mascut-export-*.mp4")
+	if err != nil {
+		return "", err
+	}
+	tempPath := tmp.Name()
+	defer os.Remove(tempPath)
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
 	if Engine == "hyperframes" {
 		q := "draft"
 		if quality == "final" {
 			q = "delivery"
 		}
-		if err := run.Hyperframes(pr.BuildDir(), "render", "--quality", q, "-o", outPath); err != nil {
+		if err := run.HyperframesContext(ctx, pr.BuildDir(), "render", "--quality", q, "-o", tempPath); err != nil {
 			return "", fmt.Errorf("render: %w", err)
 		}
-	} else if err := renderStudio(pr, pl, quality == "final", outPath, progress); err != nil {
+	} else if err := renderStudio(ctx, pr, pl, quality == "final", tempPath, progress); err != nil {
 		return "", fmt.Errorf("render: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tempPath, outPath); err != nil {
+		return "", err
 	}
 	credits := filepath.Join(filepath.Dir(outPath), strings.TrimSuffix(filepath.Base(outPath), filepath.Ext(outPath))+".credits.md")
 	if filepath.Dir(outPath) == pr.RendersDir() {

@@ -14,7 +14,7 @@ import {
   TextT,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { EventsOn, OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
 import Inspector from "../components/Inspector";
 import MediaBin from "../components/MediaBin";
 import Player, { type Transport } from "../components/Player";
@@ -23,6 +23,7 @@ import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan } from "../lib/api";
 import { copyOf, deletesFor, type EditInput, type Item, itemsOf, sameRef, useEditor } from "../lib/editor";
+import { Playhead } from "../lib/playhead";
 import type { Doc } from "../renderer";
 
 // The clipboard: copied items with their times relative to the first one.
@@ -36,16 +37,19 @@ type Props = {
 
 export default function EditorView({ project, formats, onChanged }: Props) {
   const ed = useEditor(project?.dir ?? null);
-  const [time, setTime] = useState(0);
+  const [playhead] = useState(() => new Playhead());
   const [playing, setPlaying] = useState(false);
   const transport = useRef<Transport | null>(null);
   const [voice, setVoice] = useState<gui.Voice | null>(null);
   const [exporting, setExporting] = useState<{ done: number; total: number } | null>(null);
+  const [quality, setQuality] = useState("final");
+  const [importing, setImporting] = useState(false);
+  const importingRef = useRef(false);
   const [result, setResult] = useState("");
   const [showSetup, setShowSetup] = useState(false);
-  const [side, setSide] = useState<"inspect" | "chat">("inspect");
-  const [binW, setBinW] = useSize("bin", 240, 160, 480);
-  const [sideW, setSideW] = useSize("side", 300, 220, 560);
+  const [side, setSide] = useState<"inspect" | "audio" | "chat">("inspect");
+  const [binW, setBinW] = useSize("bin", 220, 160, 480);
+  const [sideW, setSideW] = useSize("side", 272, 220, 560);
   const [tlH, setTlH] = useSize("timeline", 250, 140, 520);
   const [hidden, setHidden] = useState<Hidden>({ overlays: false, sfx: false, voice: false });
 
@@ -76,10 +80,45 @@ export default function EditorView({ project, formats, onChanged }: Props) {
 
   useEffect(() => EventsOn("export:progress", (p: { done: number; total: number }) => setExporting(p)), []);
 
+  const revision = ed.res?.revision;
+  const { accept, setError } = ed;
+  const importMedia = useCallback(
+    async (paths?: string[]) => {
+      if (!dir || !revision || importingRef.current) return;
+      importingRef.current = true;
+      setImporting(true);
+      try {
+        const saved = paths
+          ? await Api.ImportMedia(dir, revision, paths)
+          : await Api.PickMedia(dir, revision);
+        if (saved.revision) accept(saved);
+      } catch (err) {
+        setError(errorText(err));
+      } finally {
+        importingRef.current = false;
+        setImporting(false);
+      }
+    },
+    [dir, revision, accept, setError],
+  );
+  useEffect(() => {
+    OnFileDrop((_x, _y, paths) => {
+      if (paths.length) void importMedia(paths);
+    }, true);
+    return OnFileDropOff;
+  }, [importMedia]);
+
   const { apply, applyMany, undo, redo, selection, selected } = ed;
   const duration = ed.doc?.duration ?? 0;
   const fps = ed.doc?.fps ?? 30;
-  const seek = useCallback((t: number) => setTime(Math.max(0, Math.min(duration, t))), [duration]);
+  const seek = useCallback(
+    (t: number) => {
+      const next = Math.max(0, Math.min(duration, t));
+      playhead.set(next);
+      transport.current?.seek(next);
+    },
+    [duration, playhead],
+  );
 
   const selectedItems = useCallback(
     () => items.filter((it) => selected.some((r) => sameRef(r, it.ref))),
@@ -115,6 +154,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const time = playhead.time;
       const k = e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
       const sel = selectedItems();
@@ -183,7 +223,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
     selected,
     selectedItems,
     items,
-    time,
+    playhead,
     fps,
     duration,
     seek,
@@ -212,7 +252,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
     setResult("");
     setExporting({ done: 0, total: 1 });
     try {
-      setResult(await Api.Export(dir));
+      setResult(await Api.ExportVideo(dir, quality));
     } catch (e) {
       const msg = errorText(e);
       if (!/export cancelled/.test(msg)) ed.setError(msg);
@@ -224,7 +264,9 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   return (
     <div className="editor">
       <div className="editor-bar">
-        <strong className="title">{project.title}</strong>
+        <strong className="title" title={project.title}>
+          {project.title}
+        </strong>
         <select value={project.format} onChange={(e) => changeFormat(e.target.value)} aria-label="Video size">
           {formats.map((f) => (
             <option key={f.id} value={f.id}>
@@ -261,8 +303,8 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           onClick={() =>
             apply({
               op: "insert",
-              start: time,
-              end: time + 1.2,
+              start: playhead.time,
+              end: playhead.time + 1.2,
               visual: { type: "kinetic", text: "new text", font: "comic" },
             })
           }
@@ -277,8 +319,8 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           onClick={() =>
             apply({
               op: "insert",
-              start: time,
-              end: time + 1.5,
+              start: playhead.time,
+              end: playhead.time + 1.5,
               overlay: { type: "sticker", text: "sticker", style: "red" },
             })
           }
@@ -290,7 +332,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           className="btn"
           disabled={!ed.doc}
           title="Add a sound effect at the playhead"
-          onClick={() => apply({ op: "insert", start: time, sfx: { at: 0, sound: "whoosh" } })}
+          onClick={() => apply({ op: "insert", start: playhead.time, sfx: { at: 0, sound: "whoosh" } })}
         >
           <MusicNote size={16} /> Sound
         </button>
@@ -318,11 +360,20 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           <span className="export-progress">
             Exporting {Math.floor((exporting.done * 100) / Math.max(exporting.total, 1))}%
             <progress value={exporting.done} max={exporting.total} />
+            <button type="button" className="btn" onClick={() => Api.CancelExport()}>
+              Cancel
+            </button>
           </span>
         ) : (
-          <button type="button" className="btn primary" onClick={exportVideo} disabled={!ed.doc}>
-            <Export size={16} /> Export
-          </button>
+          <div className="export-actions">
+            <select aria-label="Export quality" value={quality} onChange={(e) => setQuality(e.target.value)}>
+              <option value="draft">Draft</option>
+              <option value="final">Final</option>
+            </select>
+            <button type="button" className="btn primary" onClick={exportVideo} disabled={!ed.doc}>
+              <Export size={16} /> Export
+            </button>
+          </div>
         )}
       </div>
       {ed.error && (
@@ -356,12 +407,21 @@ export default function EditorView({ project, formats, onChanged }: Props) {
             className="studio-top"
             style={{ gridTemplateColumns: `${binW}px 6px minmax(0, 1fr) 6px ${sideW}px` }}
           >
-            <MediaBin plan={ed.plan} time={time} onEdit={apply} />
+            <MediaBin
+              plan={ed.plan}
+              playhead={playhead}
+              onEdit={apply}
+              importing={importing}
+              onImport={() => void importMedia()}
+              onMusic={(id) => {
+                setSide("audio");
+                void apply({ op: "mix", field: "music", value: id });
+              }}
+            />
             <Splitter dir="x" size={binW} onSize={setBinW} />
             <Player
               doc={shown ?? ed.doc}
-              time={time}
-              onTime={setTime}
+              playhead={playhead}
               onPlaying={setPlaying}
               transport={transport}
               plan={ed.plan}
@@ -383,6 +443,14 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={side === "audio"}
+                  onClick={() => setSide("audio")}
+                >
+                  <MusicNote size={14} /> Audio
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={side === "chat"}
                   onClick={() => setSide("chat")}
                 >
@@ -394,9 +462,56 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                   plan={ed.plan}
                   selection={selection}
                   count={selected.length}
-                  time={time}
+                  playhead={playhead}
                   onEdit={apply}
                 />
+              ) : side === "audio" ? (
+                <div className="insp mixer">
+                  <label>
+                    Music
+                    <select
+                      value={ed.plan.audio?.music ?? ""}
+                      onChange={(e) => void apply({ op: "mix", field: "music", value: e.target.value })}
+                    >
+                      <option value="">No music</option>
+                      {Object.entries(ed.plan.assets ?? {})
+                        .filter(([, a]) => a.kind === "audio")
+                        .map(([id]) => (
+                          <option key={id} value={id}>
+                            {id}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {(
+                    [
+                      ["Narration", "narrationGain", 1],
+                      ["Music", "musicGain", 0.14],
+                      ["Effects", "effectsGain", 0.45],
+                    ] as const
+                  ).map(([label, field, fallback]) => (
+                    <label key={field}>
+                      {label} level (%)
+                      <input
+                        key={ed.plan?.audio?.[field] ?? fallback}
+                        type="number"
+                        min={0}
+                        max={100}
+                        defaultValue={Math.round((ed.plan?.audio?.[field] ?? fallback) * 100)}
+                        onBlur={(e) => {
+                          const value = e.target.valueAsNumber / 100;
+                          if (
+                            Number.isFinite(value) &&
+                            value >= 0 &&
+                            value <= 1 &&
+                            value !== Math.round((ed.plan?.audio?.[field] ?? fallback) * 100) / 100
+                          )
+                            void apply({ op: "mix", field, value });
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
               ) : (
                 <div className="insp empty-insp">
                   <p className="muted">
@@ -412,7 +527,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
             plan={ed.plan}
             items={items}
             duration={duration}
-            time={time}
+            playhead={playhead}
             voice={voice}
             issues={ed.issues}
             selection={selection}

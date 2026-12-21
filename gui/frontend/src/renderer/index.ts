@@ -59,6 +59,8 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
   }
 
   const views: View[] = [];
+  const shots: View[] = [];
+  const overlays: View[] = [];
   const build = (
     cls: string,
     html: string,
@@ -69,16 +71,24 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
   ) => {
     const el = document.createElement("div");
     el.className = cls;
+    el.style.visibility = "hidden";
     el.innerHTML = html;
     root.append(el);
     const tl = gsap.timeline({ paused: true });
     const view: View = { el, start, end, tl, videos: [] };
     fill(view);
     for (const v of el.querySelectorAll<HTMLVideoElement>("video")) {
+      if (!exporting) {
+        v.preload = "metadata";
+        v.addEventListener("error", () =>
+          opts.onError?.("A preview clip could not play. Check the media file and codec."),
+        );
+      }
       if ("loop" in v.dataset) v.loop = true;
       view.videos.push({ el: v, t0, from: Number(v.dataset.from ?? 0), loop: v.loop, unmuted: false });
     }
     views.push(view);
+    (cls === "shot" ? shots : overlays).push(view);
     return view;
   };
 
@@ -146,6 +156,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     for (const ln of doc.captions.lines) {
       const el = document.createElement("div");
       el.className = "line";
+      el.style.visibility = "hidden";
       el.innerHTML = ln.words.map((w) => `<span class="w">${esc(w.text)}</span>`).join(" ");
       band.append(el);
       capLines.push({
@@ -163,14 +174,30 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
   if (!exporting && doc.narration) {
     narration = new Audio(url(doc.narration));
     narration.preload = "auto";
+    narration.volume = doc.narrationGain ?? 1;
+    narration.addEventListener("error", () =>
+      opts.onError?.("Narration could not play. Try importing the recording again."),
+    );
   }
+  const music = !exporting && doc.music ? new Audio(url(doc.music)) : null;
+  if (music) {
+    music.loop = true;
+    music.volume = doc.musicGain ?? 0.141254;
+    music.addEventListener("error", () => opts.onError?.("The background music could not play."));
+  }
+  const seekMusic = (t: number) => {
+    if (music && Number.isFinite(music.duration) && music.duration > 0) {
+      music.currentTime = t % music.duration;
+    }
+  };
+  music?.addEventListener("loadedmetadata", () => seekMusic(time));
   // Sound effects play in the preview only; the exporter mixes them itself.
   const sfx = exporting
     ? []
     : (doc.sfx ?? []).map((c) => {
         const a = new Audio(url(c.url));
         a.preload = "auto";
-        a.volume = 0.45;
+        a.volume = doc.effectsGain ?? 0.45;
         return { at: c.at, a };
       });
 
@@ -180,9 +207,22 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
   let clock0 = 0; // performance.now() at t=0 when there is no narration
   const last = doc.duration;
 
-  const isActive = (v: View, t: number) => t >= v.start && (t < v.end || (v.end >= last && t <= v.end));
+  let activeViews: View[] = [];
+  let activeLine: (typeof capLines)[number] | undefined;
+  let activeWord = -1;
 
-  // draw updates the DOM for time t and returns the videos that must seek.
+  function at<T extends { start: number; end: number }>(entries: T[], t: number, includeEnd = false) {
+    let lo = 0;
+    let hi = entries.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (entries[mid].start <= t) lo = mid + 1;
+      else hi = mid;
+    }
+    const entry = entries[lo - 1];
+    return entry && (t < entry.end || (includeEnd && entry.end === last && t === last)) ? entry : undefined;
+  }
+
   function draw(t: number): Promise<void>[] {
     if (playing) {
       for (const c of sfx) {
@@ -194,12 +234,17 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     }
     time = t;
     const waits: Promise<void>[] = [];
-    for (const v of views) {
-      const on = isActive(v, t);
-      v.el.style.visibility = on ? "visible" : "hidden";
-      if (on) v.tl.seek(t - v.start, false);
+    const nextViews = [at(shots, t, true), at(overlays, t, true)].filter((v) => v !== undefined);
+    for (const v of activeViews) {
+      if (nextViews.includes(v)) continue;
+      v.el.style.visibility = "hidden";
+      for (const r of v.videos) if (!r.el.paused) r.el.pause();
+    }
+    for (const v of nextViews) {
+      if (!activeViews.includes(v)) v.el.style.visibility = "visible";
+      v.tl.seek(t - v.start, false);
       for (const r of v.videos) {
-        if (!on || t < r.t0) {
+        if (t < r.t0) {
           if (!r.el.paused) r.el.pause();
           continue;
         }
@@ -213,7 +258,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
           if (r.el.paused) {
             r.el.currentTime = want;
             void r.el.play().catch(() => {});
-          } else if (Math.abs(r.el.currentTime - want) > 0.2) {
+          } else if (!r.el.seeking && Math.abs(r.el.currentTime - want) > 0.2) {
             r.el.currentTime = want;
           }
         } else {
@@ -222,18 +267,28 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
         }
       }
     }
+    activeViews = nextViews;
     if (doc.captions) {
+      const line = at(capLines, t);
+      const word = line?.times.findIndex(([start, end]) => t >= start && t < end) ?? -1;
       const st = doc.captions.style;
-      for (const ln of capLines) {
-        const on = t >= ln.start && t < ln.end;
-        ln.el.style.visibility = on ? "visible" : "hidden";
-        if (!on) continue;
-        ln.words.forEach((w, i) => {
-          const [s, e] = ln.times[i];
-          const active = t >= s && t < e;
-          w.style.color = active ? st.active : st.fill;
-          w.style.transform = active ? `scale(${st.activeScale})` : "none";
-        });
+      if (line !== activeLine || word !== activeWord) {
+        const previous = activeLine?.words[activeWord];
+        if (previous) {
+          previous.style.color = st.fill;
+          previous.style.transform = "none";
+        }
+        if (line !== activeLine) {
+          if (activeLine) activeLine.el.style.visibility = "hidden";
+          if (line) line.el.style.visibility = "visible";
+        }
+        const current = line?.words[word];
+        if (current) {
+          current.style.color = st.active;
+          current.style.transform = `scale(${st.activeScale})`;
+        }
+        activeLine = line;
+        activeWord = word;
       }
     }
     player.onTime?.(t);
@@ -248,6 +303,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     if (
       narration &&
       !narration.paused &&
+      !narration.seeking &&
       narration.readyState >= 2 &&
       Math.abs(narration.currentTime - t) > 0.15
     ) {
@@ -267,6 +323,9 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     playing = false;
     cancelAnimationFrame(raf);
     narration?.pause();
+    music?.pause();
+    for (const c of sfx) c.a.pause();
+    player.onPlaying?.(false);
     for (const v of views) for (const r of v.videos) r.el.pause();
     draw(time);
   }
@@ -291,7 +350,10 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     async seek(t: number) {
       t = Math.max(0, Math.min(t, doc.duration));
       if (narration) narration.currentTime = t;
+      seekMusic(t);
       clock0 = performance.now() - t * 1000;
+      for (const c of sfx) c.a.pause();
+      time = t;
       const waits = draw(t);
       if (exporting) {
         await Promise.all(waits);
@@ -303,10 +365,13 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       if (time >= doc.duration) time = 0;
       playing = true;
       clock0 = performance.now() - time * 1000;
+      seekMusic(time);
+      void music?.play().catch(() => {});
       if (narration) {
         narration.currentTime = time;
         void narration.play().catch(() => {});
       }
+      player.onPlaying?.(true);
       raf = requestAnimationFrame(tick);
     },
     pause,
@@ -347,6 +412,8 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       playing = false;
       cancelAnimationFrame(raf);
       narration?.pause();
+      music?.pause();
+      for (const c of sfx) c.a.pause();
       for (const v of views) {
         v.tl.kill();
         for (const r of v.videos) r.el.pause();
@@ -361,9 +428,15 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
 }
 
 function loaded(v: HTMLVideoElement): Promise<void> {
-  if (v.readyState >= 2) return Promise.resolve();
+  if (v.readyState >= 2 || v.error) return Promise.resolve();
   return new Promise((res) => {
-    const done = () => res();
+    const done = () => {
+      clearTimeout(timer);
+      v.removeEventListener("loadeddata", done);
+      v.removeEventListener("error", done);
+      res();
+    };
+    const timer = setTimeout(done, 5000);
     v.addEventListener("loadeddata", done, { once: true });
     v.addEventListener("error", done, { once: true });
   });

@@ -33,6 +33,13 @@ export type PPlan = {
   title: string;
   format: string;
   beats: PBeat[];
+  audio?: {
+    narration?: string;
+    music?: string;
+    narrationGain?: number;
+    musicGain?: number;
+    effectsGain?: number;
+  };
   assets?: Record<string, { file: string; kind?: string; source?: string }>;
   [k: string]: unknown;
 };
@@ -156,7 +163,7 @@ export function deletesFor(refs: Ref[]): EditInput[] {
 }
 
 export type EditInput = {
-  op: "move" | "trim" | "split" | "delete" | "insert" | "set" | "edge" | "mark" | "unmark";
+  op: "move" | "trim" | "split" | "delete" | "insert" | "set" | "edge" | "mark" | "unmark" | "mix";
   ref?: Ref;
   start?: number;
   end?: number;
@@ -184,7 +191,7 @@ function toGo(e: EditInput): plan.Edit {
     overlay: e.overlay,
     sfx: e.sfx,
     field: e.field,
-    value: e.op === "set" || e.op === "mark" ? (e.value ?? null) : undefined,
+    value: e.op === "set" || e.op === "mark" || e.op === "mix" ? (e.value ?? null) : undefined,
   } as unknown as plan.Edit;
 }
 
@@ -240,14 +247,22 @@ export function useEditor(dir: string | null) {
   useEffect(() => EventsOn("plan:changed", (d: string) => d === dir && void load()), [dir, load]);
 
   // applyMany makes edits as one change (one undo step).
+  const accept = useCallback(
+    (r: gui.EditResult) => {
+      if (res && res.plan !== r.plan) {
+        undo.current = [...undo.current, res.plan].slice(-LIMIT);
+        redo.current = [];
+      }
+      take(r);
+    },
+    [res, take],
+  );
+
   const applyMany = useCallback(
     async (edits: EditInput[]) => {
       if (!dir || !res || edits.length === 0) return;
       try {
-        const r =
-          edits.length === 1
-            ? await Api.ApplyEdit(dir, toGo(edits[0]))
-            : await Api.ApplyEdits(dir, edits.map(toGo));
+        const r = await Api.ApplyAtRevision(dir, res.revision, edits.map(toGo));
         undo.current = [...undo.current, res.plan].slice(-LIMIT);
         redo.current = [];
         take(r);
@@ -267,7 +282,7 @@ export function useEditor(dir: string | null) {
       if (!dir || !res || from.current.length === 0) return;
       const snap = from.current[from.current.length - 1];
       try {
-        const r = await Api.RestorePlan(dir, snap);
+        const r = await Api.RestoreAtRevision(dir, res.revision, snap);
         from.current = from.current.slice(0, -1);
         to.current = [...to.current, res.plan];
         take(r, false);
@@ -298,6 +313,7 @@ export function useEditor(dir: string | null) {
     toggleSelect,
     apply,
     applyMany,
+    accept,
     load,
     undo: () => step(undo, redo),
     redo: () => step(redo, undo),

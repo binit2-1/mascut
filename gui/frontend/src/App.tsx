@@ -74,10 +74,10 @@ export default function App() {
   };
 
   return (
-    <div className="shell">
+    <div className={`shell ${tab === "editor" ? "shell-editor" : ""}`}>
       <nav className="sidebar" aria-label="Main">
         <div className="brand">
-          <FilmSlate size={20} weight="bold" /> Mascut
+          <FilmSlate size={20} weight="bold" /> <span>Mascut</span>
         </div>
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
@@ -85,9 +85,11 @@ export default function App() {
             type="button"
             className="nav"
             aria-current={tab === id ? "page" : undefined}
+            title={label}
+            aria-label={label}
             onClick={() => setTab(id)}
           >
-            <Icon size={16} weight={tab === id ? "bold" : "regular"} /> {label}
+            <Icon size={16} weight={tab === id ? "bold" : "regular"} /> <span>{label}</span>
           </button>
         ))}
         <div className="spacer" />
@@ -100,7 +102,9 @@ export default function App() {
         {tab === "projects" && settings && (
           <ProjectsView settings={settings} formats={formats} onSettings={setSettings} onOpen={open} />
         )}
-        {tab === "editor" && <EditorView project={project} formats={formats} onChanged={reload} />}
+        {tab === "editor" && (
+          <EditorView key={project?.dir} project={project} formats={formats} onChanged={reload} />
+        )}
         {tab === "captions" && <CaptionsView project={project} themes={themes} onSaved={reload} />}
         {tab === "settings" && settings && (
           <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />

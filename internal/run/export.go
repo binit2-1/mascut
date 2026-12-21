@@ -2,6 +2,7 @@ package run
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -51,7 +52,9 @@ type ExportJob struct {
 	Clips         []AudioClip
 	Music         string // optional bed: looped, -17 dB, ducked under the narration
 	Out           string
-	Project       string                // project folder, stored in the MP4 so opening the video finds its project
+	Project       string // project folder, stored in the MP4 so opening the video finds its project
+	NarrationGain *float64
+	MusicGain     *float64
 	Final         bool                  // slower, higher-quality encode
 	Workers       int                   // parallel browsers; 0 = automatic
 	Progress      func(done, total int) // optional
@@ -61,6 +64,10 @@ type ExportJob struct {
 // time, takes a screenshot and pipes it to ffmpeg, which encodes H.264 and
 // mixes the audio.
 func Export(j ExportJob) error {
+	return ExportContext(context.Background(), j)
+}
+
+func ExportContext(ctx context.Context, j ExportJob) error {
 	if err := Need("ffmpeg", "install ffmpeg (dnf install ffmpeg)"); err != nil {
 		return err
 	}
@@ -82,6 +89,9 @@ func Export(j ExportJob) error {
 	stop := make(chan struct{})
 	var once sync.Once
 	abort := func() { once.Do(func() { close(stop) }) }
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(ctx, abort)()
 	var wg sync.WaitGroup
 	for w := range workers {
 		chans[w] = make(chan []byte, 4)
@@ -89,14 +99,14 @@ func Export(j ExportJob) error {
 		go func(w int) {
 			defer wg.Done()
 			defer close(chans[w])
-			if err := exportWorker(j, w, workers, total, quality, chans[w], stop); err != nil {
+			if err := exportWorker(ctx, j, w, workers, total, quality, chans[w], stop); err != nil {
 				errs <- err
 				abort()
 			}
 		}(w)
 	}
 
-	cmd := exec.Command("ffmpeg", ffmpegArgs(j)...)
+	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegArgs(j)...)
 	if Verbose {
 		fmt.Fprintln(os.Stderr, "$", cmd.String())
 	}
@@ -121,7 +131,7 @@ func Export(j ExportJob) error {
 			break
 		}
 		if _, err := stdin.Write(frame); err != nil {
-			werr = fmt.Errorf("frame %d: %w (ffmpeg: %s)", f, err, strings.TrimSpace(stderr.String()))
+			werr = fmt.Errorf("write frame %d: %w", f, err)
 			break
 		}
 		if j.Progress != nil {
@@ -134,6 +144,9 @@ func Export(j ExportJob) error {
 	stdin.Close()
 	wg.Wait()
 	ferr := cmd.Wait()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	select {
 	case err := <-errs:
 		return err
@@ -149,12 +162,13 @@ func Export(j ExportJob) error {
 }
 
 // exportWorker renders frames w, w+n, w+2n, ... into out.
-func exportWorker(j ExportJob, w, n, total, quality int, out chan<- []byte, stop <-chan struct{}) error {
-	c, err := StartChrome(j.Width, j.Height)
+func exportWorker(ctx context.Context, j ExportJob, w, n, total, quality int, out chan<- []byte, stop <-chan struct{}) error {
+	c, err := StartChromeContext(ctx, j.Width, j.Height)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
+	defer context.AfterFunc(ctx, func() { _ = c.conn.Close() })()
 	if err := c.Navigate(j.URL); err != nil {
 		return err
 	}
@@ -210,7 +224,11 @@ func ffmpegArgs(j ExportJob) []string {
 	var srcs []src
 	if j.Narration != "" {
 		a = append(a, "-i", j.Narration)
-		srcs = append(srcs, src{0, 1})
+		gain := 1.0
+		if j.NarrationGain != nil {
+			gain = *j.NarrationGain
+		}
+		srcs = append(srcs, src{0, gain})
 	}
 	for _, cl := range j.Clips {
 		a = append(a, "-ss", num(cl.From), "-t", num(cl.Len), "-i", cl.File)
@@ -220,12 +238,12 @@ func ffmpegArgs(j ExportJob) []string {
 	if j.Final {
 		preset, crf = "slow", "18"
 	}
-	a = append(a, "-map", "0:v")
 	music := -1
 	if j.Music != "" {
 		a = append(a, "-stream_loop", "-1", "-i", j.Music)
 		music = len(srcs) + 1
 	}
+	a = append(a, "-map", "0:v")
 	if len(srcs) > 0 || music > 0 {
 		var f []string
 		var labels string
@@ -233,10 +251,15 @@ func ffmpegArgs(j ExportJob) []string {
 		for i, s := range srcs {
 			ms := int(math.Round(s.at * 1000))
 			in := fmt.Sprintf("[%d:a]", i+1)
-			if i == 0 && j.Narration != "" && music > 0 {
+			if i == 0 && j.Narration != "" && music > 0 && s.vol > 0 {
 				// The voice feeds the mix and the ducking side-chain.
+				if s.vol != 1 {
+					f = append(f, fmt.Sprintf("%svolume=%s[voicegain]", in, num(s.vol)))
+					in = "[voicegain]"
+				}
 				f = append(f, fmt.Sprintf("%sasplit=2[voice][key]", in))
 				in = "[voice]"
+				s.vol = 1
 			}
 			f = append(f, fmt.Sprintf("%sadelay=delays=%d:all=1,volume=%s[a%d]", in, ms, num(s.vol), i))
 			labels += fmt.Sprintf("[a%d]", i)
@@ -244,7 +267,10 @@ func ffmpegArgs(j ExportJob) []string {
 		}
 		if music > 0 {
 			bed := fmt.Sprintf("[%d:a]volume=-17dB", music)
-			if j.Narration != "" {
+			if j.MusicGain != nil {
+				bed = fmt.Sprintf("[%d:a]volume=%s", music, num(*j.MusicGain))
+			}
+			if j.Narration != "" && srcs[0].vol > 0 {
 				f = append(f, bed+"[bed]", "[bed][key]sidechaincompress=threshold=0.05:ratio=6:attack=15:release=250[mus]")
 			} else {
 				f = append(f, bed+"[mus]")

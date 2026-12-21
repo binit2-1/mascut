@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -16,8 +18,10 @@ import (
 // internal/gui, so all logic is shared with the CLI and unit-tested there.
 // Only the native dialogs and events live here.
 type App struct {
-	ctx context.Context
-	svc *gui.Service
+	ctx          context.Context
+	svc          *gui.Service
+	exportMu     sync.Mutex
+	exportCancel context.CancelFunc
 }
 
 func NewApp() *App { return &App{svc: gui.New()} }
@@ -43,6 +47,26 @@ func (a *App) ApplyEdits(dir string, edits []plan.Edit) (gui.EditResult, error) 
 }
 func (a *App) RestorePlan(dir, planJSON string) (gui.EditResult, error) {
 	return a.svc.RestorePlan(dir, planJSON)
+}
+func (a *App) ApplyAtRevision(dir, revision string, edits []plan.Edit) (gui.EditResult, error) {
+	return a.svc.ApplyAtRevision(dir, revision, edits)
+}
+func (a *App) RestoreAtRevision(dir, revision, planJSON string) (gui.EditResult, error) {
+	return a.svc.RestoreAtRevision(dir, revision, planJSON)
+}
+func (a *App) PickMedia(dir, revision string) (gui.EditResult, error) {
+	files, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Import project media",
+		Filters: []runtime.FileFilter{{DisplayName: "Images, video and audio", Pattern: "*.png;*.jpg;*.jpeg;*.webp;*.svg;*.gif;*.mp4;*.mov;*.m4v;*.webm;*.mp3;*.wav;*.m4a;*.ogg;*.flac"}},
+	})
+	if err != nil {
+		return gui.EditResult{}, err
+	}
+	return a.ImportMedia(dir, revision, files)
+}
+
+func (a *App) ImportMedia(dir, revision string, files []string) (gui.EditResult, error) {
+	return a.svc.ImportMedia(dir, revision, files)
 }
 func (a *App) MediaBase() (string, error)          { return a.svc.MediaBase() }
 func (a *App) Voice(dir string) (gui.Voice, error) { return a.svc.Voice(dir) }
@@ -107,6 +131,33 @@ func (a *App) ClearSaveFolder() (gui.Settings, error) {
 // Export renders the project. Without a default save folder it asks where
 // to save first. Progress is sent as "export:progress" events {done, total}.
 func (a *App) Export(dir string) (string, error) {
+	return a.ExportVideo(dir, "final")
+}
+
+func (a *App) CancelExport() {
+	a.exportMu.Lock()
+	defer a.exportMu.Unlock()
+	if a.exportCancel != nil {
+		a.exportCancel()
+	}
+}
+
+func (a *App) ExportVideo(dir, quality string) (string, error) {
+	a.exportMu.Lock()
+	if a.exportCancel != nil {
+		a.exportMu.Unlock()
+		return "", fmt.Errorf("an export is already running")
+	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.exportCancel = cancel
+	a.exportMu.Unlock()
+	defer func() {
+		cancel()
+		a.exportMu.Lock()
+		a.exportCancel = nil
+		a.exportMu.Unlock()
+	}()
+
 	out, err := a.svc.ExportPath(dir)
 	if err != nil {
 		return "", err
@@ -128,9 +179,13 @@ func (a *App) Export(dir string) (string, error) {
 			out += ".mp4"
 		}
 	}
-	return a.svc.Export(dir, out, func(done, total int) {
+	path, err := a.svc.ExportContext(ctx, dir, out, quality, func(done, total int) {
 		runtime.EventsEmit(a.ctx, "export:progress", map[string]int{"done": done, "total": total})
 	})
+	if errors.Is(err, context.Canceled) {
+		return "", fmt.Errorf("export cancelled")
+	}
+	return path, err
 }
 
 // RevealFile opens the folder containing path in the file manager.

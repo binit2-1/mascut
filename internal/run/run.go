@@ -5,6 +5,7 @@ package run
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -22,8 +23,12 @@ var Verbose = os.Getenv("MASCUT_VERBOSE") != ""
 // Hyperframes runs `npx hyperframes@<pinned> args...` in dir with telemetry
 // disabled, streaming output to the terminal.
 func Hyperframes(dir string, args ...string) error {
+	return HyperframesContext(context.Background(), dir, args...)
+}
+
+func HyperframesContext(ctx context.Context, dir string, args ...string) error {
 	full := append([]string{"-y", "hyperframes@" + HyperframesVersion}, args...)
-	cmd := exec.Command("npx", full...)
+	cmd := exec.CommandContext(ctx, "npx", full...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HYPERFRAMES_NO_TELEMETRY=1", "DO_NOT_TRACK=1", "_ZO_DOCTOR=0")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

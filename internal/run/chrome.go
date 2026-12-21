@@ -2,6 +2,7 @@ package run
 
 import (
 	"bufio"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -46,6 +47,10 @@ var devtoolsRe = regexp.MustCompile(`DevTools listening on (ws://[^\s]+)`)
 
 // StartChrome launches a headless browser with a w×h viewport.
 func StartChrome(w, h int) (*Chrome, error) {
+	return StartChromeContext(context.Background(), w, h)
+}
+
+func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 	bin, err := FindChrome()
 	if err != nil {
 		return nil, err
@@ -54,7 +59,7 @@ func StartChrome(w, h int) (*Chrome, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(bin,
+	cmd := exec.CommandContext(ctx, bin,
 		"--headless=new", "--remote-debugging-port=0", "--user-data-dir="+dir,
 		"--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
 		"--autoplay-policy=no-user-gesture-required", "--force-device-scale-factor=1",
@@ -85,16 +90,19 @@ func StartChrome(w, h int) (*Chrome, error) {
 	var browserURL string
 	select {
 	case browserURL = <-wsURL:
+	case <-ctx.Done():
+		c.Close()
+		return nil, ctx.Err()
 	case <-time.After(20 * time.Second):
 		c.Close()
 		return nil, fmt.Errorf("chrome did not start within 20 s")
 	}
-	pageURL, err := firstPage(browserURL)
+	pageURL, err := firstPage(ctx, browserURL)
 	if err != nil {
 		c.Close()
 		return nil, err
 	}
-	c.conn, _, err = websocket.DefaultDialer.Dial(pageURL, nil)
+	c.conn, _, err = websocket.DefaultDialer.DialContext(ctx, pageURL, nil)
 	if err != nil {
 		c.Close()
 		return nil, fmt.Errorf("connect to chrome: %w", err)
@@ -111,11 +119,15 @@ func StartChrome(w, h int) (*Chrome, error) {
 
 // firstPage finds the page target's websocket URL from the browser's
 // /json/list endpoint.
-func firstPage(browserURL string) (string, error) {
+func firstPage(ctx context.Context, browserURL string) (string, error) {
 	host := strings.TrimPrefix(browserURL, "ws://")
 	host = host[:strings.Index(host, "/")]
 	for range 50 {
-		resp, err := http.Get("http://" + host + "/json/list")
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+host+"/json/list", nil)
+		if err != nil {
+			return "", err
+		}
+		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
 			var targets []struct {
 				Type, WebSocketDebuggerURL string
@@ -128,7 +140,11 @@ func firstPage(browserURL string) (string, error) {
 				}
 			}
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 	return "", fmt.Errorf("chrome has no page target")
 }

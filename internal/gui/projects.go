@@ -1,9 +1,11 @@
 package gui
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,6 +140,16 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	for id, asset := range pl.Assets {
+		src := asset.File
+		if !filepath.IsAbs(src) {
+			src = pr.Abs(src)
+		}
+		switch strings.ToLower(filepath.Ext(src)) {
+		case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif":
+			out.Copies["assets/bin/"+url.PathEscape(id)] = src
+		}
+	}
 	s.preview.mu.Lock()
 	s.preview.out = out
 	s.preview.mu.Unlock()
@@ -183,6 +195,13 @@ func (s *Service) ExportPath(dir string) (string, error) {
 // Export validates the plan and renders it to out. Validation errors stop
 // it; unverified media (e.g. Giphy) is allowed, as in a draft render.
 func (s *Service) Export(dir, out string, progress func(done, total int)) (string, error) {
+	return s.ExportContext(context.Background(), dir, out, "final", progress)
+}
+
+func (s *Service) ExportContext(ctx context.Context, dir, out, quality string, progress func(done, total int)) (string, error) {
+	if quality != "draft" && quality != "final" {
+		return "", fmt.Errorf("choose Draft or Final quality")
+	}
 	pr, err := project.Open(dir)
 	if err != nil {
 		return "", err
@@ -200,7 +219,7 @@ func (s *Service) Export(dir, out string, progress func(done, total int)) (strin
 	if len(errs) > 0 {
 		return "", fmt.Errorf("fix these first:\n%s", strings.Join(errs, "\n"))
 	}
-	return pipeline.RenderWith(pr, pl, "final", out, false, progress)
+	return pipeline.RenderContext(ctx, pr, pl, quality, out, false, progress)
 }
 
 // Slug turns a title into a folder or file name.

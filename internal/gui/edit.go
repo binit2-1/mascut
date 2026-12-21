@@ -18,10 +18,11 @@ import (
 
 // EditResult is what the editor needs after any change to plan.json.
 type EditResult struct {
-	Doc    string           `json:"doc"`  // render document (JSON) for the preview
-	Plan   string           `json:"plan"` // plan.json as saved, for undo
-	Ref    plan.Ref         `json:"ref"`  // where the edited item is now
-	Issues []validate.Issue `json:"issues"`
+	Revision string           `json:"revision"`
+	Doc      string           `json:"doc"`  // render document (JSON) for the preview
+	Plan     string           `json:"plan"` // plan.json as saved, for undo
+	Ref      plan.Ref         `json:"ref"`  // where the edited item is now
+	Issues   []validate.Issue `json:"issues"`
 }
 
 // LoadEditor returns the current plan, preview doc and validator issues.
@@ -33,52 +34,74 @@ func (s *Service) LoadEditor(dir string) (EditResult, error) {
 	return s.result(pr, pl, plan.Ref{})
 }
 
-// ApplyEdit makes one hand edit, saves plan.json and returns the new state.
-// An edit that would leave the video unbuildable is not saved.
+// ApplyEdit saves a single edit.
 func (s *Service) ApplyEdit(dir string, e plan.Edit) (EditResult, error) {
-	pr, pl, err := openPlan(dir)
-	if err != nil {
-		return EditResult{}, err
-	}
-	ref, err := pl.Apply(e)
-	if err != nil {
-		return EditResult{}, err
-	}
-	return s.commit(pr, pl, ref)
+	return s.ApplyEdits(dir, []plan.Edit{e})
 }
 
-// ApplyEdits makes several edits as one change (one undo step): multi-select
-// delete, paste, duplicate. Nothing is saved if any of them fails.
 func (s *Service) ApplyEdits(dir string, edits []plan.Edit) (EditResult, error) {
-	pr, pl, err := openPlan(dir)
-	if err != nil {
-		return EditResult{}, err
-	}
-	refs, err := pl.ApplyAll(edits)
-	if err != nil {
-		return EditResult{}, err
-	}
-	ref := plan.Ref{}
-	if len(refs) > 0 {
-		ref = refs[len(refs)-1]
-	}
-	return s.commit(pr, pl, ref)
+	return s.ApplyAtRevision(dir, "", edits)
 }
 
-// RestorePlan saves a whole plan (undo and redo send an earlier snapshot).
+// ApplyAtRevision rejects edits prepared against an older project revision.
+func (s *Service) ApplyAtRevision(dir, revision string, edits []plan.Edit) (EditResult, error) {
+	return s.changePlan(dir, revision, func(pl *plan.Plan) (plan.Ref, error) {
+		refs, err := pl.ApplyAll(edits)
+		if len(refs) == 0 {
+			return plan.Ref{}, err
+		}
+		return refs[len(refs)-1], err
+	})
+}
+
 func (s *Service) RestorePlan(dir, planJSON string) (EditResult, error) {
+	return s.RestoreAtRevision(dir, "", planJSON)
+}
+
+func (s *Service) RestoreAtRevision(dir, revision, planJSON string) (EditResult, error) {
+	return s.changePlan(dir, revision, func(pl *plan.Plan) (plan.Ref, error) {
+		var restored plan.Plan
+		d := json.NewDecoder(bytes.NewReader([]byte(planJSON)))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&restored); err != nil {
+			return plan.Ref{}, fmt.Errorf("plan: %w", err)
+		}
+		*pl = restored
+		return plan.Ref{}, nil
+	})
+}
+
+func (s *Service) changePlan(dir, revision string, change func(*plan.Plan) (plan.Ref, error)) (EditResult, error) {
 	pr, err := project.Open(dir)
 	if err != nil {
 		return EditResult{}, err
 	}
-	var pl plan.Plan
-	d := json.NewDecoder(bytes.NewReader([]byte(planJSON)))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&pl); err != nil {
-		return EditResult{}, fmt.Errorf("plan: %w", err)
-	}
-	return s.commit(pr, &pl, plan.Ref{})
+	var res EditResult
+	err = pr.WithPlanLock(func() error {
+		pl, err := pr.Plan()
+		if err != nil {
+			return err
+		}
+		if revision != "" {
+			raw, err := json.MarshalIndent(pl, "", "  ")
+			if err != nil {
+				return err
+			}
+			if planRevision(raw) != revision {
+				return fmt.Errorf("the project changed since this edit was prepared. Reload the plan and try again")
+			}
+		}
+		ref, err := change(pl)
+		if err != nil {
+			return err
+		}
+		res, err = s.commit(pr, pl, ref)
+		return err
+	})
+	return res, err
 }
+
+func planRevision(raw []byte) string { return fmt.Sprintf("%x", sha256.Sum256(raw)) }
 
 func (s *Service) commit(pr *project.Project, pl *plan.Plan, ref plan.Ref) (EditResult, error) {
 	res, err := s.result(pr, pl, ref)
@@ -97,7 +120,7 @@ func (s *Service) result(pr *project.Project, pl *plan.Plan, ref plan.Ref) (Edit
 	if err != nil {
 		return EditResult{}, err
 	}
-	res := EditResult{Plan: string(raw), Ref: ref, Issues: validate.Check(pl, validate.Defaults())}
+	res := EditResult{Revision: planRevision(raw), Plan: string(raw), Ref: ref, Issues: validate.Check(pl, validate.Defaults())}
 	if res.Issues == nil {
 		res.Issues = []validate.Issue{}
 	}

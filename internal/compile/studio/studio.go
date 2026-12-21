@@ -33,6 +33,9 @@ const DocVersion = 2
 // FPS is the export frame rate.
 const FPS = 30
 
+const DefaultMusicGain = 0.141254
+const DefaultEffectsGain = 0.45
+
 // Input is everything the compiler needs. ProjectDir resolves relative paths.
 type Input struct {
 	Plan       *plan.Plan
@@ -46,19 +49,23 @@ type Input struct {
 
 // Doc is the render document. Field names match renderer/types.ts.
 type Doc struct {
-	Version   int               `json:"version"`
-	Title     string            `json:"title"`
-	Width     int               `json:"width"`
-	Height    int               `json:"height"`
-	FPS       int               `json:"fps"`
-	Duration  float64           `json:"duration"`
-	Colors    map[string]string `json:"colors"`
-	Fonts     map[string]Font   `json:"fonts"` // display, body, mono
-	Captions  *Captions         `json:"captions"`
-	Beats     []plan.Beat       `json:"beats"`
-	Media     map[string]Media  `json:"media"`
-	Narration string            `json:"narration"`
-	Sfx       []Cue             `json:"sfx"`
+	Version       int               `json:"version"`
+	Title         string            `json:"title"`
+	Width         int               `json:"width"`
+	Height        int               `json:"height"`
+	FPS           int               `json:"fps"`
+	Duration      float64           `json:"duration"`
+	Colors        map[string]string `json:"colors"`
+	Fonts         map[string]Font   `json:"fonts"` // display, body, mono
+	Captions      *Captions         `json:"captions"`
+	Beats         []plan.Beat       `json:"beats"`
+	Media         map[string]Media  `json:"media"`
+	Narration     string            `json:"narration"`
+	Music         string            `json:"music,omitempty"`
+	NarrationGain float64           `json:"narrationGain"`
+	MusicGain     float64           `json:"musicGain"`
+	EffectsGain   float64           `json:"effectsGain"`
+	Sfx           []Cue             `json:"sfx"`
 }
 
 // Cue is a sound effect at an absolute time. URL is the bundled file in the
@@ -163,7 +170,10 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 	w, h := p.Size()
 	doc := &Doc{
 		Version: DocVersion, Title: p.Title, Width: w, Height: h, FPS: FPS,
-		Duration: p.Duration(), Colors: map[string]string{}, Beats: p.Beats, Media: map[string]Media{},
+		NarrationGain: plan.Gain(p.Audio.NarrationGain, 1),
+		MusicGain:     plan.Gain(p.Audio.MusicGain, DefaultMusicGain),
+		EffectsGain:   plan.Gain(p.Audio.EffectsGain, DefaultEffectsGain),
+		Duration:      p.Duration(), Colors: map[string]string{}, Beats: p.Beats, Media: map[string]Media{},
 	}
 	for _, k := range theme.Required {
 		doc.Colors[k] = in.Theme.Colors[k]
@@ -197,6 +207,17 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 			gif := a.Kind == "gif" || a.Source == "giphy" || strings.EqualFold(filepath.Ext(a.File), ".gif")
 			doc.Media[id] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video"}
 		}
+	}
+	if p.Audio.Music != "" {
+		if in.AssetFile == nil {
+			return nil, nil, fmt.Errorf("music: no asset library available")
+		}
+		src, err := in.AssetFile(p.Audio.Music)
+		if err != nil {
+			return nil, nil, fmt.Errorf("music: %w", err)
+		}
+		doc.Music = "assets/music" + strings.ToLower(filepath.Ext(src))
+		out.Copies[doc.Music] = src
 	}
 	doc.Sfx = Cues(p)
 	for _, c := range doc.Sfx {

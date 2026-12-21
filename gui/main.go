@@ -22,11 +22,12 @@ func main() {
 	app := NewApp()
 	r, g, b := app.svc.Background()
 	err := wails.Run(&options.App{
-		Title:     "Mascut",
-		Width:     1100,
-		Height:    720,
-		MinWidth:  860,
-		MinHeight: 560,
+		Title:       "Mascut",
+		Width:       1100,
+		Height:      720,
+		MinWidth:    860,
+		MinHeight:   560,
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 			// /studio/... is the editor's preview bundle, served by Go before

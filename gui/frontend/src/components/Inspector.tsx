@@ -3,6 +3,7 @@
 import { Play, Scissors, Trash } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { type EditInput, lookup, type PPlan, type Ref } from "../lib/editor";
+import type { Playhead } from "../lib/playhead";
 
 type Field =
   | { k: string; label: string; kind: "text" | "area" | "number" | "bool" | "json" | "asset" }
@@ -149,12 +150,12 @@ const beatFields: Field[] = [
 type Props = {
   plan: PPlan;
   selection: Ref | null;
-  time: number;
+  playhead: Playhead;
   count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
 };
 
-export default function Inspector({ plan, selection, time, count, onEdit }: Props) {
+export default function Inspector({ plan, selection, playhead, count, onEdit }: Props) {
   const obj = selection ? lookup(plan, selection) : null;
   if (!selection || !obj) {
     return (
@@ -209,7 +210,7 @@ export default function Inspector({ plan, selection, time, count, onEdit }: Prop
             className="btn icon"
             title="Cut at the playhead (Ctrl+K)"
             aria-label="Split"
-            onClick={() => onEdit({ op: "split", t: time })}
+            onClick={() => onEdit({ op: "split", t: playhead.time })}
           >
             <Scissors size={14} />
           </button>

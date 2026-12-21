@@ -1,6 +1,7 @@
 export namespace gui {
 	
 	export class EditResult {
+	    revision: string;
 	    doc: string;
 	    plan: string;
 	    ref: plan.Ref;
@@ -12,6 +13,7 @@ export namespace gui {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.revision = source["revision"];
 	        this.doc = source["doc"];
 	        this.plan = source["plan"];
 	        this.ref = this.convertValues(source["ref"], plan.Ref);
