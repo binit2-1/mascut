@@ -275,109 +275,113 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   return (
     <div className="editor">
       <div className="editor-bar">
-        <strong className="title" title={project.title}>
-          {project.title}
-        </strong>
-        <NativeSelect
-          value={project.format}
-          onChange={(e) => changeFormat(e.target.value)}
-          aria-label="Video size"
-        >
-          {formats.map((f) => (
-            <NativeSelectOption key={f.id} value={f.id}>
-              {f.name} · {f.for}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => void undo()}
-          disabled={!ed.canUndo}
-          title="Undo (Ctrl+Z)"
-          aria-label="Undo"
-        >
-          <ArrowUUpLeft size={16} />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => void redo()}
-          disabled={!ed.canRedo}
-          title="Redo (Ctrl+Shift+Z)"
-          aria-label="Redo"
-        >
-          <ArrowUUpRight size={16} />
-        </Button>
-        <Separator orientation="vertical" className="bar-sep" />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!ed.doc}
-          title="Add a big kinetic word at the playhead"
-          onClick={() =>
-            apply({
-              op: "insert",
-              start: playhead.time,
-              end: playhead.time + 1.2,
-              visual: { type: "kinetic", text: "new text", font: "comic" },
-            })
-          }
-        >
-          <TextT size={16} /> Text
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!ed.doc}
-          title="Add a sticker at the playhead"
-          onClick={() =>
-            apply({
-              op: "insert",
-              start: playhead.time,
-              end: playhead.time + 1.5,
-              overlay: { type: "sticker", text: "sticker", style: "red" },
-            })
-          }
-        >
-          <Sticker size={16} /> Sticker
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!ed.doc}
-          title="Add a sound effect at the playhead"
-          onClick={() => apply({ op: "insert", start: playhead.time, sfx: { at: 0, sound: "whoosh" } })}
-        >
-          <MusicNote size={16} /> Sound
-        </Button>
-        <Separator orientation="vertical" className="bar-sep" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => ed.load()}
-          title="Reload plan.json"
-          aria-label="Reload"
-        >
-          <ArrowClockwise size={16} />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-pressed={showSetup || empty}
-          disabled={empty}
-          onClick={() => setShowSetup((v) => !v)}
-        >
-          <Notepad size={16} /> Script & voice
-        </Button>
-        <div className="spacer" />
+        <div className="editor-title">
+          <h1 className="title" title={project.title}>
+            {project.title}
+          </h1>
+          <NativeSelect
+            size="sm"
+            value={project.format}
+            onChange={(e) => changeFormat(e.target.value)}
+            aria-label="Video size"
+          >
+            {formats.map((f) => (
+              <NativeSelectOption key={f.id} value={f.id}>
+                {f.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <fieldset className="editor-tools" aria-label="Edit tools">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => void undo()}
+            disabled={!ed.canUndo}
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+          >
+            <ArrowUUpLeft size={16} />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => void redo()}
+            disabled={!ed.canRedo}
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo"
+          >
+            <ArrowUUpRight size={16} />
+          </Button>
+          <Separator orientation="vertical" className="bar-sep" />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!ed.doc}
+            title="Add a big kinetic word at the playhead"
+            onClick={() =>
+              apply({
+                op: "insert",
+                start: playhead.time,
+                end: playhead.time + 1.2,
+                visual: { type: "kinetic", text: "new text", font: "comic" },
+              })
+            }
+          >
+            <TextT size={16} /> Text
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!ed.doc}
+            title="Add a sticker at the playhead"
+            onClick={() =>
+              apply({
+                op: "insert",
+                start: playhead.time,
+                end: playhead.time + 1.5,
+                overlay: { type: "sticker", text: "sticker", style: "red" },
+              })
+            }
+          >
+            <Sticker size={16} /> Sticker
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!ed.doc}
+            title="Add a sound effect at the playhead"
+            onClick={() => apply({ op: "insert", start: playhead.time, sfx: { at: 0, sound: "whoosh" } })}
+          >
+            <MusicNote size={16} /> Sound
+          </Button>
+          <Separator orientation="vertical" className="bar-sep" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => ed.load()}
+            title="Reload plan.json"
+            aria-label="Reload"
+          >
+            <ArrowClockwise size={16} />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={showSetup || empty}
+            disabled={empty}
+            onClick={() => setShowSetup((v) => !v)}
+          >
+            <Notepad size={16} /> Script & voice
+          </Button>
+        </fieldset>
         {exporting ? (
           <div className="export-progress">
             Exporting {Math.floor((exporting.done * 100) / Math.max(exporting.total, 1))}%

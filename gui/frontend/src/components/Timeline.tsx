@@ -391,6 +391,7 @@ export default function Timeline(p: Props) {
   return (
     <div className="tl">
       <div className="tl-bar">
+        <h2 className="timeline-heading">Timeline</h2>
         <Button
           type="button"
           variant="ghost"

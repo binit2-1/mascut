@@ -1,4 +1,4 @@
-@layer theme, utilities;
+@layer theme, base, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./components";
@@ -36,4 +36,17 @@
 :root {
   --secondary: var(--surface);
   --foreground: var(--fg);
+}
+
+@layer base {
+  :where(
+    [data-slot="button"],
+    [data-slot="tabs-trigger"],
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="native-select"]
+  ) {
+    background-color: transparent;
+    color: inherit;
+  }
 }

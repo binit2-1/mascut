@@ -118,3 +118,9 @@
 - Projects, Editor, Captions, and Settings use shared shadcn/ui controls with the existing Geist typography and theme tokens. Inspector, Audio, and Agent use shadcn Tabs. Timeline right-click actions use a shadcn Context Menu.
 - The timeline ruler shows the horizontal double-arrow cursor and releases scrub state when the pointer is cancelled.
 - Passed `make check`, TypeScript, and the native Wails build. Chrome verified the cursor, two-way scrubbing, the Add Marker context action, and panel tabs. Native Fedora playback advanced and paused on the Rust demo.
+
+## Visible workspace redesign
+
+- Moved navigation to a shared top bar, redesigned the Projects landing page and recent cards, grouped the editor toolbar, and added framed panels with distinct workspace surfaces.
+- Reworked Captions as a two-column style-and-preview workspace and refreshed the theme gallery.
+- Inspected the rebuilt browser layout, then verified the two-way scrub, timeline context action, and panel tabs. `make check`, TypeScript, the Wails build, and native play and pause passed.

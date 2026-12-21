@@ -1,6 +1,6 @@
-/* Minimal, Zed-like chrome. Every colour is a semantic variable set from the
-   active theme (see lib/theme.ts); defaults are Catppuccin Mocha. */
+/* The desktop shell uses the active theme with neutral workspace surfaces. */
 :root {
+  color-scheme: dark;
   --bg: #1e1e2e;
   --bg-elevated: #181825;
   --surface: #313244;
@@ -17,7 +17,18 @@
   --font: "Geist Variable", system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, monospace;
   --radius: 6px;
+  --workspace: color-mix(in srgb, var(--bg) 42%, #0d1014);
+  --panel: color-mix(in srgb, var(--bg-elevated) 45%, #171a20);
+  --panel-raised: color-mix(in srgb, var(--surface) 46%, #242831);
+  --panel-line: color-mix(in srgb, var(--border) 70%, transparent);
   --speed: 140ms;
+}
+
+:root[data-theme="light"] {
+  --workspace: color-mix(in srgb, var(--bg) 56%, #edf0f4);
+  --panel: color-mix(in srgb, var(--bg-elevated) 57%, #fff);
+  --panel-raised: color-mix(in srgb, var(--surface) 65%, #f1f3f7);
+  --panel-line: color-mix(in srgb, var(--border) 50%, transparent);
 }
 
 * {
@@ -63,75 +74,90 @@ pre {
 
 .shell {
   display: grid;
-  grid-template-columns: 208px 1fr;
+  grid-template-rows: 54px minmax(0, 1fr);
   height: 100%;
+  background: var(--workspace);
 }
-.sidebar {
-  background: var(--bg-elevated);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  padding: 12px 8px;
-  gap: 2px;
+.workspace-header {
+  display: grid;
+  grid-template-columns: minmax(115px, 1fr) auto minmax(115px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--panel-line);
+  background: var(--panel);
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px 14px;
-  font-weight: 600;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
-.brand svg {
-  color: var(--accent);
+.brand-mark {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.nav {
-  justify-content: flex-start;
+.workspace-nav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--panel-line);
+  border-radius: 11px;
+  background: var(--workspace);
+}
+.workspace-nav .nav {
+  height: 32px;
+  gap: 7px;
+  padding-inline: 11px;
+  border-radius: 8px;
   color: var(--fg-muted);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background var(--speed),
-    color var(--speed);
 }
-.nav:hover {
-  background: var(--surface);
+.workspace-nav .nav:hover,
+.workspace-nav .nav[aria-current="page"] {
+  background: var(--panel-raised);
   color: var(--fg);
 }
-.nav[aria-current="page"] {
-  background: var(--surface);
-  color: var(--fg);
-}
-.nav[aria-current="page"] svg {
+.workspace-nav .nav[aria-current="page"] svg {
   color: var(--accent);
 }
-.sidebar .spacer {
-  flex: 1;
-}
 .project-chip {
-  padding: 8px;
-  border-top: 1px solid var(--border);
+  justify-self: end;
+  max-width: 100%;
   color: var(--fg-muted);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .main {
+  min-width: 0;
   overflow: auto;
-  padding: 28px 36px;
+  padding: clamp(22px, 4vw, 52px) clamp(22px, 6vw, 88px);
 }
-.main > header {
-  margin-bottom: 20px;
+.page-heading {
+  max-width: 1120px;
+  margin: 0 auto 24px;
+}
+.page-heading h1,
+.projects-welcome h1 {
+  margin-bottom: 8px;
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 680;
+  letter-spacing: -0.065em;
+  line-height: 1.05;
+}
+.page-heading p,
+.projects-welcome p {
+  margin-bottom: 0;
+  font-size: 14px;
 }
 
 :focus-visible {
@@ -437,48 +463,6 @@ textarea:not([data-slot]) {
 .new-project input {
   width: 320px;
 }
-.project-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.project-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 8px;
-}
-.project-list li + li {
-  border-top: 1px solid var(--border);
-}
-.project-row {
-  height: auto;
-  justify-content: stretch;
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(160px, 1.4fr) 1.2fr 0.8fr 2fr;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 12px;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  min-width: 0;
-}
-.project-row:hover {
-  background: var(--surface);
-}
-.project-row code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ---- Editor ----------------------------------------------------------- */
 .main.main-full {
   display: flex;
@@ -516,6 +500,7 @@ textarea:not([data-slot]) {
   flex: 1;
 }
 .export-progress {
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1134,55 +1119,101 @@ textarea:not([data-slot]) {
   background: var(--accent);
 }
 
+[data-slot="button"],
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="native-select"] {
+  font-family: inherit;
+}
+
 /* Editing workspace */
-.shell-editor {
-  grid-template-columns: 52px minmax(0, 1fr);
-}
-.shell-editor .sidebar {
-  align-items: center;
-  padding: 8px 6px;
-  gap: 6px;
-}
-.shell-editor .brand {
-  padding: 10px 0 14px;
-}
-.shell-editor .brand span,
-.shell-editor .nav span,
-.shell-editor .project-chip {
-  display: none;
-}
-.shell-editor .nav {
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-}
 .editor-bar {
-  min-height: 54px;
-  padding: 8px 14px;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) auto minmax(120px, 1fr);
+  gap: 12px;
+  min-height: 67px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--panel-line);
+  background: var(--workspace);
 }
-.editor-bar .title {
+.editor-title {
+  min-width: 0;
+}
+.editor-title .title {
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: clamp(90px, 20vw, 260px);
-  font-size: 14px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
 }
-.editor-bar [data-slot="native-select-wrapper"] {
-  max-width: 138px;
-  text-overflow: ellipsis;
+.editor-title [data-slot="native-select-wrapper"] {
+  max-width: 100%;
 }
+.editor-title select {
+  height: 22px;
+  border: 0;
+  padding-left: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.editor-tools {
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.editor-tools [data-slot="button"] {
+  border-color: transparent;
+  background: transparent;
+}
+.editor-tools [data-slot="button"]:hover,
+.editor-tools [data-slot="button"][aria-pressed="true"] {
+  background: var(--panel-raised);
+}
+.studio {
+  padding: 8px 9px 9px;
+}
+.studio > .tl,
+.studio-top > .bin,
+.studio-top > .player,
+.studio-top > .side {
+  border: 1px solid var(--panel-line);
+  border-radius: 11px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.studio-top > .bin {
+  overflow: auto;
+}
+.studio .splitter {
+  background: transparent;
+  border-radius: 5px;
+}
+.studio .splitter:hover {
+  background: var(--panel-raised);
+}
+.side-tabs {
+  padding-inline: 7px;
+}
+
 .panel-heading,
 .bin-head {
-  min-height: 36px;
+  min-height: 39px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--panel-line);
+  background: var(--panel);
   color: var(--fg);
   font-size: 12px;
   font-weight: 600;
@@ -1200,7 +1231,7 @@ textarea:not([data-slot]) {
   background: var(--bg-elevated);
 }
 .player-box {
-  background: color-mix(in srgb, var(--bg) 38%, #0b0b0d);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--panel) 64%, #0c0e11), #0a0c0f 84%);
 }
 .tl-playhead {
   left: 0;
@@ -1211,7 +1242,7 @@ textarea:not([data-slot]) {
   border-top-color: var(--accent2);
 }
 .editor :focus-visible,
-.shell-editor .sidebar :focus-visible {
+.workspace-header :focus-visible {
   outline: 2px solid var(--accent2);
   outline-offset: -2px;
 }
@@ -1241,6 +1272,7 @@ textarea:not([data-slot]) {
   cursor: grab;
 }
 .export-actions {
+  justify-self: end;
   display: flex;
   gap: 6px;
 }
@@ -1324,12 +1356,6 @@ textarea:not([data-slot]) {
   width: 100%;
 }
 
-[data-slot="button"],
-[data-slot="input"],
-[data-slot="textarea"],
-[data-slot="native-select"] {
-  font-family: inherit;
-}
 [data-slot="button"][aria-pressed="true"]:not(.card, .tl-beat, .tl-marker) {
   background: var(--surface);
   color: var(--accent);
@@ -1339,4 +1365,179 @@ textarea:not([data-slot]) {
 .agent-panel [data-slot="native-select-wrapper"] {
   width: 100%;
   min-width: 0;
+}
+
+.projects,
+.theme-grid,
+.caption-workspace {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.projects-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(22px, 4vw, 42px);
+  border: 1px solid var(--panel-line);
+  border-radius: 20px;
+  background: radial-gradient(
+    ellipse at 92% 0%,
+    color-mix(in srgb, var(--accent) 14%, var(--panel)),
+    var(--panel) 66%
+  );
+}
+.projects-bar {
+  margin: 32px 0 14px;
+  flex-wrap: wrap;
+}
+.projects-bar h2,
+.caption-controls h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: 17px;
+  letter-spacing: -0.027em;
+  text-transform: none;
+}
+.project-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+  border: 0;
+}
+.project-list li {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--panel-line);
+  border-radius: 13px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.project-list li > [data-slot="button"]:last-child {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+}
+.project-row {
+  display: grid;
+  width: 100%;
+  height: auto;
+  justify-content: stretch;
+  text-align: left;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 15px;
+  border-radius: 12px;
+}
+.project-list .project-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.project-format {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 22px 8px 0;
+  font-size: 11px;
+  color: var(--accent);
+}
+.project-meta {
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.project-row code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+}
+.new-project {
+  margin-top: 14px;
+  background: var(--panel);
+}
+.theme-grid {
+  gap: 16px;
+}
+.theme-card.card {
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.theme-card .mini {
+  height: 126px;
+  border-radius: 9px;
+}
+.theme-card .head {
+  padding: 7px 5px 3px;
+}
+.caption-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr);
+  gap: 14px;
+}
+.caption-controls,
+.caption-preview {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--panel-line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.caption-preview {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-height: 340px;
+}
+.caption-preview .phone {
+  width: min(190px, 100%);
+}
+.caption-styles {
+  margin: 12px 0;
+}
+.caption-styles .card {
+  background: var(--panel-raised);
+}
+.timeline-heading {
+  margin: 0 5px 0 2px;
+  color: var(--fg);
+  font-size: 12px;
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+.tl .tl-bar {
+  min-height: 40px;
+  padding-inline: 10px;
+  background: var(--panel);
+}
+.tl .tl-time {
+  padding: 3px 7px;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  background: var(--workspace);
+}
+.tl-time [role="timer"] {
+  color: var(--accent2);
+}
+.tl .tl-heads,
+.tl .tl-ruler {
+  background: var(--panel-raised);
+}
+.tl .tl-canvas {
+  background-color: var(--workspace);
+}
+
+@media (max-width: 980px) {
+  .editor-bar {
+    grid-template-columns: minmax(116px, 1fr) auto auto;
+    gap: 7px;
+  }
+  .timeline-heading {
+    display: none;
+  }
 }

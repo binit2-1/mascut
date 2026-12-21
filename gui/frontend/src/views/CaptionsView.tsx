@@ -141,47 +141,49 @@ export default function CaptionsView({ project, themes, onSaved }: Props) {
 
   return (
     <>
-      <header>
+      <header className="page-heading">
         <h1>Captions</h1>
-        <p className="muted">
-          How the word-timed captions look in this video. Saved into plan.json, the same file the CLI reads.
-        </p>
+        <p className="muted">Style the captions and fix individual words or timings.</p>
       </header>
-      <div className="row" style={{ alignItems: "flex-start", gap: 24 }}>
-        <div className="grid" style={{ flex: "0 1 560px", minWidth: 0 }}>
-          {captions.map((x) => (
-            <Button
-              key={x.id}
-              type="button"
-              variant="ghost"
-              className="card"
-              aria-pressed={x.id === captionId}
-              onClick={() => setCaptionId(x.id)}
-            >
-              <strong>{x.name}</strong>
-              <p className="muted" style={{ marginTop: 4 }}>
-                {x.description}
-              </p>
+      <div className="caption-workspace">
+        <section className="caption-controls" aria-labelledby="caption-styles">
+          <h2 id="caption-styles">Caption style</h2>
+          <div className="grid caption-styles">
+            {captions.map((x) => (
+              <Button
+                key={x.id}
+                type="button"
+                variant="ghost"
+                className="card"
+                aria-pressed={x.id === captionId}
+                onClick={() => setCaptionId(x.id)}
+              >
+                <strong>{x.name}</strong>
+                <p className="muted" style={{ marginTop: 4 }}>
+                  {x.description}
+                </p>
+              </Button>
+            ))}
+          </div>
+          <div className="row">
+            <Button type="button" size="sm" disabled={!dirty} onClick={save}>
+              Save style
             </Button>
-          ))}
-        </div>
-        {video && cs && <Preview c={video.colors} cs={cs} />}
+            {msg && <span className={msg.ok ? "muted" : "notice error"}>{msg.text}</span>}
+          </div>
+          <CaptionFont
+            key={project.dir}
+            dir={project.dir}
+            onChanged={() => setFontVersion((version) => version + 1)}
+          />
+          <CaptionWords key={`${project.dir}-${project.captionStyle}-${fontVersion}`} dir={project.dir} />
+        </section>
+        {video && cs && (
+          <aside className="caption-preview" aria-label="Caption preview">
+            <Preview c={video.colors} cs={cs} />
+          </aside>
+        )}
       </div>
-      <p className="muted" style={{ marginTop: 12 }}>
-        Preview uses the video's colours (<code>{project.theme}</code> in plan.json).
-      </p>
-      <div className="row" style={{ marginTop: 16 }}>
-        <Button type="button" size="sm" disabled={!dirty} onClick={save}>
-          Save to plan.json
-        </Button>
-        {msg && <span className={msg.ok ? "muted" : "notice error"}>{msg.text}</span>}
-      </div>
-      <CaptionFont
-        key={project.dir}
-        dir={project.dir}
-        onChanged={() => setFontVersion((version) => version + 1)}
-      />
-      <CaptionWords key={`${project.dir}-${project.captionStyle}-${fontVersion}`} dir={project.dir} />
     </>
   );
 }

@@ -27,9 +27,9 @@ These are the rules the code and the UI follow. If you add something that breaks
 
 ## GUI design
 
-- **Minimal, Zed-like:** a dense layout, a quiet chrome and content first. A sidebar for navigation plus a main panel. No dashboards or cards-in-cards.
-- **Screens (left sidebar, always visible, Adobe-style):** Projects (New / Open buttons, recent projects below, the export folder at the far right), Editor, Captions, Settings.
-- **Editor layout (Premiere panels, Remocn look):** top bar (title, size, undo/redo, quick-add Text/Sticker/Sound, Script & voice, Export); media panel left; program monitor centre (no scrub bar, a safe-area toggle in its corner); Inspector / Agent tabs right; timeline across the bottom. Splitters between panels; sizes remembered per panel.
+- **Desktop shell:** a horizontal workspace switcher, neutral panel surfaces, and Geist typography. The active theme supplies accent colours and text contrast.
+- **Workspaces:** Projects has creation and opening controls, recent project cards, and the export destination. Captions places style and word controls beside the preview. Settings displays appearance choices.
+- **Editor:** project title and size on the left, edit tools in the centre, and export on the right. Framed panels hold media, the program monitor, and Inspector, Audio, or Agent. The timeline sits below, and splitters remember panel sizes.
 - **Timeline:** ruler + playhead, then tracks Beats (sentences, drag their edges to retime), Shots, Overlays (auto-stacked lanes), Sounds, Voice (waveform, words when zoomed). Block colour = shot family (text purple, code/diagram blue, images green, video teal, overlays pink, sounds orange). Play/pause, timecode, zoom, fit and snap sit in its toolbar.
 - **Edits:** every gesture is one `plan.Edit` sent to Go; the UI never writes plan.json itself. Undo/redo are snapshots of plan.json, so an agent's change is one undo step. Text fields commit on blur/Enter, selects on change.
 - **Keyboard (Premiere's keys):** Space play; J/K/L back-pause-play; ←/→ frame, Shift+←/→ second; ↑/↓ previous/next cut; Home/End; V select tool, C razor tool; Ctrl+K cut at the playhead; S snapping on/off (Shift while dragging overrides); Alt-drag duplicates; Shift/Ctrl-click multi-select, Ctrl+A all; Ctrl+C/X/V copy, cut, paste at the playhead; Del deletes; Alt+←/→ nudges the selection a frame (Shift: 10); M marker; = / - / \ zoom; Ctrl+Z / Ctrl+Shift+Z; Esc clears the selection. Right-click a block: Split here, Copy, Duplicate after, Delete, Add marker.
@@ -48,7 +48,7 @@ These are the rules the code and the UI follow. If you add something that breaks
 
 ### Professional workspace
 
-- Use a compact icon rail in the editor so resizable media and inspector panels flank a larger program monitor. Use Geist for UI and Geist Mono for timecode and technical metadata.
+- Use Geist for the interface and Geist Mono for timecode, video format, and technical metadata.
 - Search and import in the media bin. Dropping an asset on the overlay lane creates an overlay. Other timeline drops create a shot. Use the Audio tab to select background music and adjust narration, music, and effects levels.
 - Move the playhead directly from the preview clock. Rasterize the waveform independently and keep keyboard focus consistent when an edit refreshes the preview.
 - Keep export preset selection next to Export. While exporting, display progress and a Cancel action. Give errors a visible dismissal control.

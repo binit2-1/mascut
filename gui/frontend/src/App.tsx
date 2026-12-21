@@ -76,29 +76,35 @@ export default function App() {
 
   return (
     <div className={`shell ${tab === "editor" ? "shell-editor" : ""}`}>
-      <nav className="sidebar" aria-label="Main">
+      <header className="workspace-header">
         <div className="brand">
-          <FilmSlate size={20} weight="bold" /> <span>Mascut</span>
+          <span className="brand-mark">
+            <FilmSlate size={17} weight="fill" />
+          </span>
+          <span>Mascut</span>
         </div>
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <Button
-            key={id}
-            type="button"
-            variant="ghost"
-            className="nav"
-            aria-current={tab === id ? "page" : undefined}
-            title={label}
-            aria-label={label}
-            onClick={() => setTab(id)}
-          >
-            <Icon size={16} weight={tab === id ? "bold" : "regular"} /> <span>{label}</span>
-          </Button>
-        ))}
-        <div className="spacer" />
-        <div className="project-chip" title={project?.dir}>
-          {project ? project.title : "No project open"}
-        </div>
-      </nav>
+        <nav className="workspace-nav" aria-label="Main">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="ghost"
+              className="nav"
+              aria-current={tab === id ? "page" : undefined}
+              title={label}
+              aria-label={label}
+              onClick={() => setTab(id)}
+            >
+              <Icon size={16} weight={tab === id ? "bold" : "regular"} /> <span>{label}</span>
+            </Button>
+          ))}
+        </nav>
+        {project && tab !== "editor" && (
+          <div className="project-chip" title={project.dir}>
+            {project.title}
+          </div>
+        )}
+      </header>
       <main className={`main ${tab === "editor" ? "main-full" : ""}`}>
         {error && <p className="notice error">{error}</p>}
         {tab === "projects" && settings && (

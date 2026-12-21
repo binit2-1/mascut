@@ -35,11 +35,10 @@ function Mini({ c }: { c: Record<string, string> }) {
 export default function ThemeView({ themes, current, onChange }: Props) {
   return (
     <>
-      <header>
-        <h1>Settings</h1>
+      <header className="page-heading">
+        <h1>Appearance</h1>
+        <p className="muted">Choose the palette for your editing workspace.</p>
       </header>
-      <h2>App theme</h2>
-      <p className="muted">The look of this app. Changes apply instantly.</p>
       <div className="theme-grid">
         {themes.map((t) => {
           const aa = (t.aaFailures ?? []).length === 0;

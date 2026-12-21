@@ -44,47 +44,25 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
 
   return (
     <div className="projects">
-      <div className="projects-bar">
+      <header className="projects-welcome">
+        <div>
+          <h1>Projects</h1>
+          <p className="muted">Create and edit narration-first videos.</p>
+        </div>
         <div className="row">
-          <Button type="button" size="sm" onClick={() => setCreating((v) => !v)}>
-            <FilePlus size={16} /> New project
+          <Button type="button" size="lg" onClick={() => setCreating((v) => !v)}>
+            <FilePlus data-icon="inline-start" /> New project
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="lg"
             onClick={() => run(async () => onOpen(await Api.PickProject()))}
           >
-            <FolderOpen size={16} /> Open project
+            <FolderOpen data-icon="inline-start" /> Open project
           </Button>
         </div>
-        <div className="save-folder">
-          <span className="muted">Export to</span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            title={settings.saveFolder || "Ask where to save on every export"}
-            onClick={() => run(async () => onSettings(await Api.PickSaveFolder()))}
-          >
-            <Folder size={16} />
-            <span className="path">{settings.saveFolder || "Ask each time"}</span>
-          </Button>
-          {settings.saveFolder && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Ask where to save on every export"
-              title="Ask each time instead"
-              onClick={() => run(async () => onSettings(await Api.ClearSaveFolder()))}
-            >
-              <X size={14} />
-            </Button>
-          )}
-        </div>
-      </div>
-
+      </header>
       {creating && (
         <form
           className="new-project"
@@ -125,7 +103,35 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
 
       {error && <p className="notice error">{error}</p>}
 
-      <h2>Recent projects</h2>
+      <div className="projects-bar">
+        <h2>Recent projects</h2>
+        <div className="save-folder">
+          <span className="muted">Export to</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            title={settings.saveFolder || "Ask where to save on every export"}
+            onClick={() => run(async () => onSettings(await Api.PickSaveFolder()))}
+          >
+            <Folder size={16} />
+            <span className="path">{settings.saveFolder || "Ask each time"}</span>
+          </Button>
+          {settings.saveFolder && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Ask where to save on every export"
+              title="Ask each time instead"
+              onClick={() => run(async () => onSettings(await Api.ClearSaveFolder()))}
+            >
+              <X size={14} />
+            </Button>
+          )}
+        </div>
+      </div>
+
       {recent.length === 0 ? (
         <p className="muted">No projects yet. Create one, or open a folder that has a plan.json.</p>
       ) : (
@@ -138,12 +144,17 @@ export default function ProjectsView({ settings, formats, onSettings, onOpen }: 
                 className="project-row"
                 onClick={() => run(async () => onOpen(await Api.OpenProject(p.dir)))}
               >
+                <span className="project-format">
+                  <Folder size={24} />
+                  <span>{formatLabel(formats, p.format)}</span>
+                </span>
                 <strong>{p.title}</strong>
-                <span className="muted">{formatLabel(formats, p.format)}</span>
-                <span className="muted">
+                <span className="project-meta">
                   {p.beats} beats · {p.duration.toFixed(1)} s
                 </span>
-                <code className="muted">{p.dir}</code>
+                <code className="muted" title={p.dir}>
+                  {p.dir}
+                </code>
               </Button>
               <Button
                 type="button"
