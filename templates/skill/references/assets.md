@@ -5,7 +5,7 @@ Literal first: the real person, the real product, the real headline. Fetch with 
 | You need | Command | Notes |
 |---|---|---|
 | A brand or product logo | `mascut assets logo <name> [--id x]` | svgl (colour logos), then Simple Icons (CC0, one colour). Exact names: "rust", "nvidia", "openai". |
-| Real footage of a person or event | `mascut assets clip "ytsearch:<query>" --at <s> --dur <s> --id x` | yt-dlp. Search for the event itself ("jensen huang congress hearing"). Run `--sheet` first to see a contact sheet and pick `--at`. Keep 1.5–5 s. |
+| Real footage of a person or event | `mascut assets clip "ytsearch:<query>" --at <s> --dur <s> --id x` | yt-dlp. Search for the event itself ("jensen huang congress hearing"). Run `--sheet out.png` first to see the whole video, then `--sheet out.png --at <s> --dur 20` to see that stretch every 0.5 s, then pick `--at`. Keep 1.5–5 s. |
 | Footage from a known URL | `mascut assets clip <url> --at 42 --dur 3 --id x` | YouTube, X, news sites: anything yt-dlp supports. |
 | A screenshot of a page (doc, changelog, tweet, article) | `mascut assets shot <url> --id x [--selector css]` | Headless Chrome. Use for real evidence, then show it as an `image` or put its text in a `cards` doc. |
 | Stock footage or photos | `mascut assets search pexels\|pixabay\|unsplash\|wikimedia\|openverse <query>` then `mascut assets add <ref> --id x` | For ideas ("hacker typing", "server room"). |

@@ -122,7 +122,7 @@ func cmdAssets(args []string) error {
 			e, err = lib.Logo(strings.Join(pos, " "), o)
 		case "clip":
 			if *sheet != "" {
-				info, err := assets.ClipSheet(strings.Join(pos, " "), *sheet, 2)
+				info, err := assets.ClipSheet(strings.Join(pos, " "), *sheet, 2, *at, sheetDur(*dur, rest))
 				if err != nil {
 					return err
 				}
@@ -217,4 +217,14 @@ func truncate(s string, n int) string {
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+// sheetDur is --dur only when it was given explicitly (it zooms the sheet in).
+func sheetDur(d float64, args []string) float64 {
+	for _, a := range args {
+		if a == "--dur" || a == "-dur" || strings.HasPrefix(a, "--dur=") || strings.HasPrefix(a, "-dur=") {
+			return d
+		}
+	}
+	return 0
 }

@@ -2,6 +2,7 @@ package assets
 
 import (
 	"bytes"
+	"crypto/sha1"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -168,12 +169,25 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 		id = l.MakeID(info.Title)
 	}
 	tmp := filepath.Join(l.Dir, "files", id+".src.%(ext)s")
-	cmd := exec.Command("yt-dlp", "--no-playlist", "--quiet", "--no-warnings",
-		"-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4",
-		"--download-sections", fmt.Sprintf("*%g-%g", o.At, o.At+o.Dur), "--force-keyframes-at-cuts",
-		"-o", tmp, info.URL)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
+	base := []string{"--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "-o", tmp}
+	section := append(append([]string{}, base...), "--download-sections", fmt.Sprintf("*%g-%g", o.At, o.At+o.Dur), "--force-keyframes-at-cuts", info.URL)
+	seek := 0.0 // where the clip starts inside the downloaded file
+	var out []byte
+	for range 2 { // YouTube section downloads fail now and then; a retry usually works
+		if out, err = exec.Command("yt-dlp", section...).CombinedOutput(); err == nil {
+			break
+		}
+		cleanGlob(filepath.Join(l.Dir, "files", id+".src.*"))
+	}
+	if err != nil {
+		if info.Duration > 1200 {
+			return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
+		}
+		// Fall back to the whole video, cut locally.
+		if out, err = exec.Command("yt-dlp", append(base, info.URL)...).CombinedOutput(); err != nil {
+			return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
+		}
+		seek = o.At
 	}
 	got, _ := filepath.Glob(filepath.Join(l.Dir, "files", id+".src.*"))
 	if len(got) == 0 {
@@ -181,7 +195,7 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 	}
 	defer os.Remove(got[0])
 	rel := filepath.Join("files", id+".mp4")
-	if err := run.FFmpeg("-i", got[0], "-t", strconv.FormatFloat(o.Dur, 'f', 3, 64),
+	if err := run.FFmpeg("-ss", strconv.FormatFloat(seek, 'f', 3, 64), "-i", got[0], "-t", strconv.FormatFloat(o.Dur, 'f', 3, 64),
 		"-vf", "scale='min(1920,iw)':-2,fps=30", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast",
 		"-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", filepath.Join(l.Dir, rel)); err != nil {
 		return Entry{}, err
@@ -195,7 +209,10 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 
 // ClipSheet downloads a low-resolution copy and writes a contact sheet (one
 // frame every `every` seconds, timestamps burned in) so the agent can pick At.
-func ClipSheet(ref, out string, every float64) (string, error) {
+//
+// With dur > 0 only [at, at+dur] is fetched and sampled twice a second, to
+// find the exact moment after a first look at the whole video.
+func ClipSheet(ref, out string, every, at, dur float64) (string, error) {
 	if err := run.Need("yt-dlp", "install yt-dlp"); err != nil {
 		return "", err
 	}
@@ -206,22 +223,41 @@ func ClipSheet(ref, out string, every float64) (string, error) {
 	if info.Duration > 1500 {
 		return "", fmt.Errorf("%s is %.0f min long: pick a shorter video or a URL with a timestamp", info.URL, info.Duration/60)
 	}
-	dir, _ := os.MkdirTemp("", "mascut-sheet")
-	defer os.RemoveAll(dir)
-	low := filepath.Join(dir, "low.mp4")
-	cmd := exec.Command("yt-dlp", "--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=360]/b[height<=360]/worst", "-o", low, info.URL)
-	if o, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("yt-dlp: %v: %s", err, lastLines(o))
+	// The low-resolution copy is cached so the zoomed-in sheet reuses it.
+	cache, _ := os.UserCacheDir()
+	low := filepath.Join(cache, "mascut", "sheets", fmt.Sprintf("%x.mp4", sha1.Sum([]byte(info.URL))))
+	if _, err := os.Stat(low); err != nil {
+		_ = os.MkdirAll(filepath.Dir(low), 0o755)
+		cmd := exec.Command("yt-dlp", "--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=360]/b[height<=360]/worst", "-o", low+".part.mp4", info.URL)
+		if o, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("yt-dlp: %v: %s", err, lastLines(o))
+		}
+		if err := os.Rename(low+".part.mp4", low); err != nil {
+			return "", err
+		}
 	}
 	if every <= 0 {
 		every = 2
 	}
-	n := int(math.Ceil(info.Duration/every)) + 1
+	span, label := info.Duration, "%{pts\\:hms}"
+	if dur > 0 {
+		span, every = dur, 0.5
+		label = fmt.Sprintf("%%{eif\\:t+%g\\:d}.%%{eif\\:mod(t*10\\,10)\\:d}s", at)
+	}
+	every = math.Max(every, math.Ceil(span/36)) // at most 36 tiles stay readable
+	if dur > 0 {
+		every = math.Max(0.5, dur/36)
+	}
+	n := int(math.Ceil(span/every)) + 1
 	cols := 6
 	rows := max(1, (n+cols-1)/cols)
-	if err := run.FFmpeg("-i", low, "-frames:v", "1", "-vf",
-		fmt.Sprintf("fps=1/%g,scale=320:-2,drawtext=text='%%{pts\\:hms}':x=6:y=6:fontsize=20:fontcolor=yellow:box=1:boxcolor=black@0.7,tile=%dx%d", every, cols, rows),
-		out); err != nil {
+	in := []string{"-i", low}
+	if dur > 0 {
+		in = []string{"-ss", strconv.FormatFloat(at, 'f', 3, 64), "-t", strconv.FormatFloat(dur, 'f', 3, 64), "-i", low}
+	}
+	if err := run.FFmpeg(append(in, "-frames:v", "1", "-vf",
+		fmt.Sprintf("fps=1/%g,scale=480:-2,drawtext=text='%s':x=6:y=6:fontsize=30:fontcolor=yellow:box=1:boxcolor=black@0.7,tile=%dx%d", every, label, cols, rows),
+		out)...); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("%s (%s, %.0fs, by %s)", info.Title, info.URL, info.Duration, info.Uploader), nil
@@ -446,6 +482,13 @@ func (l *Library) derived(src Entry, id, rel, what string, tags []string) (Entry
 }
 
 // ---- helpers ---------------------------------------------------------------
+
+func cleanGlob(pattern string) {
+	m, _ := filepath.Glob(pattern)
+	for _, f := range m {
+		_ = os.Remove(f)
+	}
+}
 
 func get(u string) ([]byte, error) {
 	req, err := http.NewRequest("GET", u, nil)
