@@ -1,0 +1,31 @@
+# Getting the right pictures
+
+Literal first: the real person, the real product, the real headline. Fetch with the CLI, then **look at every file**, because a wrong logo, a watermark or a face in the wrong place ruins the shot. Every command records provenance, so `credits.md` is automatic.
+
+| You need | Command | Notes |
+|---|---|---|
+| A brand or product logo | `mascut assets logo <name> [--id x]` | svgl (colour logos), then Simple Icons (CC0, one colour). Exact names: "rust", "nvidia", "openai". |
+| Real footage of a person or event | `mascut assets clip "ytsearch:<query>" --at <s> --dur <s> --id x` | yt-dlp. Search for the event itself ("jensen huang congress hearing"). Run `--sheet` first to see a contact sheet and pick `--at`. Keep 1.5–5 s. |
+| Footage from a known URL | `mascut assets clip <url> --at 42 --dur 3 --id x` | YouTube, X, news sites: anything yt-dlp supports. |
+| A screenshot of a page (doc, changelog, tweet, article) | `mascut assets shot <url> --id x [--selector css]` | Headless Chrome. Use for real evidence, then show it as an `image` or put its text in a `cards` doc. |
+| Stock footage or photos | `mascut assets search pexels\|pixabay\|unsplash\|wikimedia\|openverse <query>` then `mascut assets add <ref> --id x` | For ideas ("hacker typing", "server room"). |
+| Archive photos of people and history | `mascut assets search wikimedia <query>` | Wikimedia Commons has most famous engineers, chips and computers. |
+| Memes and reactions | `mascut assets search giphy <query>` (add `-kind sticker` for transparent ones) | Search the emotion plus the meme name ("this is fine", "surprised pikachu", "cheems"). |
+| A cutout (background removed) | `mascut assets cutout <asset-id> [--id x]` | Makes a transparent PNG. Use it for people, products, chips and meme characters to slide over other shots. |
+| Green-screen footage made transparent | `mascut assets key <asset-id> [--color green\|blue\|#hex] [--id x]` | Chroma key to an alpha WebM. Use it for green-screen meme clips and stock with a green backdrop. |
+| An avatar for a tweet card | `mascut assets add <url> --id x`, or `assets search wikimedia "<name>"` | It must be the real person's photo. |
+| The human's own file | `mascut assets add <path-or-url> --id x` | |
+
+Then run `mascut assets use <id> <dir>` to put it in the plan, and reference it by id.
+
+## Search well
+- **Query the literal noun from the script line.** "Dennis Ritchie PDP-11", not "old computer".
+- **Pick the right still.** For footage, look at `--sheet` and choose the 2–3 s where the action happens, not the intro.
+- **Avoid baked-in text.** Most GIFs and memes have burned-in text: put stickers on the opposite edge. Avoid watermarks.
+- **Check contrast.** If the theme is dark, a dark logo needs `logo` (which adds a plate), or pick the light variant.
+- **Plan cutouts.** If a cutout looks ragged, use a different photo with a plainer background. It is faster than fixing it.
+
+## Rules
+- No third-party clip on screen for more than 5 s in one shot, and narration always runs over it (`"commentary": true`).
+- Fake posts, fake quotes or fake headlines attributed to real people or outlets are never allowed. Cards show real posts and real headlines.
+- Never print or ask for API keys. Never publish anything.

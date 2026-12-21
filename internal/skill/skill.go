@@ -21,9 +21,15 @@ const Rel = ".claude/skills/mascut-video"
 // owned are files Mascut may overwrite on --upgrade. SKILL.md, lessons.md and
 // examples/ hold learned or approved content and are never overwritten.
 var owned = map[string]bool{
-	"references/style-guide.md": true,
-	"references/plan-schema.md": true,
-	"references/format.md":      true,
+	"NOTICE.md":                    true,
+	"references/fireship-study.md": true,
+	"references/script.md":         true,
+	"references/shots.md":          true,
+	"references/assets.md":         true,
+	"references/plan-schema.md":    true,
+	"references/motion.md":         true,
+	"references/audio.md":          true,
+	"references/formats.md":        true,
 }
 
 // Result reports what Install did.

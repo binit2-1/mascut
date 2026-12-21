@@ -1,54 +1,118 @@
-# plan.json schema (version 1)
+# plan.json
 
 ```jsonc
 {
-  "version": 1,
-  "title": "Rust ownership in 60 seconds",
-  "format": "vertical",                 // vertical 1080x1920 | landscape 1920x1080 | portrait 1080x1350 (4:5) | square 1080x1080
-  "theme": "catppuccin-mocha",          // `mascut themes` lists them
-  "fonts": {                            // optional; default Geist / Geist Mono
-    "display": { "family": "Inter", "file": "fonts/Inter.woff2" }
-  },
-  "captions": { "enabled": true, "style": "pop", "wordsPerLine": 3 },
+  "version": 2,
+  "title": "Rust in 20 seconds",
+  "format": "landscape",          // landscape 1920x1080 | vertical 1080x1920 | portrait 1080x1350 | square 1080x1080
+  "theme": "newsroom",            // `mascut themes`; newsroom = near-black with red and yellow accents
+  "captions": { "enabled": false, "style": "pop", "wordsPerLine": 3 },   // default: off for landscape, on for vertical
   "audio": {
     "narration": "audio/narration.wav",
     "transcript": "audio/transcript.json",
-    "music": ""                          // optional asset id (licensed only)
+    "music": "",                  // optional asset id; ducked under the voice automatically
+    "autoSfx": true               // whoosh on effect transitions, pop on stickers (default true)
   },
-  "beats": [ /* see below */ ],
-  "assets": { /* filled automatically from the library: provenance per asset id */ }
+  "beats": [ /* below */ ],
+  "assets": { /* provenance per asset id, filled by `mascut assets use` */ }
 }
 ```
 
-## Beat
+## Beat (one narrated sentence)
 
 ```jsonc
 {
-  "id": "hook",                // unique, short, stable (learn diffs by id)
-  "text": "Rust promises memory safety without a garbage collector.",
-  "start": 0, "end": 3.2,      // set by `mascut plan sync`; never hand-edit
-  "visual": { "type": "keyword", "text": "NO GC?", "emoji": "🦀" },
-  "overlays": [ { "type": "label", "text": "really?", "at": 1.2 } ],
-  "commentary": false,         // true when the narration comments on a third-party clip
-  "notes": "free text, ignored by render"
+  "id": "b03",
+  "text": "Ken Thompson and Dennis Ritchie had to teach Unix what time it was.",
+  "start": 12.4, "end": 15.9,     // from `mascut plan sync`; never edit unless "locked": true
+  "locked": false,                // true = hand-timed in the editor; sync keeps these times
+  "visual": { "type": "image", "asset": "ken-dennis-pdp11", "zoom": "push" },
+  "shots": [                      // more cuts inside this beat, `at` = seconds into the beat
+    { "at": 1.8, "visual": { "type": "footage", "asset": "pdp11-tape", "transition": "glitch" } }
+  ],
+  "overlays": [
+    { "type": "nametag", "text": "KEN THOMPSON", "at": 0.2 },
+    { "type": "sticker", "text": "1971", "style": "pixel", "x": 82, "y": 18, "at": 0.6 }
+  ],
+  "sfx": [ { "at": 0.6, "sound": "pop" } ],
+  "commentary": false,            // true when the narration talks over a third-party clip
+  "notes": "free text"
 }
 ```
 
-## Visual types
+## Visual types (`visual` and every `shots[].visual`)
 
-| type    | fields |
-|---------|--------|
-| title   | `text`, `subtitle` |
-| keyword | `text` (≤ 3 words), `emoji` |
-| emoji   | `emoji`, `text` (label) |
-| code    | `code`, `lang`, `highlight` (1-based lines), `reveal` ("lines" default, or "all") |
-| image   | `asset` |
-| clip    | `asset`, `trim` [from, to], `muted` (default true) |
-| screen  | `asset` (your recording), `trim` |
+| type | fields | use for |
+|---|---|---|
+| `kinetic` | `text` (≤ 5 words), `font`: comic \| condensed \| pixel | Cold-open words on black ("YESTERDAY...") |
+| `title` | `text`, `subtitle` (a date) | Your show's title card, once |
+| `footage` | `asset` (video), `trim` [from, to], `muted` (default true) | Real footage of the thing being said |
+| `image` | `asset` | Photos, screenshots, comics |
+| `clip` | `asset`, `trim`, `muted` | Full-frame meme or reaction cut-in (0.5–1.5 s) |
+| `cutout` | `asset` (transparent PNG/WebM), `bg` (optional asset behind it), `enter`: left \| right \| bottom \| pop | A person, product or meme walking over a scene |
+| `cards` | `cards`: [Card…] (1–4), each with its own `at` | Tweets, headlines and doc highlights stacking up |
+| `diagram` | `title`, `items`: [Item…], `arrows`: [Arrow…] | The one long "how it works" build |
+| `counter` | `text` (label), `from`, `to`, `decimals`, `prefix`, `suffix` | Numbers that roll ("95,415 VERTICES") |
+| `logo` | `asset` (from `mascut assets logo`), `text` (name), `vs` (second logo asset) | Product or company stings and X-vs-Y |
+| `code` | `code`, `lang`, `highlight` [lines], `reveal`: lines \| all | ≤ 8 lines, one highlighted |
+| `keyword` | `text` (≤ 3 words), `emoji` | Fallback only; prefer a real picture |
+| `emoji` | `emoji`, `text` | Fallback only |
+| `screen` | `asset`, `trim` | The human's own screen recording |
 
-## Overlays
-`{ "type": "emoji" | "label", "text": "…", "at": seconds-into-beat }`
+Fields every visual takes:
+- **`zoom`:** one of the following.
+  - `push`: a slow 100→108 % push; the default for image, footage and cutout.
+  - `punch`: a fast 100→118 % at `zoomAt` seconds.
+  - `out`;
+  - `none`.
+- **`transition`:** how this shot cuts in. One of `cut` (default), `glitch`, `bulge`, `wipe`, `smear` or `flash`. Use an effect on about 1 cut in 5.
+
+**Card:**
+
+```jsonc
+{ "style": "tweet",    "name": "Theo", "handle": "@t3dotgg", "avatar": "theo-avatar", "text": "…", "stats": true, "at": 0 }
+{ "style": "headline", "outlet": "REUTERS", "title": "Nvidia halts China shipments…", "text": "dek line", "at": 0.8 }
+{ "style": "doc",      "title": "Wikipedia: Year 2038 problem", "text": "paragraph…", "mark": ["phrase to highlight"], "at": 1.6 }
+```
+
+Avatars and footage of real people must be real photos of them. Never invent a post and attribute it to a real person.
+
+**Diagram:**
+
+```jsonc
+"items":  [ { "id": "data", "text": "YOUR DATA", "x": 12, "y": 45, "w": 18, "h": 25, "color": "green", "kind": "box", "at": 0.0 },
+            { "id": "gpu",  "text": "GPU",       "x": 70, "y": 45, "w": 18, "h": 25, "color": "cyan",  "kind": "box", "at": 0.6 } ],
+"arrows": [ { "from": "data", "to": "gpu", "at": 1.4, "color": "white" } ]
+```
+
+- Positions are the % of the frame where the item's centre sits.
+- `kind`: `box` (outlined box with a label), `grid` (a box filled with coloured cells), `label` (text only).
+- Colours: `red`, `green`, `cyan`, `purple`, `orange`, `yellow`, `cream`, `white`.
+- `at`: when the item appears, in seconds from the shot's start. A diagram needs a new item or arrow every 1–1.5 s.
+
+## Overlays (on top of whatever shot is showing)
+
+Common fields:
+- `at`: seconds into the beat;
+- `dur`: seconds; the default is until the beat ends;
+- `x`, `y`: % of the frame, measured to the centre;
+- `rot`: degrees;
+- `scale`: width as a % of the frame.
+
+| type | fields | look |
+|---|---|---|
+| `sticker` | `text`, `style`: red \| yellow \| stamp \| comic \| pixel \| starburst \| price \| white | Bold text sticker with an overshoot pop |
+| `nametag` | `text` | Red block, white condensed caps, bottom-left |
+| `arrow` | `x`, `y` (tail), `tx`, `ty` (head), `color` | Hand-drawn curved arrow that draws itself |
+| `pointer` | `x`, `y`, `text` (emoji, default 👉) | Pointing hand that nudges toward a spot |
+| `image` | `asset`, `x`, `y`, `scale`, `enter` | A meme or cutout sticker over the shot |
+| `emoji` | `text` | A big emoji pop |
+| `label` | `text` | The old white label (prefer `sticker`) |
+
+## SFX (`beat.sfx`)
+`{ "at": seconds-into-beat, "sound": whoosh | pop | glitch | ding | click | boom | riser | scratch | typing | cash }`.
+
+`audio.autoSfx` already adds a whoosh on every effect transition and a pop on every sticker, name tag and image overlay. Add the others by hand (see `audio.md`).
 
 ## Assets
-Add media with `mascut assets add`, then reference it by id in `visual.asset`. Build copies the provenance into
-`plan.assets`: `file`, `kind`, `source`, `sourceUrl`, `license`, `author`, `fetched`. Seconds used are computed.
+Reference media by id. `mascut assets use <id> <dir>` copies its provenance into `plan.assets`, and `credits.md` lists every source at render.

@@ -1,0 +1,21 @@
+{
+  "id": "newsroom",
+  "name": "Newsroom",
+  "dark": true,
+  "source": "Mascut (for fast tech-news explainers)",
+  "colors": {
+    "bg": "#0e0e10",
+    "bgElevated": "#16161a",
+    "surface": "#1f1f24",
+    "border": "#2f3336",
+    "fg": "#f4f4f5",
+    "fgMuted": "#a1a1aa",
+    "accent": "#e0203a",
+    "accent2": "#26bede",
+    "highlight": "#ffd400",
+    "success": "#2ecc71",
+    "warning": "#ff8c24",
+    "danger": "#e6243a",
+    "onAccent": "#ffffff"
+  }
+}

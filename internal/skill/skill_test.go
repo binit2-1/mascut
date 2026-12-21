@@ -12,7 +12,7 @@ func TestInstallKeepsLearnedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	lessons := filepath.Join(ws, Rel, "references", "lessons.md")
-	guide := filepath.Join(ws, Rel, "references", "style-guide.md")
+	guide := filepath.Join(ws, Rel, "references", "shots.md")
 	for _, f := range []string{lessons, guide, filepath.Join(ws, Rel, "SKILL.md"), filepath.Join(ws, "AGENTS.md")} {
 		if _, err := os.Stat(f); err != nil {
 			t.Fatalf("missing %s", f)

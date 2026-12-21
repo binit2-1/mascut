@@ -19,8 +19,8 @@ func TestContrastKnownValues(t *testing.T) {
 // TestAllThemesPassWCAGAA is the brief's per-theme accessibility gate.
 func TestAllThemesPassWCAGAA(t *testing.T) {
 	ids := List()
-	if len(ids) != 8 {
-		t.Fatalf("want 8 themes, got %v", ids)
+	if len(ids) != 9 {
+		t.Fatalf("want 9 themes, got %v", ids)
 	}
 	for _, id := range ids {
 		th, err := Load(id)

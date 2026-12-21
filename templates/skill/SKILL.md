@@ -1,31 +1,66 @@
 ---
 name: mascut-video
-description: Make a Fireship-style explainer video with the mascut CLI from a topic, script or rough recording. Use when asked to make, draft, edit, or render a mascut video, a short/reel explainer, or to work on plan.json in a mascut project.
+description: Make or edit a fast, meme-dense tech explainer in the Fireship "Code Report" style with the mascut CLI. Covers the script, voice-over, shot list, sourcing real footage, logos, memes and cutouts, writing plan.json, and rendering 16:9 YouTube or 9:16 Shorts/Reels. Use whenever asked to make, draft, edit, retime or render a mascut video, or to change plan.json in a mascut project.
 ---
 
 # Mascut video
 
-You draft the video, the human edits it, and `mascut learn` turns their corrections into lessons. Always follow
-`references/style-guide.md` and `references/lessons.md`. Lessons override the style guide.
-`references/format.md` describes the target format (pacing, scene and overlay types) studied from reference videos.
+You draft the video, the human edits it in the Mascut editor (timeline + preview), and `mascut learn` turns their
+corrections into lessons. **Lessons in `references/lessons.md` override everything else here.**
 
-## Workflow
+The target look is measured, not guessed: read `references/fireship-study.md` once per session.
 
-1. `mascut new <dir> --title "<title>" [--format vertical|landscape]`
-2. Write `<dir>/script.txt`: voiceover first. Short sentences, one idea each, and a hook in the first sentence (see style guide). If the human gave you a rough recording, transcribe it (`mascut transcribe`) and tighten it into a script.
-3. Narration: the human records `audio/narration.wav`, or runs `mascut voice <dir>` (ElevenLabs costs money, so ask first). Then run `mascut audio audio/narration.wav -o audio/narration.wav` to normalise it.
-4. `mascut plan init <dir>`, then `mascut transcribe <dir>`, then `mascut plan sync <dir>`.
-5. Replace every placeholder visual in `plan.json` with a real one (schema: `references/plan-schema.md`). Change only `visual`, `overlays`, `notes` and `commentary`. Never edit `start`/`end` by hand; re-run `plan sync`.
-6. Media: search licensed sources first (`mascut assets search openverse|wikimedia|pexels|unsplash|giphy <query>`), then `mascut assets add <ref> --id <name>`. Never find or download URLs yourself: arbitrary URLs come only from the human.
-7. `mascut plan validate <dir>`: fix every error, and fix or justify every warning.
-8. `mascut plan freeze <dir>`: this saves your draft for the learning loop. Do it before the human starts editing.
-9. `mascut render <dir>` (draft), then look at `renders/contact-sheet.png` and report anything off. `mascut preview <dir>` opens Studio for the human.
-10. After the human's edits: `mascut learn <dir>`. The human approves each lesson. Never edit `lessons.md` or this file yourself.
+## Workflow (copy this checklist and tick it off)
+
+```
+- [ ] 1. Script      → references/script.md
+- [ ] 2. Voice + sync
+- [ ] 3. Shot list   → references/shots.md
+- [ ] 4. Assets      → references/assets.md
+- [ ] 5. plan.json   → references/plan-schema.md (+ motion.md, audio.md, formats.md)
+- [ ] 6. Validate, render, look, fix (loop until clean)
+- [ ] 7. Freeze and hand over
+```
+
+1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`
+   by the formula in `script.md` (about 210 wpm, a hook in the first sentence, a joke every 10–15 s).
+2. **Voice and sync.** The human records `audio/narration.wav`. Otherwise run `mascut voice <dir>`. The robot voice is only for timing drafts; ask first before ElevenLabs, because it costs money. Then run `mascut plan init <dir> && mascut transcribe <dir> && mascut plan sync <dir>`. Every beat now has real start and end times.
+3. **Shot list.** Before touching JSON, write the table from `shots.md` in `notes.md`. Every row is: time | exact words | what is on screen | source. A new picture lands every 2–2.5 s (1.5 s for 9:16), and an element changes every 1–1.5 s. Reject any row where the screen does not show what the words say.
+4. **Assets.** Fetch real things: footage of the actual person or product, real logos, real headlines, memes, cutouts. Use `mascut assets search|add|logo|clip|shot|cutout|key` (see `assets.md`). Then look at every file you fetched, because a wrong logo or a blurry face ruins the shot.
+5. **plan.json.** For each beat:
+   - fill `visual`, then `shots` (extra cuts inside the beat);
+   - add `overlays` (stickers, name tags, arrows, pointers, cutouts) and `sfx`;
+   - set `transition` on about 1 cut in 5.
+
+   Change only these fields plus `notes` and `commentary`. Never hand-edit `start` or `end`, except on beats the human has `locked`.
+6. **Check.**
+   - Run `mascut plan validate <dir>`. Fix every error, and fix or justify every warning.
+   - Then run `mascut render <dir>` and open `renders/contact-sheet.png`. Check four things:
+     - text is readable on a phone;
+     - nothing covers a face;
+     - nothing sits in a safe zone;
+     - there are no two similar shots in a row.
+   - Fix and render again.
+7. **Hand over.** Run `mascut plan freeze <dir>` before the human edits. After their edits, run `mascut learn <dir>`. The human approves each lesson.
 
 ## Hard rules
+- **Literal visuals.** The picture shows what the sentence says: a named person is real footage or a real photo of them, and a named product is its real logo or UI. A logo alone on black is a last resort (at most 1 shot in 8).
+- **No dead air on screen.** Nothing may stay static for more than 1.5 s (1.2 s for 9:16). A long shot must keep building: diagram parts, counters, cards stacking, a highlighter sweep.
+- **One long build per video.** Make one diagram or counter of 15–35 s for the "how it works" part, animated step by step.
+- **No presenter on camera.** Add no captions in 16:9. Use word-chunk captions in 9:16 (on by default).
+- **Short third-party clips.** Any third-party clip stays under 5 s per shot with narration over it (`"commentary": true`). `credits.md` records every source.
+- **Never copy the channel.** Never copy Fireship's name, title card, logo, music or catchphrases. Copy the grammar, not the brand.
+- **`plan.json` is the source of truth.** Never edit `build/`, `lessons.md` or this file.
+- **Never publish or post anything.** Never print or ask for API keys: they live in env vars.
 
-- `plan.json` is the source of truth. Never edit `build/`.
-- Each visual lasts 1–5 s, and the first beat lands within 3.5 s.
-- Every third-party clip needs the narrator's commentary over it (`"commentary": true`) and stays under 5 s.
-- Using unverified assets (`--allow-unverified`) is always the human's explicit decision.
-- Never publish or post anything. Never print or ask for API keys: they live in env vars.
+## References
+- `references/fireship-study.md`: the measurements, structure and device catalogue this skill is built from.
+- `references/script.md`: hook, structure, the 7-step explanation, jokes, words per minute.
+- `references/shots.md`: the shot list, device catalogue and budgets per minute.
+- `references/assets.md`: where to get footage, logos, memes, photos, screenshots, cutouts and chroma key.
+- `references/plan-schema.md`: every field of plan.json.
+- `references/motion.md`: zooms, transitions, pops, and custom GSAP scenes.
+- `references/audio.md`: sound effects, music bed, loudness.
+- `references/formats.md`: sizes, safe zones, captions per format.
+- `references/lessons.md`: the human's approved corrections (these win).
+- `examples/`: complete plans for a 16:9 video and a 9:16 short.
