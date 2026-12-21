@@ -38,10 +38,13 @@ func (a *App) CaptionStyles() ([]theme.CaptionStyle, error)    { return a.svc.Ca
 func (a *App) Formats() []plan.FormatSpec                      { return a.svc.Formats() }
 func (a *App) OpenProject(dir string) (gui.ProjectInfo, error) { return a.svc.OpenProject(dir) }
 func (a *App) RecentProjects() []gui.ProjectInfo               { return a.svc.RecentProjects() }
-func (a *App) ForgetProject(dir string) error                  { return a.svc.ForgetProject(dir) }
-func (a *App) SetFormat(dir, format string) error              { return a.svc.SetFormat(dir, format) }
-func (a *App) PreviewDoc(dir string) (string, error)           { return a.svc.PreviewDoc(dir) }
-func (a *App) LoadEditor(dir string) (gui.EditResult, error)   { return a.svc.LoadEditor(dir) }
+func (a *App) ProjectPoster(dir string) (string, error) {
+	return a.svc.ProjectPoster(a.ctx, dir)
+}
+func (a *App) ForgetProject(dir string) error                { return a.svc.ForgetProject(dir) }
+func (a *App) SetFormat(dir, format string) error            { return a.svc.SetFormat(dir, format) }
+func (a *App) PreviewDoc(dir string) (string, error)         { return a.svc.PreviewDoc(dir) }
+func (a *App) LoadEditor(dir string) (gui.EditResult, error) { return a.svc.LoadEditor(dir) }
 func (a *App) ApplyEdit(dir string, e plan.Edit) (gui.EditResult, error) {
 	return a.svc.ApplyEdit(dir, e)
 }
@@ -150,6 +153,28 @@ func (a *App) CreateProject(title, format string) (gui.ProjectInfo, error) {
 	})
 	if err != nil || parent == "" {
 		return gui.ProjectInfo{}, fmt.Errorf("no folder chosen")
+	}
+	return a.svc.NewProject(parent, title, format)
+}
+
+// PickProjectFolder lets the New Project dialog choose a location without
+// creating anything yet.
+func (a *App) PickProjectFolder() (string, error) {
+	parent, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:                "Where should the new project folder go?",
+		DefaultDirectory:     a.svc.Settings().SaveFolder,
+		CanCreateDirectories: true,
+	})
+	if err != nil || parent == "" {
+		return "", fmt.Errorf("no folder chosen")
+	}
+	return parent, nil
+}
+
+// CreateProjectAt creates the project inside a folder the dialog already chose.
+func (a *App) CreateProjectAt(parent, title, format string) (gui.ProjectInfo, error) {
+	if parent == "" {
+		return a.CreateProject(title, format)
 	}
 	return a.svc.NewProject(parent, title, format)
 }

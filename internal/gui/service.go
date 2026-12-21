@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
@@ -23,6 +24,7 @@ type Service struct {
 	watch        watcher
 	media        mediaServer
 	proxies      previewCache
+	posterMu     sync.Mutex
 }
 
 // New uses ~/.config/mascut/gui.json for settings.
@@ -43,7 +45,7 @@ type Settings struct {
 const maxRecent = 20
 
 func (s *Service) Settings() Settings {
-	st := Settings{Theme: "catppuccin-mocha"}
+	st := Settings{Theme: "studio-dark"}
 	if b, err := os.ReadFile(s.SettingsPath); err == nil {
 		_ = json.Unmarshal(b, &st)
 	}
@@ -105,6 +107,7 @@ type ProjectInfo struct {
 	Beats        int     `json:"beats"`
 	Duration     float64 `json:"duration"`
 	HasDraft     bool    `json:"hasDraft"`
+	Modified     int64   `json:"modified"` // plan modification time in milliseconds
 	SkillDir     string  `json:"skillDir"`
 }
 
@@ -155,6 +158,9 @@ func describe(dir string) (ProjectInfo, error) {
 	}
 	info := ProjectInfo{Dir: pr.Dir, Title: pl.Title, Format: pl.Format, Theme: pl.Theme,
 		CaptionStyle: pl.Captions.Style, Beats: len(pl.Beats), Duration: pl.Duration()}
+	if st, err := os.Stat(pr.PlanPath()); err == nil {
+		info.Modified = st.ModTime().UnixMilli()
+	}
 	_, err = os.Stat(pr.DraftPath())
 	info.HasDraft = err == nil
 	info.SkillDir, _ = skill.Dir(pr.Dir)

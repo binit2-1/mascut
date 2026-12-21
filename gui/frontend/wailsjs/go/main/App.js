@@ -30,6 +30,10 @@ export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
 
+export function CreateProjectAt(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateProjectAt'](arg1, arg2, arg3);
+}
+
 export function Export(arg1) {
   return window['go']['main']['App']['Export'](arg1);
 }
@@ -82,12 +86,20 @@ export function PickProject() {
   return window['go']['main']['App']['PickProject']();
 }
 
+export function PickProjectFolder() {
+  return window['go']['main']['App']['PickProjectFolder']();
+}
+
 export function PickSaveFolder() {
   return window['go']['main']['App']['PickSaveFolder']();
 }
 
 export function PreviewDoc(arg1) {
   return window['go']['main']['App']['PreviewDoc'](arg1);
+}
+
+export function ProjectPoster(arg1) {
+  return window['go']['main']['App']['ProjectPoster'](arg1);
 }
 
 export function ProposeEdits(arg1, arg2, arg3, arg4, arg5, arg6) {

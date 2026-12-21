@@ -1,0 +1,21 @@
+{
+  "id": "studio-dark",
+  "name": "Studio Dark",
+  "dark": true,
+  "source": "Mascut (neutral NLE greys)",
+  "colors": {
+    "bg": "#1d1d1d",
+    "bgElevated": "#232323",
+    "surface": "#2e2e2e",
+    "border": "#3a3a3a",
+    "fg": "#e1e1e1",
+    "fgMuted": "#a8a8a8",
+    "accent": "#1473e6",
+    "accent2": "#5aa8ff",
+    "highlight": "#f5c542",
+    "success": "#4cc38a",
+    "warning": "#f29a4a",
+    "danger": "#f0656a",
+    "onAccent": "#ffffff"
+  }
+}

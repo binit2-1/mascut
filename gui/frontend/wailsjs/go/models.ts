@@ -4,18 +4,18 @@ export namespace gui {
 	    summary: string;
 	    edits: plan.Edit[];
 	    revision: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AgentProposal(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.summary = source["summary"];
 	        this.edits = this.convertValues(source["edits"], plan.Edit);
 	        this.revision = source["revision"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -77,17 +77,17 @@ export namespace gui {
 	export class FontImport {
 	    font: string;
 	    edit: EditResult;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new FontImport(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.font = source["font"];
 	        this.edit = this.convertValues(source["edit"], EditResult);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -115,6 +115,7 @@ export namespace gui {
 	    beats: number;
 	    duration: number;
 	    hasDraft: boolean;
+	    modified: number;
 	    skillDir: string;
 	
 	    static createFrom(source: any = {}) {
@@ -131,6 +132,7 @@ export namespace gui {
 	        this.beats = source["beats"];
 	        this.duration = source["duration"];
 	        this.hasDraft = source["hasDraft"];
+	        this.modified = source["modified"];
 	        this.skillDir = source["skillDir"];
 	    }
 	}

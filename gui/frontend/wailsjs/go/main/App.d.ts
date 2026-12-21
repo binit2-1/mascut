@@ -19,6 +19,8 @@ export function ClearSaveFolder():Promise<gui.Settings>;
 
 export function CreateProject(arg1:string,arg2:string):Promise<gui.ProjectInfo>;
 
+export function CreateProjectAt(arg1:string,arg2:string,arg3:string):Promise<gui.ProjectInfo>;
+
 export function Export(arg1:string):Promise<string>;
 
 export function ExportVideo(arg1:string,arg2:string):Promise<string>;
@@ -45,9 +47,13 @@ export function PickMedia(arg1:string,arg2:string):Promise<gui.EditResult>;
 
 export function PickProject():Promise<gui.ProjectInfo>;
 
+export function PickProjectFolder():Promise<string>;
+
 export function PickSaveFolder():Promise<gui.Settings>;
 
 export function PreviewDoc(arg1:string):Promise<string>;
+
+export function ProjectPoster(arg1:string):Promise<string>;
 
 export function ProposeEdits(arg1:string,arg2:string,arg3:string,arg4:number,arg5:Array<plan.Ref>,arg6:boolean):Promise<gui.AgentProposal>;
 

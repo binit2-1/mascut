@@ -30,7 +30,7 @@ func setup(t *testing.T) (*Service, string) {
 
 func TestSettingsPersistAndRejectUnknownTheme(t *testing.T) {
 	s, _ := setup(t)
-	if s.Settings().Theme != "catppuccin-mocha" {
+	if s.Settings().Theme != "studio-dark" {
 		t.Fatal("default theme should be Catppuccin Mocha")
 	}
 	if err := s.SaveSettings(Settings{Theme: "nord"}); err != nil {
@@ -65,7 +65,7 @@ func TestSetCaptionStyleLeavesVideoThemeAlone(t *testing.T) {
 func TestAllThemesListedWithAA(t *testing.T) {
 	s, _ := setup(t)
 	ts, err := s.Themes()
-	if err != nil || len(ts) != 9 {
+	if err != nil || len(ts) != 10 {
 		t.Fatalf("%d themes, %v", len(ts), err)
 	}
 	for _, th := range ts {
@@ -80,8 +80,8 @@ func TestAllThemesListedWithAA(t *testing.T) {
 
 func TestBackgroundFollowsAppTheme(t *testing.T) {
 	s, _ := setup(t)
-	if r, g, b := s.Background(); r != 0x1e || g != 0x1e || b != 0x2e {
-		t.Fatalf("mocha bg = %02x%02x%02x", r, g, b)
+	if r, g, b := s.Background(); r != 0x1d || g != 0x1d || b != 0x1d {
+		t.Fatalf("studio bg = %02x%02x%02x", r, g, b)
 	}
 	s.SaveSettings(Settings{Theme: "catppuccin-latte"})
 	if r, g, b := s.Background(); r != 0xef || g != 0xf1 || b != 0xf5 {
