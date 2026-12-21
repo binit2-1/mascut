@@ -39,6 +39,8 @@ export function MediaBase():Promise<string>;
 
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 
+export function PickFont(arg1:string,arg2:string,arg3:plan.Ref):Promise<gui.FontImport>;
+
 export function PickMedia(arg1:string,arg2:string):Promise<gui.EditResult>;
 
 export function PickProject():Promise<gui.ProjectInfo>;

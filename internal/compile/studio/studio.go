@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -127,6 +128,7 @@ type Captions struct {
 
 // CaptionStyle is theme.CaptionStyle with colours resolved to hex values.
 type CaptionStyle struct {
+	Typeface    string  `json:"typeface,omitempty"`
 	FontSize    int     `json:"fontSize"`
 	FontWeight  int     `json:"fontWeight"`
 	Stroke      int     `json:"stroke"`
@@ -231,7 +233,7 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 	if p.Captions.Enabled && len(in.Words) > 0 {
 		cs, t := in.Caption, in.Theme
 		c := &Captions{Style: CaptionStyle{
-			FontSize: cs.FontSize, FontWeight: cs.FontWeight, Stroke: cs.Stroke, StrokeColor: t.Color(cs.StrokeColor),
+			Typeface: p.Captions.Typeface, FontSize: cs.FontSize, FontWeight: cs.FontWeight, Stroke: cs.Stroke, StrokeColor: t.Color(cs.StrokeColor),
 			Uppercase: cs.Uppercase, Fill: t.Color(cs.Fill), Active: t.Color(cs.Active), ActiveScale: cs.ActiveScale, Box: cs.Box,
 		}}
 		for _, ln := range captions.Group(in.Words, p.Captions.WordsPerLine, 0.7) {
@@ -322,6 +324,27 @@ func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
 			}
 		}
 		res[r.name] = Font{Family: font.Family, URL: url}
+	}
+	for role, name := range map[string]string{"geist": "Geist", "geist-mono": "Geist Mono"} {
+		url := "assets/fonts/" + bundled[name]
+		if err := addEmbedded(out, url, url); err != nil {
+			return nil, err
+		}
+		res[role] = Font{Family: name, URL: url}
+	}
+	for key, font := range f.Library {
+		if _, reserved := res[key]; reserved || font.File == "" {
+			continue
+		}
+		src := abs(in.ProjectDir, font.File)
+		if info, err := os.Stat(src); err != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("font %q is missing: %s", font.Family, font.File)
+		}
+		url := "assets/fonts/" + filepath.Base(font.File)
+		out.Copies[url] = src
+		// Distinct browser names keep imported faces separate from system fonts
+		// and from other weights imported as standalone font files.
+		res[key] = Font{Family: "Mascut " + safeID(key), URL: url}
 	}
 	return res, nil
 }

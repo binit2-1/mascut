@@ -28,7 +28,11 @@ export type PBeat = {
   [k: string]: unknown;
 };
 export type PMarker = { t: number; note?: string };
+export type FontLibrary = Record<string, { family: string; file?: string }>;
+
 export type PPlan = {
+  fonts?: { library?: FontLibrary };
+  captions?: { typeface?: string };
   markers?: PMarker[];
   title: string;
   format: string;

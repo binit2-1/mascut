@@ -1053,7 +1053,14 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			});
 			document.fonts.add(face);
 			faces.push(face);
+			if (!exporting) face.load().catch(() => opts.onError?.(`Could not load ${f.family}.`));
 		}
+		const applyFont = (el, id, selectors) => {
+			if (!id || !Object.hasOwn(doc.fonts, id)) return;
+			const family = JSON.stringify(doc.fonts[id].family);
+			if (selectors) for (const child of el.querySelectorAll(selectors)) child.style.fontFamily = family;
+			else el.style.fontFamily = family;
+		};
 		const views = [];
 		const shots = [];
 		const overlays = [];
@@ -1108,6 +1115,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				const main = build("shot", scene.html, start, end, (v) => {
 					v.el.dataset.beat = b.id;
 					v.el.dataset.ref = `${b.id}:shot:${i}`;
+					applyFont(v.el, sh.visual.typeface, ".title, .subtitle, .kinetic, .kw, .label, pre, .lang, .cnum, .clabel, .logoname");
 					scene.animate((sel) => v.el.querySelector(sel), v.tl, (sel) => [...v.el.querySelectorAll(sel)]);
 				}, start).videos.find((r) => r.el.classList.contains("fg"));
 				if (main) main.unmuted = sh.visual.muted === false;
@@ -1122,7 +1130,11 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					seed: seed++
 				}, ovs, b.end - b.start);
 				const view = build("ovl", scene.html, b.start, b.end, (v) => scene.animate((sel) => v.el.querySelector(sel), v.tl, (sel) => [...v.el.querySelectorAll(sel)]), b.start);
-				for (const el of view.el.querySelectorAll("[data-ov]")) el.setAttribute("data-ref", `${b.id}:overlay:${el.getAttribute("data-ov")}`);
+				for (const el of view.el.querySelectorAll("[data-ov]")) {
+					const index = Number(el.getAttribute("data-ov"));
+					el.setAttribute("data-ref", `${b.id}:overlay:${index}`);
+					if (el instanceof HTMLElement) applyFont(el, ovs[index]?.typeface, "span");
+				}
 				for (const r of view.videos) {
 					const i = Number(r.el.closest("[data-ov]")?.dataset.ov ?? 0);
 					r.t0 = b.start + (ovs[i]?.at ?? 0);
@@ -1136,6 +1148,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			for (const ln of doc.captions.lines) {
 				const el = document.createElement("div");
 				el.className = "line";
+				applyFont(el, doc.captions.style.typeface);
 				el.style.visibility = "hidden";
 				el.innerHTML = ln.words.map((w) => `<span class="w">${esc(w.text)}</span>`).join(" ");
 				band.append(el);

@@ -56,7 +56,18 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     const face = new FontFace(f.family, `url("${url(f.url)}")`, { weight: "100 900", display: "block" });
     document.fonts.add(face);
     faces.push(face);
+    if (!exporting) void face.load().catch(() => opts.onError?.(`Could not load ${f.family}.`));
   }
+
+  const applyFont = (el: HTMLElement, id: string | undefined, selectors?: string) => {
+    if (!id || !Object.hasOwn(doc.fonts, id)) return;
+    const family = JSON.stringify(doc.fonts[id].family);
+    if (selectors) {
+      for (const child of el.querySelectorAll<HTMLElement>(selectors)) child.style.fontFamily = family;
+    } else {
+      el.style.fontFamily = family;
+    }
+  };
 
   const views: View[] = [];
   const shots: View[] = [];
@@ -108,6 +119,11 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
         (v) => {
           v.el.dataset.beat = b.id;
           v.el.dataset.ref = `${b.id}:shot:${i}`;
+          applyFont(
+            v.el,
+            sh.visual.typeface,
+            ".title, .subtitle, .kinetic, .kw, .label, pre, .lang, .cnum, .clabel, .logoname",
+          );
           scene.animate(
             (sel) => v.el.querySelector(sel),
             v.tl,
@@ -137,7 +153,9 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
         b.start,
       );
       for (const el of view.el.querySelectorAll<Element>("[data-ov]")) {
-        el.setAttribute("data-ref", `${b.id}:overlay:${el.getAttribute("data-ov")}`);
+        const index = Number(el.getAttribute("data-ov"));
+        el.setAttribute("data-ref", `${b.id}:overlay:${index}`);
+        if (el instanceof HTMLElement) applyFont(el, ovs[index]?.typeface, "span");
       }
       // Overlay videos (meme stickers) start with their overlay.
       for (const r of view.videos) {
@@ -156,6 +174,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
     for (const ln of doc.captions.lines) {
       const el = document.createElement("div");
       el.className = "line";
+      applyFont(el, doc.captions.style.typeface);
       el.style.visibility = "hidden";
       el.innerHTML = ln.words.map((w) => `<span class="w">${esc(w.text)}</span>`).join(" ");
       band.append(el);

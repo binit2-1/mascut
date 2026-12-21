@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import CaptionWords from "../components/CaptionWords";
+import FontPicker from "../components/FontPicker";
 import { Api, errorText, type gui, type theme } from "../lib/api";
+import type { PPlan } from "../lib/editor";
 import { resolve } from "../lib/theme";
 
 type Props = { project: gui.ProjectInfo | null; themes: gui.ThemeInfo[]; onSaved: () => void };
@@ -52,7 +54,58 @@ function Preview({ c, cs }: { c: Record<string, string>; cs: theme.CaptionStyle 
   );
 }
 
+function CaptionFont({ dir, onChanged }: { dir: string; onChanged: () => void }) {
+  const [edit, setEdit] = useState<gui.EditResult | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void Api.LoadEditor(dir)
+      .then((result) => {
+        if (active) setEdit(result);
+      })
+      .catch((err) => {
+        if (active) setError(errorText(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [dir]);
+
+  if (!edit) return error ? <p role="status">{error}</p> : null;
+  const data = JSON.parse(edit.plan) as PPlan;
+  return (
+    <FontPicker
+      value={data.captions?.typeface ?? ""}
+      fonts={data.fonts?.library}
+      onChange={async (id) => {
+        const current = await Api.LoadEditor(dir);
+        const result = await Api.ApplyAtRevision(dir, current.revision, [
+          {
+            op: "caption-font",
+            value: id,
+            ref: { beat: "", kind: "caption", index: 0 },
+            start: 0,
+            end: 0,
+            t: 0,
+          } as unknown as import("../lib/api").plan.Edit,
+        ]);
+        setEdit(result);
+        onChanged();
+      }}
+      onImport={async () => {
+        const current = await Api.LoadEditor(dir);
+        const imported = await Api.PickFont(dir, current.revision, { beat: "", kind: "caption", index: 0 });
+        if (imported.font) {
+          setEdit(imported.edit);
+          onChanged();
+        }
+      }}
+    />
+  );
+}
+
 export default function CaptionsView({ project, themes, onSaved }: Props) {
+  const [fontVersion, setFontVersion] = useState(0);
   const [captions, setCaptions] = useState<theme.CaptionStyle[]>([]);
   const [captionId, setCaptionId] = useState(project?.captionStyle || "pop");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -121,7 +174,12 @@ export default function CaptionsView({ project, themes, onSaved }: Props) {
         </button>
         {msg && <span className={msg.ok ? "muted" : "notice error"}>{msg.text}</span>}
       </div>
-      <CaptionWords key={project.dir + project.captionStyle} dir={project.dir} />
+      <CaptionFont
+        key={project.dir}
+        dir={project.dir}
+        onChanged={() => setFontVersion((version) => version + 1)}
+      />
+      <CaptionWords key={`${project.dir}-${project.captionStyle}-${fontVersion}`} dir={project.dir} />
     </>
   );
 }

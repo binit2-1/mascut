@@ -85,6 +85,11 @@ cancel an in-progress render. In **Agent**, choose your installed Codex or Claud
 request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal
 before applying it as one undoable edit.
 
+Select a title, kinetic text, code shot, or text overlay and use **Inspector → Font family**.
+**Add font** imports and immediately applies a TTF, OTF, WOFF, or WOFF2 file. Imported fonts are
+available from the same dropdown throughout the project. Use **Captions → Font family** to change
+the caption font. Mascut copies imported files into the project's `fonts/` folder for preview and export.
+
 ## Development
 
 ```bash

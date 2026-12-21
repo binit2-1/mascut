@@ -70,6 +70,10 @@ export function OpenProject(arg1) {
   return window['go']['main']['App']['OpenProject'](arg1);
 }
 
+export function PickFont(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PickFont'](arg1, arg2, arg3);
+}
+
 export function PickMedia(arg1, arg2) {
   return window['go']['main']['App']['PickMedia'](arg1, arg2);
 }

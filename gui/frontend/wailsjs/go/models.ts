@@ -74,6 +74,38 @@ export namespace gui {
 		    return a;
 		}
 	}
+	export class FontImport {
+	    font: string;
+	    edit: EditResult;
+
+	    static createFrom(source: any = {}) {
+	        return new FontImport(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.font = source["font"];
+	        this.edit = this.convertValues(source["edit"], EditResult);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ProjectInfo {
 	    dir: string;
 	    title: string;
@@ -290,6 +322,7 @@ export namespace plan {
 	    }
 	}
 	export class Overlay {
+	    typeface?: string;
 	    type: string;
 	    text?: string;
 	    at?: number;
@@ -311,6 +344,7 @@ export namespace plan {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.typeface = source["typeface"];
 	        this.type = source["type"];
 	        this.text = source["text"];
 	        this.at = source["at"];
@@ -340,6 +374,7 @@ export namespace plan {
 	    asset?: string;
 	    trim?: number[];
 	    muted?: boolean;
+	    typeface?: string;
 	    font?: string;
 	    fit?: string;
 	    bg?: string;
@@ -375,6 +410,7 @@ export namespace plan {
 	        this.asset = source["asset"];
 	        this.trim = source["trim"];
 	        this.muted = source["muted"];
+	        this.typeface = source["typeface"];
 	        this.font = source["font"];
 	        this.fit = source["fit"];
 	        this.bg = source["bg"];

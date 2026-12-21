@@ -201,6 +201,13 @@ func (p *Plan) Apply(e Edit) (Ref, error) {
 		return Ref{}, p.remove(e.Ref)
 	case "insert":
 		return p.insert(e)
+	case "caption-font":
+		var font string
+		if err := json.Unmarshal(e.Value, &font); err != nil {
+			return Ref{}, err
+		}
+		p.Captions.Typeface = font
+		return Ref{}, nil
 	case "mix":
 		return Ref{}, p.mix(e)
 	case "set":

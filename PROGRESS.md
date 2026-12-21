@@ -107,3 +107,8 @@
 - Studio remains the default after the HyperFrames comparison. A repeated renderer benchmark with equivalent composition inputs, scrub and drag latency percentiles, and native audio-drift profiling remain open.
 - Native Fedora/WebKitGTK smoke tests advanced the playhead by 1.4 s in 1.51 s on the Rust demo and 1.5 s in 1.52 s on the 60-second fixture. Adding a sticker during playback saved it while the playhead continued, and Undo restored the prior plan.
 - Final verification passed with `make gui`, `make check`, and the frontend TypeScript check.
+
+## Project font controls
+
+- Inspector and Captions now offer bundled and imported font families. Add Font applies the selected TTF, OTF, WOFF, or WOFF2 file and copies it into the project.
+- A regression test confirmed that preview and export resolve the project copy after the source file is removed. A Chrome frame comparison confirmed that assigning the imported face changes the rendered title. `make check`, TypeScript, and the native app build passed.

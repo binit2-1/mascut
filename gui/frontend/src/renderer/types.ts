@@ -8,6 +8,7 @@ export interface Word {
 }
 
 export interface Overlay {
+  typeface?: string;
   type: "sticker" | "nametag" | "arrow" | "pointer" | "image" | "emoji" | "label";
   text?: string;
   at?: number;
@@ -57,6 +58,7 @@ export interface DiagramArrow {
 }
 
 export interface Visual {
+  typeface?: string;
   type: string;
   text?: string;
   subtitle?: string;
@@ -105,6 +107,7 @@ export interface Beat {
 }
 
 export interface CaptionStyle {
+  typeface?: string;
   fontSize: number;
   fontWeight: number;
   stroke: number;

@@ -40,9 +40,10 @@ type Marker struct {
 // File is set it is a font file in the project (e.g. fonts/Inter.woff2).
 // Empty roles fall back to the bundled Geist / Geist Mono.
 type Fonts struct {
-	Display *Font `json:"display,omitempty"` // headlines, keyword cards
-	Body    *Font `json:"body,omitempty"`    // captions, labels
-	Mono    *Font `json:"mono,omitempty"`    // code scenes
+	Library map[string]Font `json:"library,omitempty"`
+	Display *Font           `json:"display,omitempty"` // headlines, keyword cards
+	Body    *Font           `json:"body,omitempty"`    // captions, labels
+	Mono    *Font           `json:"mono,omitempty"`    // code scenes
 }
 
 type Font struct {
@@ -51,6 +52,7 @@ type Font struct {
 }
 
 type Captions struct {
+	Typeface     string            `json:"typeface,omitempty"`
 	Words        []transcript.Word `json:"words,omitempty"` // optional hand-edited text and timing
 	Enabled      bool              `json:"enabled"`
 	Style        string            `json:"style,omitempty"`        // caption style id, e.g. "pop"
@@ -181,6 +183,7 @@ type Visual struct {
 	Asset      string         `json:"asset,omitempty"`
 	Trim       []float64      `json:"trim,omitempty"`
 	Muted      *bool          `json:"muted,omitempty"`
+	Typeface   string         `json:"typeface,omitempty"`
 	Font       string         `json:"font,omitempty"`
 	Fit        string         `json:"fit,omitempty"` // cover | contain (default depends on type and format)
 	Bg         string         `json:"bg,omitempty"`
@@ -232,20 +235,21 @@ func (b Beat) Assets() []string {
 // Overlay is an element on top of whatever shot is showing. X/Y are % of the
 // frame (the element's centre); 0 means "the type's default place".
 type Overlay struct {
-	Type  string  `json:"type"` // sticker | nametag | arrow | pointer | image | emoji | label
-	Text  string  `json:"text,omitempty"`
-	At    float64 `json:"at,omitempty"`  // seconds into the beat
-	Dur   float64 `json:"dur,omitempty"` // seconds; 0 = until the beat ends
-	Style string  `json:"style,omitempty"`
-	X     float64 `json:"x,omitempty"`
-	Y     float64 `json:"y,omitempty"`
-	TX    float64 `json:"tx,omitempty"` // arrow head
-	TY    float64 `json:"ty,omitempty"`
-	Rot   float64 `json:"rot,omitempty"`
-	Scale float64 `json:"scale,omitempty"` // image: width as % of the frame; text overlays: size in % (100 = normal)
-	Asset string  `json:"asset,omitempty"`
-	Enter string  `json:"enter,omitempty"`
-	Color string  `json:"color,omitempty"`
+	Typeface string  `json:"typeface,omitempty"`
+	Type     string  `json:"type"` // sticker | nametag | arrow | pointer | image | emoji | label
+	Text     string  `json:"text,omitempty"`
+	At       float64 `json:"at,omitempty"`  // seconds into the beat
+	Dur      float64 `json:"dur,omitempty"` // seconds; 0 = until the beat ends
+	Style    string  `json:"style,omitempty"`
+	X        float64 `json:"x,omitempty"`
+	Y        float64 `json:"y,omitempty"`
+	TX       float64 `json:"tx,omitempty"` // arrow head
+	TY       float64 `json:"ty,omitempty"`
+	Rot      float64 `json:"rot,omitempty"`
+	Scale    float64 `json:"scale,omitempty"` // image: width as % of the frame; text overlays: size in % (100 = normal)
+	Asset    string  `json:"asset,omitempty"`
+	Enter    string  `json:"enter,omitempty"`
+	Color    string  `json:"color,omitempty"`
 }
 
 // Asset records where a third-party file came from. Seconds used is derived

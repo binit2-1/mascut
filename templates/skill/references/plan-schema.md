@@ -123,3 +123,10 @@ Reference media by id. `mascut assets use <id> <dir>` copies its provenance into
   automatic caption words in preview and export. Omit it to use aligned narration captions.
 - `audio.narrationGain`, `audio.musicGain`, and `audio.effectsGain` are optional linear gains from
   0 (mute) to 1. Omit them to use the default mix.
+
+### Project typefaces
+
+`fonts.library` maps a stable key to a `{family, file}` entry. `visual.typeface`, `overlay.typeface`
+and `captions.typeface` select one of these keys or a bundled face such as `geist`, `geist-mono`,
+`condensed`, `comic`, `comic2`, or `pixel`. The existing kinetic `font` field still controls its
+default lettering preset when no explicit typeface is set.

@@ -87,6 +87,17 @@ func (a *App) SaveCaptionWords(dir, revision string, words []transcript.Word) (g
 	return a.svc.SaveCaptionWords(dir, revision, words)
 }
 
+func (a *App) PickFont(dir, revision string, target plan.Ref) (gui.FontImport, error) {
+	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   "Import and apply font",
+		Filters: []runtime.FileFilter{{DisplayName: "Font files", Pattern: "*.ttf;*.otf;*.woff;*.woff2"}},
+	})
+	if err != nil {
+		return gui.FontImport{}, err
+	}
+	return a.svc.ImportFont(dir, revision, file, target)
+}
+
 func (a *App) PickMedia(dir, revision string) (gui.EditResult, error) {
 	files, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Import project media",

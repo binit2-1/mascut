@@ -4,6 +4,7 @@ import { Play, Scissors, Trash } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { type EditInput, type Item, lookup, type PPlan, type Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
+import FontPicker from "./FontPicker";
 
 type Field =
   | { k: string; label: string; kind: "text" | "area" | "number" | "bool" | "json" | "asset" }
@@ -52,7 +53,7 @@ const visualFields: Record<string, Field[]> = {
   ],
   kinetic: [
     { k: "text", label: "Words", kind: "text" },
-    { k: "font", label: "Font", kind: "select", options: ["comic", "condensed", "pixel"] },
+    { k: "font", label: "Default lettering", kind: "select", options: ["comic", "condensed", "pixel"] },
   ],
   keyword: [
     { k: "text", label: "Word", kind: "text" },
@@ -155,9 +156,19 @@ type Props = {
   playhead: Playhead;
   count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
+  onImportFont: (target: Ref) => Promise<void>;
 };
 
-export default function Inspector({ plan, selection, item, fps, playhead, count, onEdit }: Props) {
+export default function Inspector({
+  plan,
+  selection,
+  item,
+  fps,
+  playhead,
+  count,
+  onEdit,
+  onImportFont,
+}: Props) {
   const obj = selection ? lookup(plan, selection) : null;
   if (!selection || !obj) {
     return (
@@ -282,6 +293,16 @@ export default function Inspector({ plan, selection, item, fps, playhead, count,
             ))}
           </select>
         </Row>
+      )}
+      {((selection.kind === "shot" &&
+        ["title", "kinetic", "keyword", "emoji", "code", "counter", "logo"].includes(type)) ||
+        (selection.kind === "overlay" && ["sticker", "label", "nametag"].includes(type))) && (
+        <FontPicker
+          fonts={plan.fonts?.library}
+          value={String(obj.typeface ?? "")}
+          onChange={async (id) => set("typeface", id || null)}
+          onImport={() => onImportFont(selection)}
+        />
       )}
       {fields.map((f) => (
         <FieldInput

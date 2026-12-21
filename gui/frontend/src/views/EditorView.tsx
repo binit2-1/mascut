@@ -466,6 +466,11 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                   plan={ed.plan}
                   selection={selection}
                   item={selection ? items.find((item) => sameRef(item.ref, selection)) : undefined}
+                  onImportFont={async (target) => {
+                    if (!revision) return;
+                    const imported = await Api.PickFont(dir, revision, target as plan.Ref);
+                    if (imported.font) accept(imported.edit);
+                  }}
                   fps={fps}
                   count={selected.length}
                   playhead={playhead}

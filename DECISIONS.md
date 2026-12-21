@@ -69,3 +69,4 @@ This file records every deviation from the brief, and every default I picked wit
 | 62 | 2026-12-21 | Persist optional caption words using the same text and timing shape as the transcript. | The desktop can correct captions independently of narration and return to automatic alignment with one action. |
 | 63 | 2026-12-21 | Start in-app agent requests in proposal mode and validate their edit batch before showing it for approval. | The user can review the exact edits and apply them against the revision the agent saw. |
 | 64 | 2026-12-21 | Keep media thumbnails out of the preview render document. | A thumbnail finishing in the background should update the media bin without restarting playback. |
+| 65 | 2026-12-21 | Choose a font in the selected text element’s Inspector or the Captions workspace. Carry imported font files with the project. | Font selection follows the text workflow editors know. Preview and Studio export resolve the same project font file. |
