@@ -81,4 +81,7 @@
 - Editor: media panel, program monitor, Inspector, timeline with snapping to words/cuts/playhead, voice waveform, undo/redo, live reload of agent edits. Checked in headless Chrome against the Rust project: drag moved a sticker into the next beat and saved; selection opened the inspector.
 - Agent tools: `mascut timeline [--at T] [--json]`, `mascut edit move|trim|split|delete|insert|set|edge|batch|undo`, `mascut frame --at …|--every N` (contact sheet). Tried on a copy of the Rust project: set, insert, move, batch, delete, two undos, bad field refused, 4-frame sheet in 1.7 s.
 - Skill pack: new `references/editing.md`; SKILL.md, CLAUDE.md and AGENTS.md tell agents to edit with these tools after the first draft.
-- Next: program monitor editing (select, drag, scale, text in place), then Premiere timeline tools.
+- Program monitor: click to select, drag overlays (centre snapping), resize handle, double-click text editing. Checked headlessly: a sticker moved to (32.2, 40.6), resized to 177 %, retitled.
+- Premiere tools: V/C tools, Ctrl+K, multi-select, copy/cut/paste, Alt-drag duplicate, nudge, ↑/↓ cuts, J/K/L, markers (also `mascut edit mark|unmark`), track hide/mute, right-click menu. Checked headlessly: razor cut, two-item delete and paste, Alt-drag duplicate, marker.
+- Fixed: the preview remounted on every frame (plan and doc were re-parsed each render), so Play stopped immediately. Playback now runs (2.5 s of real time = 2.5 s of video).
+- Next: media panel (import, search tabs, drag to the timeline), then the agent chat.

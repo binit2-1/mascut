@@ -48,6 +48,8 @@ Get them from ` + "`mascut timeline`" + `. Times are seconds from the start of t
   edge   <beat> --at T                move the start of a beat (and the end of the one before)
   batch  [file.json | -]              a JSON array of edits applied as one change
                                       ({"op":"set","ref":{"beat":"b02","kind":"overlay","index":0},"field":"y","value":20})
+  mark   --at T ["note"]               pin a note to a time (the human reads markers on the timeline)
+  unmark <n>                          remove marker n (from ` + "`mascut timeline`" + `)
   undo                                bring back plan.json from before the last change
 `
 
@@ -205,6 +207,25 @@ func cmdEdit(args []string) error {
 			return err
 		}
 		edits = append(edits, plan.Edit{Op: "edge", Ref: plan.Ref{Beat: rest[0], Kind: "beat"}, Start: t})
+	case "mark":
+		t, err := need(*at, "at")
+		if err != nil {
+			return err
+		}
+		e := plan.Edit{Op: "mark", T: t}
+		if len(rest) > 0 {
+			e.Value, _ = json.Marshal(strings.Join(rest, " "))
+		}
+		edits = append(edits, e)
+	case "unmark":
+		if len(rest) == 0 {
+			return errors.New("unmark needs a marker number")
+		}
+		n, err := strconv.Atoi(rest[0])
+		if err != nil {
+			return fmt.Errorf("marker number: %w", err)
+		}
+		edits = append(edits, plan.Edit{Op: "unmark", Ref: plan.Ref{Kind: "marker", Index: n}})
 	case "batch":
 		var r io.Reader = os.Stdin
 		if len(rest) > 0 && rest[0] != "-" {
@@ -233,13 +254,17 @@ func cmdEdit(args []string) error {
 		return err
 	}
 	touched := map[string]bool{}
+	printed := false
 	for _, r := range refs {
-		if r.Beat != "" {
+		printed = printed || r.Kind == "marker" || r.Beat != ""
+		if r.Kind == "marker" {
+			fmt.Println("ok marker", r.Index)
+		} else if r.Beat != "" {
 			fmt.Println("ok", r)
 			touched[r.Beat] = true
 		}
 	}
-	if len(touched) == 0 {
+	if !printed {
 		fmt.Println("ok")
 	}
 	issues := validate.Check(pl, validate.Defaults())
@@ -330,9 +355,16 @@ func cmdTimeline(args []string) error {
 	if *asJSON {
 		return json.NewEncoder(os.Stdout).Encode(map[string]any{
 			"title": pl.Title, "format": pl.Format, "duration": pl.Duration(), "beats": beats, "items": items,
+			"markers": pl.Markers,
 		})
 	}
 	fmt.Printf("%s  (%s, %.2fs)\n", pl.Title, pl.Format, pl.Duration())
+	if len(pl.Markers) > 0 {
+		fmt.Println("\nmarkers (notes from the human or an agent):")
+		for i, m := range pl.Markers {
+			fmt.Printf("  %d  %6.2f  %s\n", i, m.T, m.Note)
+		}
+	}
 	for _, b := range beats {
 		lock := ""
 		if b.Locked {

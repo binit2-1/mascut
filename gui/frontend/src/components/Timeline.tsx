@@ -1,18 +1,28 @@
 // The timeline: beats (sentences), shots, overlays, sound effects and the
-// narration waveform, in absolute seconds. Drag a block to move it, drag its
-// edges to trim, drag between beats to retime them. Snaps to spoken words,
-// beat edges, the playhead and other blocks (hold Alt to turn snapping off).
+// narration waveform, in absolute seconds, with Premiere's tools and keys:
+// V select, C razor, S snapping, Alt-drag duplicates, Shift-click adds to
+// the selection, = / - / \ zoom, M marker. Drag a block to move it, its
+// edges to trim, the line between beats to retime them. Snaps to spoken
+// words, cuts, markers and the playhead (hold Shift while dragging to stop).
 import {
   ArrowsInLineHorizontal,
+  Cursor,
+  Eye,
+  EyeSlash,
+  Knife,
   MagnetStraight,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
   Pause,
   Play,
+  SpeakerHigh,
+  SpeakerSlash,
 } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { gui, transcript, validate } from "../lib/api";
-import { type EditInput, type Item, type PPlan, type Ref, refKey, sameRef } from "../lib/editor";
+import { copyOf, type EditInput, type Item, type PPlan, type Ref, refKey, sameRef } from "../lib/editor";
+
+export type Hidden = { overlays: boolean; sfx: boolean; voice: boolean };
 
 type Props = {
   plan: PPlan;
@@ -22,6 +32,12 @@ type Props = {
   voice: gui.Voice | null;
   issues: validate.Issue[];
   selection: Ref | null;
+  selected: Ref[];
+  hidden: Hidden;
+  onToggleTrack: (t: keyof Hidden) => void;
+  onToggleSelect: (r: Ref) => void;
+  onCopy: (items: Item[]) => void;
+  onDelete: (refs: Ref[]) => void;
   playing: boolean;
   onToggle: () => void;
   onSeek: (t: number) => void;
@@ -30,7 +46,8 @@ type Props = {
 };
 
 type Mode = "move" | "start" | "end";
-type Drag = { item: Item; mode: Mode; x0: number; moved: boolean; start: number; end: number };
+type Drag = { item: Item; mode: Mode; x0: number; moved: boolean; start: number; end: number; copy: boolean };
+type Menu = { x: number; y: number; t: number; item: Item | null };
 type EdgeDrag = { beat: string; x0: number; t0: number; t: number; moved: boolean };
 
 const ROW = 30;
@@ -53,9 +70,18 @@ export default function Timeline(p: Props) {
   const [pps, setPps] = useState(60); // pixels per second
   const [fitted, setFitted] = useState(false);
   const [snap, setSnap] = useState(true);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [drag, setDragState] = useState<Drag | null>(null);
+  // The ref mirrors the state so pointer handlers never see a stale drag.
+  const dragRef = useRef<Drag | null>(null);
+  const setDrag = (d: Drag | null) => {
+    dragRef.current = d;
+    setDragState(d);
+  };
   const [edge, setEdge] = useState<EdgeDrag | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
+  const [tool, setTool] = useState<"select" | "razor">("select");
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [razorX, setRazorX] = useState<number | null>(null);
   const width = Math.max(1, p.duration * pps);
 
   const fit = () => {
@@ -98,6 +124,7 @@ export default function Timeline(p: Props) {
       out.add(b.start);
       out.add(b.end);
     }
+    for (const m of p.plan.markers ?? []) out.add(m.t);
     for (const i of p.items) {
       if (drag && sameRef(i.ref, drag.item.ref)) continue;
       out.add(i.start);
@@ -106,8 +133,8 @@ export default function Timeline(p: Props) {
     return [...out];
   }, [p.voice, p.plan, p.items, p.time, drag]);
 
-  const snapTo = (t: number, alt: boolean): number => {
-    if (!snap || alt) return t;
+  const snapTo = (t: number, off: boolean): number => {
+    if (!snap || off) return t;
     let best = t;
     let dist = SNAP_PX / pps;
     for (const s of targets) {
@@ -131,6 +158,15 @@ export default function Timeline(p: Props) {
   const onBlockDown = (e: React.PointerEvent, item: Item) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    setMenu(null);
+    if (tool === "razor") {
+      if (item.track === "shots") p.onEdit({ op: "split", t: snapTo(tAt(e.clientX), e.shiftKey) });
+      return;
+    }
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      p.onToggleSelect(item.ref);
+      return;
+    }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     let mode: Mode = "move";
     if (item.track !== "sfx") {
@@ -138,10 +174,11 @@ export default function Timeline(p: Props) {
       else if (r.right - e.clientX < EDGE) mode = "end";
     }
     capture(e);
-    setDrag({ item, mode, x0: e.clientX, moved: false, start: item.start, end: item.end });
+    setDrag({ item, mode, x0: e.clientX, moved: false, start: item.start, end: item.end, copy: false });
   };
 
   const onBlockMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
     if (!drag) return;
     const dt = (e.clientX - drag.x0) / pps;
     const moved = drag.moved || Math.abs(e.clientX - drag.x0) > 3;
@@ -151,19 +188,20 @@ export default function Timeline(p: Props) {
     let end = item.end;
     if (mode === "move") {
       start = Math.max(0, item.start + dt);
-      const s1 = snapTo(start, e.altKey);
-      const s2 = snapTo(start + len, e.altKey) - len;
+      const s1 = snapTo(start, e.shiftKey);
+      const s2 = snapTo(start + len, e.shiftKey) - len;
       start = Math.abs(s1 - start) <= Math.abs(s2 - start) ? s1 : s2;
       end = start + len;
     } else if (mode === "start") {
-      start = Math.min(snapTo(item.start + dt, e.altKey), item.end - 0.2);
+      start = Math.min(snapTo(item.start + dt, e.shiftKey), item.end - 0.2);
     } else {
-      end = Math.max(snapTo(item.end + dt, e.altKey), item.start + 0.2);
+      end = Math.max(snapTo(item.end + dt, e.shiftKey), item.start + 0.2);
     }
-    setDrag({ ...drag, moved, start, end });
+    setDrag({ ...drag, moved, start, end, copy: mode === "move" && e.altKey });
   };
 
   const onBlockUp = () => {
+    const drag = dragRef.current;
     if (!drag) return;
     const { item, mode, moved, start, end } = drag;
     setDrag(null);
@@ -171,7 +209,10 @@ export default function Timeline(p: Props) {
       p.onSelect(item.ref);
       return;
     }
-    if (mode === "move") p.onEdit({ op: "move", ref: item.ref, start });
+    if (mode === "move" && drag.copy) {
+      const c = copyOf(p.plan, item, start);
+      if (c) p.onEdit(c);
+    } else if (mode === "move") p.onEdit({ op: "move", ref: item.ref, start });
     else p.onEdit({ op: "trim", ref: item.ref, start, end });
   };
 
@@ -183,7 +224,7 @@ export default function Timeline(p: Props) {
   };
   const onEdgeMove = (e: React.PointerEvent) => {
     if (!edge) return;
-    const t = snapTo(edge.t0 + (e.clientX - edge.x0) / pps, e.altKey);
+    const t = snapTo(edge.t0 + (e.clientX - edge.x0) / pps, e.shiftKey);
     setEdge({ ...edge, t, moved: edge.moved || Math.abs(e.clientX - edge.x0) > 3 });
   };
   const onEdgeUp = () => {
@@ -197,6 +238,58 @@ export default function Timeline(p: Props) {
     capture(e);
     setScrubbing(true);
     p.onSeek(tAt(e.clientX));
+  };
+
+  // Timeline keys: V select, C razor, S snapping, = / - zoom, \ fit.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit reads the current size
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey)
+        return;
+      const k = e.key.toLowerCase();
+      if (k === "v") setTool("select");
+      else if (k === "c") setTool("razor");
+      else if (k === "s") setSnap((v) => !v);
+      else if (k === "=" || k === "+") setPps((v) => Math.min(800, v * 1.5));
+      else if (k === "-") setPps((v) => Math.max(4, v / 1.5));
+      else if (k === "\\") fit();
+      else if (k === "escape") setMenu(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const openMenu = (e: React.MouseEvent, item: Item | null) => {
+    e.preventDefault();
+    if (item && !p.selected.some((r) => sameRef(r, item.ref))) p.onSelect(item.ref);
+    const host = (e.currentTarget as HTMLElement).closest(".tl")?.getBoundingClientRect();
+    setMenu({ x: e.clientX - (host?.left ?? 0), y: e.clientY - (host?.top ?? 0), t: tAt(e.clientX), item });
+  };
+  const menuItems = (m: Menu): [string, () => void][] => {
+    const sel = p.items.filter((it) => p.selected.some((r) => sameRef(r, it.ref)));
+    const out: [string, () => void][] = [];
+    if (m.item?.track === "shots")
+      out.push(["Split here", () => p.onEdit({ op: "split", t: snapTo(m.t, false) })]);
+    if (sel.length > 0) {
+      out.push([`Copy${sel.length > 1 ? ` ${sel.length} items` : ""}`, () => p.onCopy(sel)]);
+      if (sel.length === 1 && m.item) {
+        const it = m.item;
+        out.push([
+          "Duplicate after",
+          () => {
+            const c = copyOf(p.plan, it, it.track === "sfx" ? it.start + 0.5 : it.end);
+            if (c) p.onEdit(c);
+          },
+        ]);
+      }
+      out.push([
+        `Delete${sel.length > 1 ? ` ${sel.length} items` : ""}`,
+        () => p.onDelete(sel.map((i) => i.ref)),
+      ]);
+    }
+    out.push(["Add marker here", () => p.onEdit({ op: "mark", t: m.t })]);
+    return out;
   };
 
   // Ctrl+wheel zooms around the pointer.
@@ -291,19 +384,46 @@ export default function Timeline(p: Props) {
         <button
           type="button"
           className="btn icon"
-          title="Zoom out"
+          aria-pressed={tool === "select"}
+          title="Selection tool (V)"
+          aria-label="Selection tool"
+          onClick={() => setTool("select")}
+        >
+          <Cursor size={14} weight={tool === "select" ? "fill" : "regular"} />
+        </button>
+        <button
+          type="button"
+          className="btn icon"
+          aria-pressed={tool === "razor"}
+          title="Razor tool (C): click a shot to cut it"
+          aria-label="Razor tool"
+          onClick={() => setTool("razor")}
+        >
+          <Knife size={14} weight={tool === "razor" ? "fill" : "regular"} />
+        </button>
+        <span className="bar-sep" />
+        <button
+          type="button"
+          className="btn icon"
+          title="Zoom out (-)"
           aria-label="Zoom out"
           onClick={() => setPps((v) => Math.max(4, v / 1.5))}
         >
           <MagnifyingGlassMinus size={14} />
         </button>
-        <button type="button" className="btn icon" title="Fit the whole video" aria-label="Fit" onClick={fit}>
+        <button
+          type="button"
+          className="btn icon"
+          title="Fit the whole video (\)"
+          aria-label="Fit"
+          onClick={fit}
+        >
           <ArrowsInLineHorizontal size={14} />
         </button>
         <button
           type="button"
           className="btn icon"
-          title="Zoom in"
+          title="Zoom in (=)"
           aria-label="Zoom in"
           onClick={() => setPps((v) => Math.min(800, v * 1.5))}
         >
@@ -313,26 +433,78 @@ export default function Timeline(p: Props) {
           type="button"
           className="btn icon"
           aria-pressed={snap}
-          title="Snap to words, cuts and the playhead (hold Alt to override)"
+          title="Snapping (S): to words, cuts, markers and the playhead; hold Shift while dragging to override"
           aria-label="Snapping"
           onClick={() => setSnap((v) => !v)}
         >
           <MagnetStraight size={14} weight={snap ? "fill" : "regular"} />
         </button>
         <span className="muted tl-hint">
-          Drag to move · drag edges to trim · S split · Del delete · Ctrl+Z undo
+          V select · C razor · Ctrl+K cut at playhead · Alt-drag duplicate · Shift-click multi-select · M
+          marker · right-click for more
         </span>
       </div>
       <div className="tl-body">
         <div className="tl-heads" style={{ height }}>
-          {tracks.map((t) => (
-            <div key={t.id} className="tl-head" style={{ top: top[t.id], height: t.h }}>
-              {t.label}
-            </div>
-          ))}
+          {tracks.map((t) => {
+            const key =
+              t.id === "overlays" ? "overlays" : t.id === "sfx" ? "sfx" : t.id === "voice" ? "voice" : null;
+            const off = key ? p.hidden[key] : false;
+            return (
+              <div
+                key={t.id}
+                className={`tl-head ${off ? "tl-head-off" : ""}`}
+                style={{ top: top[t.id], height: t.h }}
+              >
+                <span>{t.label}</span>
+                {key && (
+                  <button
+                    type="button"
+                    className="tl-toggle"
+                    aria-pressed={off}
+                    title={
+                      key === "overlays"
+                        ? off
+                          ? "Show in the preview"
+                          : "Hide in the preview"
+                        : off
+                          ? "Unmute"
+                          : "Mute in the preview"
+                    }
+                    onClick={() => p.onToggleTrack(key)}
+                  >
+                    {key === "overlays" ? (
+                      off ? (
+                        <EyeSlash size={12} />
+                      ) : (
+                        <Eye size={12} />
+                      )
+                    ) : off ? (
+                      <SpeakerSlash size={12} />
+                    ) : (
+                      <SpeakerHigh size={12} />
+                    )}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="tl-scroll" ref={scroll}>
-          <div className="tl-canvas" style={{ width, height }}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: the razor line follows the pointer */}
+          <div
+            className={`tl-canvas ${tool === "razor" ? "tl-razor" : ""}`}
+            style={{ width, height }}
+            onPointerMove={(e) => tool === "razor" && setRazorX(snapTo(tAt(e.clientX), e.shiftKey) * pps)}
+            onPointerLeave={() => setRazorX(null)}
+            onPointerDown={(e) => {
+              if (e.button === 0 && e.target === e.currentTarget) {
+                setMenu(null);
+                p.onSelect(null);
+              }
+            }}
+            onContextMenu={(e) => e.target === e.currentTarget && openMenu(e, null)}
+          >
             {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; the keyboard moves the playhead too */}
             <div
               className="tl-ruler"
@@ -395,7 +567,14 @@ export default function Timeline(p: Props) {
               <div
                 key={refKey(it.ref)}
                 className={`tl-block tl-${it.track} t-${it.type}`}
-                data-selected={sameRef(p.selection, it.ref) || undefined}
+                data-selected={p.selected.some((r) => sameRef(r, it.ref)) || undefined}
+                data-primary={sameRef(p.selection, it.ref) || undefined}
+                data-hidden={
+                  (it.track === "overlays" && p.hidden.overlays) ||
+                  (it.track === "sfx" && p.hidden.sfx) ||
+                  undefined
+                }
+                onContextMenu={(e) => openMenu(e, it)}
                 style={blockStyle(it)}
                 title={`${it.type}: ${it.label}`}
                 onPointerDown={(e) => onBlockDown(e, it)}
@@ -425,6 +604,22 @@ export default function Timeline(p: Props) {
                   {w.text}
                 </span>
               ))}
+            {(p.plan.markers ?? []).map((m, i) => (
+              <button
+                key={`m-${m.t}-${m.note ?? ""}`}
+                type="button"
+                className="tl-marker"
+                aria-pressed={p.selection?.kind === "marker" && p.selection.index === i}
+                style={{ left: m.t * pps - 6 }}
+                title={m.note ? `Marker: ${m.note}` : "Marker (click to edit its note)"}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  p.onSeek(m.t);
+                  p.onSelect({ beat: "", kind: "marker", index: i });
+                }}
+              />
+            ))}
+            {razorX !== null && <div className="tl-razorline" style={{ left: razorX, height }} />}
             {drag?.moved && (
               <div
                 className="tl-ghostline"
@@ -435,6 +630,23 @@ export default function Timeline(p: Props) {
           </div>
         </div>
       </div>
+      {menu && (
+        <div className="tl-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+          {menuItems(menu).map(([label, run]) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                run();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

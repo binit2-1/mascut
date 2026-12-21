@@ -200,8 +200,8 @@ source of truth; agents may add custom GSAP scenes when the built-in types are n
 | 1 | Edit engine in Go (`plan.Apply`: move, trim, split, delete, insert, set, edge), checked saves, live reload, undo/redo | done |
 | 2 | Own timeline component: beats, shots, overlay lanes, sounds, voice waveform with words, snapping, keyboard | done (first pass) |
 | 2b | Agent tools: `mascut timeline`, `mascut edit …`, `mascut frame`, history + `mascut edit undo`, skill `references/editing.md` | done |
-| 3 | Program monitor: click to select, drag and scale overlays, edit text in place; inspector per type | in progress |
-| 4 | Premiere-style timeline tools: select/razor, multi-select, copy/paste/duplicate, ripple delete, J/K/L, markers, nudge | next |
+| 3 | Program monitor: click to select, drag and scale overlays, edit text in place; inspector per type | done |
+| 4 | Premiere-style timeline tools: select/razor, multi-select, copy/paste/duplicate, J/K/L, markers, nudge, track hide/mute, right-click menu | done (no ripple delete: the narration sets the length) |
 | 5 | Media panel: import, Library, Giphy, Unsplash, Pexels, Openverse, Logos, Clip, Web page; drag onto the timeline | |
 | 6 | Agent chat pane (claude / codex stream-json, sessions, stop, element and snapshot chips), custom scenes | |
 | 7 | Export dialog with presets, command palette (Ctrl+K), docs | |

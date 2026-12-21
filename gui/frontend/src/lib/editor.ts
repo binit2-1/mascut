@@ -1,11 +1,11 @@
 // Editor state shared by the timeline, inspector and preview: the plan as
 // saved, the items it shows on the timeline, and undo/redo.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import type { Doc } from "../renderer";
 import { Api, errorText, type gui, type plan } from "./api";
 
-export type Kind = "shot" | "overlay" | "sfx" | "beat";
+export type Kind = "shot" | "overlay" | "sfx" | "beat" | "marker";
 export type Ref = { beat: string; kind: Kind; index: number };
 
 export const refKey = (r: Ref) => `${r.beat}:${r.kind}:${r.index}`;
@@ -25,8 +25,11 @@ export type PBeat = {
   shots?: { at: number; visual: PVisual }[];
   overlays?: POverlay[];
   sfx?: { at: number; sound: string }[];
+  [k: string]: unknown;
 };
+export type PMarker = { t: number; note?: string };
 export type PPlan = {
+  markers?: PMarker[];
   title: string;
   format: string;
   beats: PBeat[];
@@ -111,6 +114,7 @@ export function itemsOf(p: PPlan): Item[] {
 
 // The plan object a ref points at (for the inspector).
 export function lookup(p: PPlan, r: Ref): Record<string, unknown> | null {
+  if (r.kind === "marker") return (p.markers?.[r.index] as Record<string, unknown>) ?? null;
   const b = p.beats.find((x) => x.id === r.beat);
   if (!b) return null;
   switch (r.kind) {
@@ -123,10 +127,36 @@ export function lookup(p: PPlan, r: Ref): Record<string, unknown> | null {
     case "sfx":
       return (b.sfx?.[r.index] as unknown as Record<string, unknown>) ?? null;
   }
+  return null;
+}
+
+// copyOf is an insert that recreates item at a new start (paste, Alt-drag).
+export function copyOf(p: PPlan, it: Item, at: number): EditInput | null {
+  const o = lookup(p, it.ref);
+  if (!o) return null;
+  const clone = JSON.parse(JSON.stringify(o));
+  switch (it.ref.kind) {
+    case "shot":
+      return { op: "insert", start: at, end: at + (it.end - it.start), visual: clone };
+    case "overlay":
+      delete clone.at;
+      return { op: "insert", start: at, overlay: clone };
+    case "sfx":
+      return { op: "insert", start: at, sfx: { at: 0, sound: clone.sound } };
+  }
+  return null;
+}
+
+// Deletes ordered so earlier ones do not shift the indices of later ones.
+export function deletesFor(refs: Ref[]): EditInput[] {
+  return [...refs]
+    .filter((r) => r.kind === "shot" || r.kind === "overlay" || r.kind === "sfx")
+    .sort((a, b) => b.index - a.index)
+    .map((ref) => ({ op: "delete" as const, ref }));
 }
 
 export type EditInput = {
-  op: "move" | "trim" | "split" | "delete" | "insert" | "set" | "edge";
+  op: "move" | "trim" | "split" | "delete" | "insert" | "set" | "edge" | "mark" | "unmark";
   ref?: Ref;
   start?: number;
   end?: number;
@@ -142,18 +172,42 @@ const LIMIT = 100;
 
 // useEditor loads a project, applies edits through Go, keeps undo/redo
 // snapshots and reloads when someone else changes plan.json.
+// toGo turns an edit into the object Go decodes ("value" stays raw JSON).
+function toGo(e: EditInput): plan.Edit {
+  return {
+    op: e.op,
+    ref: e.ref ?? { beat: "", kind: "", index: 0 },
+    start: e.start ?? 0,
+    end: e.end ?? 0,
+    t: e.t ?? 0,
+    visual: e.visual,
+    overlay: e.overlay,
+    sfx: e.sfx,
+    field: e.field,
+    value: e.op === "set" || e.op === "mark" ? (e.value ?? null) : undefined,
+  } as unknown as plan.Edit;
+}
+
 export function useEditor(dir: string | null) {
   const [res, setRes] = useState<gui.EditResult | null>(null);
   const [error, setError] = useState("");
-  const [selection, setSelection] = useState<Ref | null>(null);
+  // Selected items, in the order picked; the last is the one the inspector shows.
+  const [selected, setSelected] = useState<Ref[]>([]);
   const undo = useRef<string[]>([]);
   const redo = useRef<string[]>([]);
   const [, bump] = useState(0);
 
+  const setSelection = useCallback((r: Ref | null) => setSelected(r ? [r] : []), []);
+  const toggleSelect = useCallback(
+    (r: Ref) =>
+      setSelected((s) => (s.some((x) => sameRef(x, r)) ? s.filter((x) => !sameRef(x, r)) : [...s, r])),
+    [],
+  );
+
   const take = useCallback((r: gui.EditResult, keepSel = true) => {
     setRes(r);
     setError("");
-    if (!keepSel) setSelection(null);
+    if (!keepSel) setSelected([]);
   }, []);
 
   const load = useCallback(async () => {
@@ -178,42 +232,35 @@ export function useEditor(dir: string | null) {
     undo.current = [];
     redo.current = [];
     setRes(null);
-    setSelection(null);
+    setSelected([]);
     void load();
     if (dir) void Api.WatchProject(dir);
   }, [dir, load]);
 
   useEffect(() => EventsOn("plan:changed", (d: string) => d === dir && void load()), [dir, load]);
 
-  const apply = useCallback(
-    async (e: EditInput) => {
-      if (!dir || !res) return;
+  // applyMany makes edits as one change (one undo step).
+  const applyMany = useCallback(
+    async (edits: EditInput[]) => {
+      if (!dir || !res || edits.length === 0) return;
       try {
-        // A plain object: Go decodes "value" as raw JSON of any type.
-        const edit = {
-          op: e.op,
-          ref: e.ref ?? { beat: "", kind: "", index: 0 },
-          start: e.start ?? 0,
-          end: e.end ?? 0,
-          t: e.t ?? 0,
-          visual: e.visual,
-          overlay: e.overlay,
-          sfx: e.sfx,
-          field: e.field,
-          value: e.op === "set" ? (e.value ?? null) : undefined,
-        } as unknown as plan.Edit;
-        const r = await Api.ApplyEdit(dir, edit);
+        const r =
+          edits.length === 1
+            ? await Api.ApplyEdit(dir, toGo(edits[0]))
+            : await Api.ApplyEdits(dir, edits.map(toGo));
         undo.current = [...undo.current, res.plan].slice(-LIMIT);
         redo.current = [];
         take(r);
-        if (e.op === "delete") setSelection(null);
-        else if (r.ref?.beat) setSelection(r.ref as Ref);
+        const last = edits[edits.length - 1];
+        if (last.op === "delete" || last.op === "unmark") setSelected([]);
+        else if (r.ref?.beat || r.ref?.kind === "marker") setSelected([r.ref as Ref]);
       } catch (err) {
         setError(errorText(err));
       }
     },
     [dir, res, take],
   );
+  const apply = useCallback((e: EditInput) => applyMany([e]), [applyMany]);
 
   const step = useCallback(
     async (from: typeof undo, to: typeof redo) => {
@@ -232,8 +279,11 @@ export function useEditor(dir: string | null) {
     [dir, res, take],
   );
 
-  const parsed = res ? (JSON.parse(res.plan) as PPlan) : null;
-  const doc = res?.doc ? (JSON.parse(res.doc) as Doc) : null;
+  // Parse once per change: the preview remounts when doc changes identity.
+  const planText = res?.plan ?? "";
+  const docText = res?.doc ?? "";
+  const parsed = useMemo(() => (planText ? (JSON.parse(planText) as PPlan) : null), [planText]);
+  const doc = useMemo(() => (docText ? (JSON.parse(docText) as Doc) : null), [docText]);
   return {
     res,
     plan: parsed,
@@ -241,9 +291,13 @@ export function useEditor(dir: string | null) {
     issues: res?.issues ?? [],
     error,
     setError,
-    selection,
+    selection: selected[selected.length - 1] ?? null,
+    selected,
     setSelection,
+    setSelected,
+    toggleSelect,
     apply,
+    applyMany,
     load,
     undo: () => step(undo, redo),
     redo: () => step(redo, undo),

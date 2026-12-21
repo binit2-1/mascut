@@ -47,6 +47,24 @@ func (s *Service) ApplyEdit(dir string, e plan.Edit) (EditResult, error) {
 	return s.commit(pr, pl, ref)
 }
 
+// ApplyEdits makes several edits as one change (one undo step): multi-select
+// delete, paste, duplicate. Nothing is saved if any of them fails.
+func (s *Service) ApplyEdits(dir string, edits []plan.Edit) (EditResult, error) {
+	pr, pl, err := openPlan(dir)
+	if err != nil {
+		return EditResult{}, err
+	}
+	refs, err := pl.ApplyAll(edits)
+	if err != nil {
+		return EditResult{}, err
+	}
+	ref := plan.Ref{}
+	if len(refs) > 0 {
+		ref = refs[len(refs)-1]
+	}
+	return s.commit(pr, pl, ref)
+}
+
 // RestorePlan saves a whole plan (undo and redo send an earlier snapshot).
 func (s *Service) RestorePlan(dir, planJSON string) (EditResult, error) {
 	pr, err := project.Open(dir)

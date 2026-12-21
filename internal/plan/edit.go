@@ -33,6 +33,8 @@ type Ref struct {
 //	set      Ref, Field, Value        set one JSON field (null removes it);
 //	                                  with no Field, Value is an object of fields
 //	edge     Ref (beat), Start        move the boundary at the beat's start; locks both beats
+//	mark     T, Value (note)          add a marker (Ref kind "marker": change that one)
+//	unmark   Ref (kind marker, Index) remove a marker
 type Edit struct {
 	Op      string          `json:"op"`
 	Ref     Ref             `json:"ref"`
@@ -44,6 +46,35 @@ type Edit struct {
 	Sfx     *Sfx            `json:"sfx,omitempty"`
 	Field   string          `json:"field,omitempty"`
 	Value   json.RawMessage `json:"value,omitempty"`
+}
+
+// mark adds a marker at T (or, with Ref.Kind "marker", changes that one's
+// time and note). Markers stay sorted by time.
+func (p *Plan) mark(e Edit) (Ref, error) {
+	if e.T < 0 || (p.Duration() > 0 && e.T > p.Duration()) {
+		return Ref{}, fmt.Errorf("marker time %.2fs is outside the video", e.T)
+	}
+	var note string
+	if len(e.Value) > 0 {
+		if err := json.Unmarshal(e.Value, &note); err != nil {
+			return Ref{}, fmt.Errorf("a marker note is text")
+		}
+	}
+	m := Marker{T: round3(e.T), Note: note}
+	if e.Ref.Kind == "marker" {
+		if e.Ref.Index < 0 || e.Ref.Index >= len(p.Markers) {
+			return Ref{}, fmt.Errorf("no marker %d", e.Ref.Index)
+		}
+		p.Markers = append(p.Markers[:e.Ref.Index], p.Markers[e.Ref.Index+1:]...)
+	}
+	p.Markers = append(p.Markers, m)
+	sort.SliceStable(p.Markers, func(i, j int) bool { return p.Markers[i].T < p.Markers[j].T })
+	for i := range p.Markers {
+		if p.Markers[i] == m {
+			return Ref{Kind: "marker", Index: i}, nil
+		}
+	}
+	return Ref{}, nil
 }
 
 // ApplyAll performs edits in order and stops at the first error; the caller
@@ -171,6 +202,14 @@ func (p *Plan) Apply(e Edit) (Ref, error) {
 		return e.Ref, p.set(e.Ref, e.Field, e.Value)
 	case "edge":
 		return e.Ref, p.edge(e.Ref.Beat, e.Start)
+	case "mark":
+		return p.mark(e)
+	case "unmark":
+		if e.Ref.Index < 0 || e.Ref.Index >= len(p.Markers) {
+			return Ref{}, fmt.Errorf("no marker %d", e.Ref.Index)
+		}
+		p.Markers = append(p.Markers[:e.Ref.Index], p.Markers[e.Ref.Index+1:]...)
+		return Ref{}, nil
 	}
 	return Ref{}, fmt.Errorf("unknown edit %q", e.Op)
 }

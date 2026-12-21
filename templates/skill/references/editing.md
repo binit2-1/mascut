@@ -47,6 +47,8 @@ Add `--dir <dir>` (default: the current folder).
 | Remove a field | `mascut edit set b01:shot:2 zoom=null` |
 | Move a sentence boundary | `mascut edit edge b03 --at 9.1` (locks both beats: sync keeps your timing) |
 | Several changes as one undo step | `mascut edit batch edits.json` (a JSON array; see `mascut edit -h`) |
+| Leave a note at a time | `mascut edit mark --at 9.1 "the cut here feels late"` |
+| Remove a note | `mascut edit unmark 0` |
 | Take back your last change | `mascut edit undo` |
 
 Values in `key=value` are read as JSON when they parse (`y=20`, `muted=false`,
@@ -56,6 +58,13 @@ Values in `key=value` are read as JSON when they parse (`y=20`, `muted=false`,
 Shots fill their beat end to end, with no gaps. Moving or inserting a shot overwrites what
 was under it, and a split's second half keeps playing the clip from where it was.
 Overlays and sounds move into whichever beat holds their new start.
+
+## Markers
+
+`mascut timeline` lists markers first. The human drops them on the timeline (M) to point at a
+moment, often with a note ("too slow here"). Treat a marker with a note as a request, and
+remove it (`unmark`) once you have dealt with it. Leave your own marker when you want the
+human to look at something you were unsure about.
 
 ## Etiquette when the human is editing too
 

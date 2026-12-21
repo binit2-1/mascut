@@ -23,7 +23,15 @@ type Plan struct {
 	Captions Captions         `json:"captions"`
 	Audio    Audio            `json:"audio"`
 	Beats    []Beat           `json:"beats"`
-	Assets   map[string]Asset `json:"assets,omitempty"` // provenance of every third-party file used
+	Assets   map[string]Asset `json:"assets,omitempty"`  // provenance of every third-party file used
+	Markers  []Marker         `json:"markers,omitempty"` // notes pinned to a time, by the human or an agent
+}
+
+// Marker is a note at a time in the video ("make this punchier"). Markers
+// never render; they are how the human and an agent point at a moment.
+type Marker struct {
+	T    float64 `json:"t"`
+	Note string  `json:"note,omitempty"`
 }
 
 // Fonts picks the typefaces for the video. Each role is a family name; if

@@ -150,10 +150,11 @@ type Props = {
   plan: PPlan;
   selection: Ref | null;
   time: number;
+  count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
 };
 
-export default function Inspector({ plan, selection, time, onEdit }: Props) {
+export default function Inspector({ plan, selection, time, count, onEdit }: Props) {
   const obj = selection ? lookup(plan, selection) : null;
   if (!selection || !obj) {
     return (
@@ -185,8 +186,16 @@ export default function Inspector({ plan, selection, time, onEdit }: Props) {
       heading = `Beat ${selection.beat}`;
       fields = beatFields;
       break;
+    case "marker":
+      heading = `Marker at ${Number(obj.t).toFixed(2)} s`;
+      fields = [{ k: "note", label: "Note (an agent reads these: mascut timeline)", kind: "area" }];
+      break;
   }
-  const set = (field: string, value: unknown) => onEdit({ op: "set", ref: selection, field, value });
+  if (count > 1) heading += ` (+${count - 1} more selected)`;
+  const set = (field: string, value: unknown) =>
+    selection.kind === "marker"
+      ? onEdit({ op: "mark", ref: selection, t: Number(obj.t), value: value ?? "" })
+      : onEdit({ op: "set", ref: selection, field, value });
   const assets = Object.keys(plan.assets ?? {});
 
   return (
@@ -198,7 +207,7 @@ export default function Inspector({ plan, selection, time, onEdit }: Props) {
           <button
             type="button"
             className="btn icon"
-            title="Split at the playhead (S)"
+            title="Cut at the playhead (Ctrl+K)"
             aria-label="Split"
             onClick={() => onEdit({ op: "split", t: time })}
           >
@@ -222,7 +231,13 @@ export default function Inspector({ plan, selection, time, onEdit }: Props) {
             className="btn icon danger"
             title="Delete (Del)"
             aria-label="Delete"
-            onClick={() => onEdit({ op: "delete", ref: selection })}
+            onClick={() =>
+              onEdit(
+                selection.kind === "marker"
+                  ? { op: "unmark", ref: selection }
+                  : { op: "delete", ref: selection },
+              )
+            }
           >
             <Trash size={14} />
           </button>

@@ -20,9 +20,13 @@ import MediaBin from "../components/MediaBin";
 import Player, { type Transport } from "../components/Player";
 import SetupPanel from "../components/SetupPanel";
 import Splitter, { useSize } from "../components/Splitter";
-import Timeline from "../components/Timeline";
+import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan } from "../lib/api";
-import { itemsOf, useEditor } from "../lib/editor";
+import { copyOf, deletesFor, type EditInput, type Item, itemsOf, sameRef, useEditor } from "../lib/editor";
+import type { Doc } from "../renderer";
+
+// The clipboard: copied items with their times relative to the first one.
+let clipboard: { items: Item[]; plan: import("../lib/editor").PPlan } | null = null;
 
 type Props = {
   project: gui.ProjectInfo | null;
@@ -43,10 +47,23 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   const [binW, setBinW] = useSize("bin", 240, 160, 480);
   const [sideW, setSideW] = useSize("side", 300, 220, 560);
   const [tlH, setTlH] = useSize("timeline", 250, 140, 520);
+  const [hidden, setHidden] = useState<Hidden>({ overlays: false, sfx: false, voice: false });
 
   const dir = project?.dir ?? "";
   const items = useMemo(() => (ed.plan ? itemsOf(ed.plan) : []), [ed.plan]);
   const empty = !!ed.plan && !ed.doc; // no timed beats yet
+
+  // Hidden or muted tracks change only what the preview shows and plays.
+  const shown = useMemo((): Doc | null => {
+    const d = ed.doc;
+    if (!d || (!hidden.overlays && !hidden.sfx && !hidden.voice)) return d;
+    return {
+      ...d,
+      beats: hidden.overlays ? d.beats.map((b) => ({ ...b, overlays: [] })) : d.beats,
+      sfx: hidden.sfx ? [] : d.sfx,
+      narration: hidden.voice ? undefined : d.narration,
+    } as Doc;
+  }, [ed.doc, hidden]);
 
   // The narration's waveform and words (reloaded when the plan's audio changes).
   const audioKey = ed.plan ? JSON.stringify(ed.plan.audio ?? null) : "";
@@ -59,40 +76,123 @@ export default function EditorView({ project, formats, onChanged }: Props) {
 
   useEffect(() => EventsOn("export:progress", (p: { done: number; total: number }) => setExporting(p)), []);
 
-  const { apply, undo, redo, selection } = ed;
+  const { apply, applyMany, undo, redo, selection, selected } = ed;
   const duration = ed.doc?.duration ?? 0;
   const fps = ed.doc?.fps ?? 30;
   const seek = useCallback((t: number) => setTime(Math.max(0, Math.min(duration, t))), [duration]);
 
-  // Keyboard: S split, Del delete, Ctrl+Z / Ctrl+Shift+Z, arrows, Home/End.
+  const selectedItems = useCallback(
+    () => items.filter((it) => selected.some((r) => sameRef(r, it.ref))),
+    [items, selected],
+  );
+  const copy = useCallback(
+    (its: Item[]) => {
+      if (its.length > 0 && ed.plan) clipboard = { items: its, plan: ed.plan };
+    },
+    [ed.plan],
+  );
+  const paste = useCallback(
+    (at: number) => {
+      if (!clipboard) return;
+      const t0 = Math.min(...clipboard.items.map((i) => i.start));
+      const cb = clipboard;
+      const edits = cb.items
+        .map((it) => copyOf(cb.plan, it, at + (it.start - t0)))
+        .filter((e): e is EditInput => e !== null);
+      void applyMany(edits);
+    },
+    [applyMany],
+  );
+  // Edit points: every cut between shots and every beat edge.
+  const cuts = useMemo(() => {
+    const out = new Set<number>([0, duration]);
+    for (const it of items) if (it.track === "shots") out.add(it.start);
+    return [...out].sort((a, b) => a - b);
+  }, [items, duration]);
+
+  // Keyboard, Premiere's keys where it has them.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === "z") {
+      const mod = e.ctrlKey || e.metaKey;
+      const sel = selectedItems();
+      if (mod && k === "z") {
         e.preventDefault();
         if (e.shiftKey) void redo();
         else void undo();
-      } else if ((e.ctrlKey || e.metaKey) && k === "y") {
+      } else if (mod && k === "y") {
         e.preventDefault();
         void redo();
-      } else if (k === "s" && !e.ctrlKey) {
+      } else if (mod && k === "k") {
+        e.preventDefault();
         void apply({ op: "split", t: time });
-      } else if ((k === "delete" || k === "backspace") && selection && selection.kind !== "beat") {
-        void apply({ op: "delete", ref: selection });
+      } else if (mod && k === "c") {
+        copy(sel);
+      } else if (mod && k === "x") {
+        copy(sel);
+        void applyMany(deletesFor(sel.map((i) => i.ref)));
+      } else if (mod && k === "v") {
+        e.preventDefault();
+        paste(time);
+      } else if (mod && k === "a") {
+        e.preventDefault();
+        ed.setSelected(items.map((i) => i.ref));
+      } else if (k === "delete" || k === "backspace") {
+        if (selection?.kind === "marker") void apply({ op: "unmark", ref: selection });
+        else void applyMany(deletesFor(selected));
+      } else if (e.altKey && (k === "arrowleft" || k === "arrowright") && sel.length > 0) {
+        // Nudge the selection by a frame (Shift: 10 frames).
+        e.preventDefault();
+        const d = ((e.shiftKey ? 10 : 1) / fps) * (k === "arrowleft" ? -1 : 1);
+        void applyMany(
+          sel.map((it) => ({ op: "move" as const, ref: it.ref, start: Math.max(0, it.start + d) })),
+        );
       } else if (k === "arrowleft" || k === "arrowright") {
         e.preventDefault();
         const d = (e.shiftKey ? 1 : 1 / fps) * (k === "arrowleft" ? -1 : 1);
         seek(time + d);
-      } else if (k === "j") seek(time - 1);
-      else if (k === "home") seek(0);
+      } else if (k === "arrowup") {
+        e.preventDefault();
+        seek([...cuts].reverse().find((c) => c < time - 1e-3) ?? 0);
+      } else if (k === "arrowdown") {
+        e.preventDefault();
+        seek(cuts.find((c) => c > time + 1e-3) ?? duration);
+      } else if (k === "j") {
+        if (playing) transport.current?.toggle();
+        seek(time - 1);
+      } else if (k === "k" && !mod) {
+        if (playing) transport.current?.toggle();
+      } else if (k === "l") {
+        if (!playing) transport.current?.toggle();
+      } else if (k === "m" && !mod) {
+        void apply({ op: "mark", t: time });
+      } else if (k === "home") seek(0);
       else if (k === "end") seek(duration);
       else if (k === "escape") ed.setSelection(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [apply, undo, redo, selection, time, fps, duration, seek, ed]);
+  }, [
+    apply,
+    applyMany,
+    undo,
+    redo,
+    selection,
+    selected,
+    selectedItems,
+    items,
+    time,
+    fps,
+    duration,
+    seek,
+    ed,
+    copy,
+    paste,
+    cuts,
+    playing,
+  ]);
 
   if (!project) {
     return <p className="muted empty">Open or create a project on the Projects screen.</p>;
@@ -259,7 +359,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
             <MediaBin plan={ed.plan} time={time} onEdit={apply} />
             <Splitter dir="x" size={binW} onSize={setBinW} />
             <Player
-              doc={ed.doc}
+              doc={shown ?? ed.doc}
               time={time}
               onTime={setTime}
               onPlaying={setPlaying}
@@ -290,7 +390,13 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                 </button>
               </div>
               {side === "inspect" ? (
-                <Inspector plan={ed.plan} selection={selection} time={time} onEdit={apply} />
+                <Inspector
+                  plan={ed.plan}
+                  selection={selection}
+                  count={selected.length}
+                  time={time}
+                  onEdit={apply}
+                />
               ) : (
                 <div className="insp empty-insp">
                   <p className="muted">
@@ -310,6 +416,12 @@ export default function EditorView({ project, formats, onChanged }: Props) {
             voice={voice}
             issues={ed.issues}
             selection={selection}
+            selected={selected}
+            hidden={hidden}
+            onToggleTrack={(t) => setHidden((h) => ({ ...h, [t]: !h[t] }))}
+            onToggleSelect={ed.toggleSelect}
+            onCopy={copy}
+            onDelete={(refs) => void applyMany(deletesFor(refs))}
             playing={playing}
             onToggle={() => transport.current?.toggle()}
             onSeek={(t) => seek(t)}

@@ -6,6 +6,8 @@ import {theme} from '../models';
 
 export function ApplyEdit(arg1:string,arg2:plan.Edit):Promise<gui.EditResult>;
 
+export function ApplyEdits(arg1:string,arg2:Array<plan.Edit>):Promise<gui.EditResult>;
+
 export function CaptionStyles():Promise<Array<theme.CaptionStyle>>;
 
 export function ClearSaveFolder():Promise<gui.Settings>;

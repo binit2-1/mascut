@@ -38,6 +38,9 @@ func (a *App) LoadEditor(dir string) (gui.EditResult, error)   { return a.svc.Lo
 func (a *App) ApplyEdit(dir string, e plan.Edit) (gui.EditResult, error) {
 	return a.svc.ApplyEdit(dir, e)
 }
+func (a *App) ApplyEdits(dir string, edits []plan.Edit) (gui.EditResult, error) {
+	return a.svc.ApplyEdits(dir, edits)
+}
 func (a *App) RestorePlan(dir, planJSON string) (gui.EditResult, error) {
 	return a.svc.RestorePlan(dir, planJSON)
 }

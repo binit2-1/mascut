@@ -6,6 +6,10 @@ export function ApplyEdit(arg1, arg2) {
   return window['go']['main']['App']['ApplyEdit'](arg1, arg2);
 }
 
+export function ApplyEdits(arg1, arg2) {
+  return window['go']['main']['App']['ApplyEdits'](arg1, arg2);
+}
+
 export function CaptionStyles() {
   return window['go']['main']['App']['CaptionStyles']();
 }

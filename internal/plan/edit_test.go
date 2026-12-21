@@ -158,3 +158,25 @@ func TestRefsItemsAndBatches(t *testing.T) {
 		t.Fatalf("batch error %v", err)
 	}
 }
+
+func TestMarkers(t *testing.T) {
+	p := editFixture()
+	for _, e := range []Edit{
+		{Op: "mark", T: 5, Value: []byte(`"punchier"`)},
+		{Op: "mark", T: 1},
+		{Op: "mark", T: 3, Ref: Ref{Kind: "marker", Index: 1}, Value: []byte(`"moved"`)},
+	} {
+		if _, err := p.Apply(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := fmt.Sprint(p.Markers); got != "[{1 } {3 moved}]" {
+		t.Fatalf("markers %s", got)
+	}
+	if _, err := p.Apply(Edit{Op: "unmark", Ref: Ref{Kind: "marker", Index: 0}}); err != nil || len(p.Markers) != 1 {
+		t.Fatalf("unmark: %v %v", err, p.Markers)
+	}
+	if _, err := p.Apply(Edit{Op: "mark", T: 99}); err == nil {
+		t.Fatal("marker past the end should fail")
+	}
+}
