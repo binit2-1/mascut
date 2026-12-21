@@ -242,7 +242,17 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
 
   function tick() {
     if (!playing) return;
-    let t = narration ? narration.currentTime : (performance.now() - clock0) / 1000;
+    // The wall clock drives the picture; the narration follows it. (Using
+    // the audio as the clock froze playback wherever audio cannot play.)
+    let t = (performance.now() - clock0) / 1000;
+    if (
+      narration &&
+      !narration.paused &&
+      narration.readyState >= 2 &&
+      Math.abs(narration.currentTime - t) > 0.15
+    ) {
+      narration.currentTime = t;
+    }
     if (t >= doc.duration) {
       t = doc.duration;
       draw(t);

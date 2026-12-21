@@ -46,6 +46,10 @@ export function LoadEditor(arg1) {
   return window['go']['main']['App']['LoadEditor'](arg1);
 }
 
+export function MediaBase() {
+  return window['go']['main']['App']['MediaBase']();
+}
+
 export function OpenProject(arg1) {
   return window['go']['main']['App']['OpenProject'](arg1);
 }

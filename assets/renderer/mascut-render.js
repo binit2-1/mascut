@@ -77,7 +77,7 @@ ${r} .logo { display: grid; place-items: center; }
 ${r} .logo-img { max-width: ${Math.round(L.w * (L.w > L.h ? .32 : .6))}px; max-height: ${Math.round(L.h * (L.w > L.h ? .42 : .26))}px; filter: drop-shadow(0 0 ${px(40)} rgba(255,255,255,0.18)); }
 ${r} .vsword { font-family: var(--font-comic); font-size: ${px(120)}; color: var(--accent); }
 ${r} .logoname { font-family: var(--font-condensed); font-size: ${px(96)}; text-transform: uppercase; color: var(--fg); }
-${r} .ov { position: absolute; visibility: hidden; }
+${r} .ov { position: absolute; visibility: hidden; pointer-events: auto; }
 ${r} .ovk { transform-origin: 50% 50%; }
 ${r} svg.ov.arrow { pointer-events: none; }
 ${r} svg.ov.arrow path { pointer-events: stroke; }
@@ -1213,7 +1213,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		}
 		function tick() {
 			if (!playing) return;
-			let t = narration ? narration.currentTime : (performance.now() - clock0) / 1e3;
+			let t = (performance.now() - clock0) / 1e3;
+			if (narration && !narration.paused && narration.readyState >= 2 && Math.abs(narration.currentTime - t) > .15) narration.currentTime = t;
 			if (t >= doc.duration) {
 				t = doc.duration;
 				draw(t);

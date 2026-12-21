@@ -84,4 +84,5 @@
 - Program monitor: click to select, drag overlays (centre snapping), resize handle, double-click text editing. Checked headlessly: a sticker moved to (32.2, 40.6), resized to 177 %, retitled.
 - Premiere tools: V/C tools, Ctrl+K, multi-select, copy/cut/paste, Alt-drag duplicate, nudge, ↑/↓ cuts, J/K/L, markers (also `mascut edit mark|unmark`), track hide/mute, right-click menu. Checked headlessly: razor cut, two-item delete and paste, Alt-drag duplicate, marker.
 - Fixed: the preview remounted on every frame (plan and doc were re-parsed each render), so Play stopped immediately. Playback now runs (2.5 s of real time = 2.5 s of video).
+- Fixed: Play froze in the desktop app (Linux WebKitGTK cannot stream media from the wails:// scheme). Media now come from a loopback server and playback runs on the wall clock. Verified in Chrome; the native window is for you to confirm.
 - Next: media panel (import, search tabs, drag to the timeline), then the agent chat.

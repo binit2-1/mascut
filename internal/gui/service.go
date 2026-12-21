@@ -21,6 +21,7 @@ type Service struct {
 	SettingsPath string
 	preview      preview
 	watch        watcher
+	media        mediaServer
 }
 
 // New uses ~/.config/mascut/gui.json for settings.

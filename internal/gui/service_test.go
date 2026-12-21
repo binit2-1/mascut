@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -154,6 +155,45 @@ func TestPeaksScaleToLoudest(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("peaks %v, want %v", got, want)
+		}
+	}
+}
+
+func TestMediaBaseServesThePreviewWithRanges(t *testing.T) {
+	s, dir := setup(t)
+	pl, err := plan.Load(filepath.Join(dir, "plan.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range pl.Beats {
+		pl.Beats[i].Start, pl.Beats[i].End = float64(i)*2, float64(i+1)*2
+	}
+	if err := plan.Save(filepath.Join(dir, "plan.json"), pl); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PreviewDoc(dir); err != nil {
+		t.Fatal(err)
+	}
+	base, err := s.MediaBase()
+	if err != nil || !strings.HasPrefix(base, "http://127.0.0.1:") {
+		t.Fatalf("base %q %v", base, err)
+	}
+	req, _ := http.NewRequest("GET", base+"assets/gsap.min.js", nil)
+	req.Header.Set("Range", "bytes=0-9")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusPartialContent || res.Header.Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("status %d, cors %q", res.StatusCode, res.Header.Get("Access-Control-Allow-Origin"))
+	}
+	// Without the secret path the server refuses.
+	bad := strings.Replace(base, "/studio/", "x/studio/", 1)
+	if res, err := http.Get(bad + "assets/gsap.min.js"); err == nil {
+		res.Body.Close()
+		if res.StatusCode != http.StatusNotFound {
+			t.Fatalf("unknown path: %d", res.StatusCode)
 		}
 	}
 }

@@ -44,6 +44,7 @@ func (a *App) ApplyEdits(dir string, edits []plan.Edit) (gui.EditResult, error) 
 func (a *App) RestorePlan(dir, planJSON string) (gui.EditResult, error) {
 	return a.svc.RestorePlan(dir, planJSON)
 }
+func (a *App) MediaBase() (string, error)          { return a.svc.MediaBase() }
 func (a *App) Voice(dir string) (gui.Voice, error) { return a.svc.Voice(dir) }
 
 // WatchProject reloads the editor when something else (an agent, a text

@@ -4,6 +4,7 @@
 // double-click edits text in place. Every change is one edit through Go.
 import { SquaresFour } from "@phosphor-icons/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Api } from "../lib/api";
 import { type EditInput, lookup, type PPlan, type Ref, refKey } from "../lib/editor";
 import { type Doc, mount, type Player as RPlayer } from "../renderer";
 import { layoutFor } from "../renderer/layout";
@@ -61,6 +62,15 @@ type Drag =
       k: number;
     };
 
+// Where the preview loads media from: a loopback server, because the Linux
+// web view cannot stream audio or video from the app's own scheme. Falls
+// back to /studio/ (the browser dev server, tests).
+let mediaBase: Promise<string> | null = null;
+function loadMediaBase(): Promise<string> {
+  mediaBase ??= Api.MediaBase().catch(() => "/studio/");
+  return mediaBase;
+}
+
 // GSAP is a classic script (UMD); load it once from the preview bundle the
 // Go side serves, the same file the export page uses.
 let gsapLoaded: Promise<void> | null = null;
@@ -108,9 +118,9 @@ export default function Player({
     if (!el) return;
     let p: RPlayer | null = null;
     let gone = false;
-    void loadGsap().then(() => {
+    void Promise.all([loadGsap(), loadMediaBase()]).then(([, base]) => {
       if (gone) return;
-      p = mount(el, doc, { mode: "preview", base: "/studio/" });
+      p = mount(el, doc, { mode: "preview", base });
       const pl = p;
       player.current = pl;
       pl.onTime = (t) => {

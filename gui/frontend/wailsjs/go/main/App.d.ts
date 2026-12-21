@@ -26,6 +26,8 @@ export function ImportNarration(arg1:string):Promise<void>;
 
 export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 
+export function MediaBase():Promise<string>;
+
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 
 export function PickProject():Promise<gui.ProjectInfo>;
