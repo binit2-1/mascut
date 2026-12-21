@@ -7,6 +7,8 @@ import type { Layout } from "./layout";
 import { type Ctx, mediaTag, palette, rng, type Scene, type Timeline } from "./scenes";
 import type { Overlay } from "./types";
 
+declare const gsap: { set(t: Element, v: object): void };
+
 const vertical = (L: Layout) => L.h > L.w * 1.15;
 
 // Default spots that stay clear of each format's platform UI.
@@ -34,6 +36,9 @@ export function overlaysScene(c: Ctx, overlays: Overlay[], beatDur: number): Sce
         const el = q(`[data-ov="${i}"]`);
         if (!el) return;
         const at = o.at ?? 0;
+        // Centre on (x, y) through GSAP: a CSS translate would be dropped
+        // as soon as a tween moves the element.
+        if (o.type !== "nametag" && o.type !== "arrow") gsap.set(el, { xPercent: -50, yPercent: -50 });
         tl.set(el, { autoAlpha: 1 }, at);
         parts[i].animate(el, tl, at, qa);
         if (o.dur && at + o.dur < beatDur) tl.set(el, { autoAlpha: 0 }, at + o.dur);

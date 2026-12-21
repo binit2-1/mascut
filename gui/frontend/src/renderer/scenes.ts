@@ -10,6 +10,8 @@ import type { Card, Doc, Visual } from "./types";
 // biome-ignore lint/suspicious/noExplicitAny: GSAP is loaded as a global script.
 export type Timeline = any;
 
+declare const gsap: { set(t: Element, v: object): void };
+
 export interface Scene {
   html: string;
   // Called after the HTML is in the DOM. q finds one element, qa all of them.
@@ -277,7 +279,15 @@ function codeScene(c: Ctx, v: Visual): Scene {
   const avail = L.w - 2 * L.side - 80;
   const longest = Math.max(0, ...lines.map((l) => l.length));
   const font =
-    longest > 0 ? Math.max(22, Math.min(L.codeFont, Math.floor(avail / (0.6 * longest)))) : L.codeFont;
+    longest > 0
+      ? Math.max(
+          22,
+          Math.min(
+            c.doc.captions ? L.codeFont : Math.round(L.codeFont * 1.7),
+            Math.floor(avail / (0.6 * longest)),
+          ),
+        )
+      : L.codeFont;
   const body = lines
     .map((ln, i) => `<span class="ln${hl.has(i + 1) ? " hl" : ""}" data-ln="${i}">${highlight(ln)}</span>`)
     .join("");
@@ -510,6 +520,7 @@ function diagramScene(c: Ctx, v: Visual): Scene {
       if (v.title) tl.from(q(".dtitlebar"), { y: -40, opacity: 0, duration: 0.25, ease: "power3.out" }, 0);
       for (const it of items) {
         const el = q(`[data-item="${CSS.escape(it.id)}"]`);
+        if (it.kind === "label" && el) gsap.set(el, { xPercent: -50, yPercent: -50 });
         tl.from(el, { scale: 0.85, opacity: 0, duration: 0.25, ease: "back.out(1.8)" }, it.at ?? 0);
         if (it.kind === "grid") {
           const cells = el?.querySelectorAll("i");

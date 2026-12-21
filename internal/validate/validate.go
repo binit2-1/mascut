@@ -316,7 +316,7 @@ func checkAssets(p *plan.Plan, r Rules) []Issue {
 				continue
 			}
 			if !b.Commentary {
-				out = append(out, Issue{Warning, b.ID, fmt.Sprintf("third-party %s %q: talk over it and set \"commentary\": true", v.Type, v.Asset)})
+				out = append(out, Issue{Warning, b.ID, fmt.Sprintf("third-party %s %q: talk over it and set \"commentary\": true on the beat", v.Type, v.Asset)})
 			}
 			if v.Muted != nil && !*v.Muted {
 				out = append(out, Issue{Warning, b.ID, fmt.Sprintf("%s %q plays its original audio: higher Content ID risk", v.Type, v.Asset)})

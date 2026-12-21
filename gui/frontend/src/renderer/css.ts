@@ -42,8 +42,8 @@ ${r} .kinetic { font-size: ${Math.round(L.keyword * 1.3)}px; line-height: 0.98; 
 ${r} .kword { display: inline-block; }
 ${r} .f-comic { font-family: var(--font-comic); letter-spacing: 0.02em; }
 ${r} .f-condensed { font-family: var(--font-condensed); font-weight: 400; }
-${r} .f-pixel { font-family: var(--font-pixel); font-size: ${Math.round(L.keyword * 0.55)}px; line-height: 1.4; }
-${r} .cutout { position: absolute; left: 50%; bottom: 0; height: 88%; translate: -50% 0; }
+${r} .f-pixel { font-family: var(--font-pixel); font-size: ${Math.round(L.keyword * 0.8)}px; line-height: 1.4; }
+${r} .cutout { position: absolute; left: 0; right: 0; bottom: 0; height: 88%; display: flex; justify-content: center; }
 ${r} .cut-img { height: 100%; width: auto; filter: drop-shadow(0 ${px(30)} ${px(40)} rgba(0,0,0,0.6)); }
 ${r} .stage.cards { display: block; }
 ${r} .cslot { position: absolute; left: 50%; top: 50%; width: ${L.w > L.h ? "64%" : "96%"}; translate: -50% -50%; }
@@ -72,7 +72,7 @@ ${r} .dtitlebar { position: absolute; left: 0; right: 0; top: 7%; text-align: ce
 ${r} .ditem { position: absolute; }
 ${r} .dbox { border: ${px(5)} solid var(--c); }
 ${r} .dcap { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: ${px(12)}; text-align: center; font-family: var(--font-pixel); font-size: ${px(30)}; color: var(--c); white-space: nowrap; }
-${r} .dlabel { translate: -50% -50%; font-family: var(--font-pixel); font-size: ${px(32)}; color: var(--c); white-space: nowrap; }
+${r} .dlabel { font-family: var(--font-pixel); font-size: ${px(32)}; color: var(--c); white-space: nowrap; }
 ${r} .dgrid { position: absolute; inset: 10%; display: grid; grid-template-columns: repeat(6, 1fr); gap: ${px(4)}; }
 ${r} .dgrid i { display: block; }
 ${r} .darrows { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -85,7 +85,6 @@ ${r} .logo-img { max-width: ${Math.round(L.w * (L.w > L.h ? 0.32 : 0.6))}px; max
 ${r} .vsword { font-family: var(--font-comic); font-size: ${px(120)}; color: var(--accent); }
 ${r} .logoname { font-family: var(--font-condensed); font-size: ${px(96)}; text-transform: uppercase; color: var(--fg); }
 ${r} .ov { position: absolute; visibility: hidden; }
-${r} .ov:not(.nametag):not(.arrow) { translate: -50% -50%; }
 ${r} .stk span { display: inline-block; white-space: nowrap; padding: ${px(8)} ${px(26)}; font-family: var(--font-condensed); font-size: ${px(72)}; line-height: 1.1; text-transform: uppercase; }
 ${r} .stk-red span { background: #e6243a; color: #fff; }
 ${r} .stk-yellow span { background: #ffd400; color: #111; }
