@@ -78,6 +78,9 @@ ${r} .logo-img { max-width: ${Math.round(L.w * (L.w > L.h ? .32 : .6))}px; max-h
 ${r} .vsword { font-family: var(--font-comic); font-size: ${px(120)}; color: var(--accent); }
 ${r} .logoname { font-family: var(--font-condensed); font-size: ${px(96)}; text-transform: uppercase; color: var(--fg); }
 ${r} .ov { position: absolute; visibility: hidden; }
+${r} .ovk { transform-origin: 50% 50%; }
+${r} svg.ov.arrow { pointer-events: none; }
+${r} svg.ov.arrow path { pointer-events: stroke; }
 ${r} .stk span { display: inline-block; white-space: nowrap; padding: ${px(8)} ${px(26)}; font-family: var(--font-condensed); font-size: ${px(72)}; line-height: 1.1; text-transform: uppercase; }
 ${r} .stk-red span { background: #e6243a; color: #fff; }
 ${r} .stk-yellow span { background: #ffd400; color: #111; }
@@ -921,7 +924,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const [x, y] = spot(L, o, i);
 		const pos = `left:${x}%;top:${y}%`;
 		const rot = o.rot ?? (o.type === "sticker" ? (r() * 2 - 1) * 4 : 0);
-		const wrap = (cls, inner, style = "") => `<div class="ov ${cls}" data-ov="${i}" style="${pos};${style}">${inner}</div>`;
+		const k = o.type === "image" ? 1 : (o.scale ?? 100) / 100;
+		const wrap = (cls, inner, style = "") => `<div class="ov ${cls}" data-ov="${i}" style="${pos};${style}"><div class="ovk" style="transform:scale(${k})">${inner}</div></div>`;
 		switch (o.type) {
 			case "sticker": return {
 				html: wrap(`stk stk-${o.style ?? "red"}`, `<span>${esc(o.text ?? "")}</span>`),
@@ -1095,6 +1099,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				}, sh.visual);
 				const main = build("shot", scene.html, start, end, (v) => {
 					v.el.dataset.beat = b.id;
+					v.el.dataset.ref = `${b.id}:shot:${i}`;
 					scene.animate((sel) => v.el.querySelector(sel), v.tl, (sel) => [...v.el.querySelectorAll(sel)]);
 				}, start).videos.find((r) => r.el.classList.contains("fg"));
 				if (main) main.unmuted = sh.visual.muted === false;
@@ -1109,6 +1114,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					seed: seed++
 				}, ovs, b.end - b.start);
 				const view = build("ovl", scene.html, b.start, b.end, (v) => scene.animate((sel) => v.el.querySelector(sel), v.tl, (sel) => [...v.el.querySelectorAll(sel)]), b.start);
+				for (const el of view.el.querySelectorAll("[data-ov]")) el.setAttribute("data-ref", `${b.id}:overlay:${el.getAttribute("data-ov")}`);
 				for (const r of view.videos) {
 					const i = Number(r.el.closest("[data-ov]")?.dataset.ov ?? 0);
 					r.t0 = b.start + (ovs[i]?.at ?? 0);
@@ -1263,6 +1269,33 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				raf = requestAnimationFrame(tick);
 			},
 			pause,
+			hit(x, y) {
+				for (const el of document.elementsFromPoint(x, y)) {
+					if (!root.contains(el)) continue;
+					const ref = el.closest("[data-ref]");
+					if (ref && root.contains(ref)) return ref.dataset.ref ?? null;
+				}
+				return null;
+			},
+			box(ref) {
+				for (const el of root.querySelectorAll("[data-ref]")) {
+					if (el.dataset.ref !== ref) continue;
+					if (getComputedStyle(el).visibility === "hidden") continue;
+					const inner = el.querySelector(":scope > .ovk") ?? el;
+					if (el.tagName.toLowerCase() === "svg") {
+						const paths = [...el.querySelectorAll("path")].map((p) => p.getBoundingClientRect());
+						if (paths.length === 0) return null;
+						const l = Math.min(...paths.map((r) => r.left));
+						const t = Math.min(...paths.map((r) => r.top));
+						return new DOMRect(l, t, Math.max(...paths.map((r) => r.right)) - l, Math.max(...paths.map((r) => r.bottom)) - t);
+					}
+					return inner.getBoundingClientRect();
+				}
+				return null;
+			},
+			element(ref) {
+				return root.querySelector(`[data-ref="${ref}"]`);
+			},
 			destroy() {
 				playing = false;
 				cancelAnimationFrame(raf);

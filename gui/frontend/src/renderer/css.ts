@@ -84,7 +84,10 @@ ${r} .logo { display: grid; place-items: center; }
 ${r} .logo-img { max-width: ${Math.round(L.w * (L.w > L.h ? 0.32 : 0.6))}px; max-height: ${Math.round(L.h * (L.w > L.h ? 0.42 : 0.26))}px; filter: drop-shadow(0 0 ${px(40)} rgba(255,255,255,0.18)); }
 ${r} .vsword { font-family: var(--font-comic); font-size: ${px(120)}; color: var(--accent); }
 ${r} .logoname { font-family: var(--font-condensed); font-size: ${px(96)}; text-transform: uppercase; color: var(--fg); }
-${r} .ov { position: absolute; visibility: hidden; }
+${r} .ov { position: absolute; visibility: hidden; pointer-events: auto; }
+${r} .ovk { transform-origin: 50% 50%; }
+${r} svg.ov.arrow { pointer-events: none; }
+${r} svg.ov.arrow path { pointer-events: stroke; }
 ${r} .stk span { display: inline-block; white-space: nowrap; padding: ${px(8)} ${px(26)}; font-family: var(--font-condensed); font-size: ${px(72)}; line-height: 1.1; text-transform: uppercase; }
 ${r} .stk-red span { background: #e6243a; color: #fff; }
 ${r} .stk-yellow span { background: #ffd400; color: #111; }

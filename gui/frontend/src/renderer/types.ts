@@ -158,6 +158,12 @@ export interface Player {
   seek(t: number): Promise<void>;
   play(): void;
   pause(): void;
+  // The ref ("b03:overlay:1", "b03:shot:0") of the topmost item at a client
+  // point, or null. Hidden items are skipped.
+  hit(x: number, y: number): string | null;
+  // Where an item is drawn now (client coordinates), or null when hidden.
+  box(ref: string): DOMRect | null;
+  element(ref: string): HTMLElement | null;
   // Called on every drawn frame while playing (and after seek).
   onTime?: (t: number) => void;
   destroy(): void;

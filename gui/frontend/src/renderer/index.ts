@@ -97,6 +97,7 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
         end,
         (v) => {
           v.el.dataset.beat = b.id;
+          v.el.dataset.ref = `${b.id}:shot:${i}`;
           scene.animate(
             (sel) => v.el.querySelector(sel),
             v.tl,
@@ -125,6 +126,9 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
           ),
         b.start,
       );
+      for (const el of view.el.querySelectorAll<Element>("[data-ov]")) {
+        el.setAttribute("data-ref", `${b.id}:overlay:${el.getAttribute("data-ov")}`);
+      }
       // Overlay videos (meme stickers) start with their overlay.
       for (const r of view.videos) {
         const i = Number(r.el.closest<HTMLElement>("[data-ov]")?.dataset.ov ?? 0);
@@ -296,6 +300,39 @@ export function mount(host: HTMLElement, doc: Doc, opts: MountOptions): Player {
       raf = requestAnimationFrame(tick);
     },
     pause,
+    hit(x: number, y: number) {
+      for (const el of document.elementsFromPoint(x, y)) {
+        if (!root.contains(el)) continue;
+        const ref = el.closest<HTMLElement>("[data-ref]");
+        if (ref && root.contains(ref)) return ref.dataset.ref ?? null;
+      }
+      return null;
+    },
+    box(ref: string) {
+      for (const el of root.querySelectorAll<HTMLElement>("[data-ref]")) {
+        if (el.dataset.ref !== ref) continue;
+        if (getComputedStyle(el).visibility === "hidden") continue;
+        const inner = el.querySelector<HTMLElement>(":scope > .ovk") ?? el;
+        if (el.tagName.toLowerCase() === "svg") {
+          // An arrow's svg covers the frame: box its drawn paths instead.
+          const paths = [...el.querySelectorAll("path")].map((p) => p.getBoundingClientRect());
+          if (paths.length === 0) return null;
+          const l = Math.min(...paths.map((r) => r.left));
+          const t = Math.min(...paths.map((r) => r.top));
+          return new DOMRect(
+            l,
+            t,
+            Math.max(...paths.map((r) => r.right)) - l,
+            Math.max(...paths.map((r) => r.bottom)) - t,
+          );
+        }
+        return inner.getBoundingClientRect();
+      }
+      return null;
+    },
+    element(ref: string) {
+      return root.querySelector<HTMLElement>(`[data-ref="${ref}"]`);
+    },
     destroy() {
       playing = false;
       cancelAnimationFrame(raf);

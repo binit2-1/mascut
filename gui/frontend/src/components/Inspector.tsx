@@ -106,6 +106,7 @@ const visualFields: Record<string, Field[]> = {
 };
 
 const place: Field[] = [
+  { k: "scale", label: "Size (%, default 100)", kind: "number" },
   { k: "x", label: "X (% of width)", kind: "number" },
   { k: "y", label: "Y (% of height)", kind: "number" },
   { k: "rot", label: "Rotation (°)", kind: "number" },
@@ -130,7 +131,7 @@ const overlayFields: Record<string, Field[]> = {
     { k: "asset", label: "Image", kind: "asset" },
     { k: "scale", label: "Width (% of frame)", kind: "number" },
     { k: "enter", label: "Enters", kind: "select", options: ["pop", "left", "right", "bottom"] },
-    ...place,
+    ...place.slice(1),
   ],
   emoji: [{ k: "text", label: "Emoji", kind: "text" }, ...place],
 };

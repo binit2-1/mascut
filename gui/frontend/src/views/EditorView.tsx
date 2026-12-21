@@ -258,7 +258,17 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           >
             <MediaBin plan={ed.plan} time={time} onEdit={apply} />
             <Splitter dir="x" size={binW} onSize={setBinW} />
-            <Player doc={ed.doc} time={time} onTime={setTime} onPlaying={setPlaying} transport={transport} />
+            <Player
+              doc={ed.doc}
+              time={time}
+              onTime={setTime}
+              onPlaying={setPlaying}
+              transport={transport}
+              plan={ed.plan}
+              selection={selection}
+              onSelect={ed.setSelection}
+              onEdit={(e) => void apply(e)}
+            />
             <Splitter dir="x" size={sideW} onSize={setSideW} invert />
             <aside className="side">
               <div className="side-tabs" role="tablist">

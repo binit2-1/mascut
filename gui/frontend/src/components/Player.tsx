@@ -1,8 +1,10 @@
-// The editor's live preview: Mascut's renderer (the same code the export
-// uses) mounted at full size and scaled down to fit. Play uses the
-// narration as the clock; the timeline below does the seeking.
+// The program monitor: Mascut's renderer (the same code the export uses)
+// mounted at full size and scaled down to fit. Click selects what is under
+// the pointer; drag moves an overlay; the corner handle resizes it;
+// double-click edits text in place. Every change is one edit through Go.
 import { SquaresFour } from "@phosphor-icons/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type EditInput, lookup, type PPlan, type Ref, refKey } from "../lib/editor";
 import { type Doc, mount, type Player as RPlayer } from "../renderer";
 import { layoutFor } from "../renderer/layout";
 
@@ -15,7 +17,49 @@ type Props = {
   onTime: (t: number) => void;
   onPlaying: (playing: boolean) => void;
   transport: React.MutableRefObject<Transport | null>;
+  plan: PPlan;
+  selection: Ref | null;
+  onSelect: (r: Ref | null) => void;
+  onEdit: (e: EditInput) => void;
 };
+
+const TEXT_OVERLAYS = new Set(["sticker", "label", "emoji", "pointer"]);
+const TEXT_SHOTS = new Set(["title", "kinetic", "keyword"]);
+const SNAP = 1.5; // % of the frame
+
+function parseRef(s: string | null): Ref | null {
+  if (!s) return null;
+  const [beat, kind, i] = s.split(":");
+  if (kind !== "shot" && kind !== "overlay") return null;
+  return { beat, kind, index: Number(i) };
+}
+
+type Rect = { left: number; top: number; width: number; height: number };
+type Drag =
+  | {
+      mode: "move";
+      ref: Ref;
+      el: HTMLElement;
+      arrow: boolean;
+      x0: number;
+      y0: number;
+      cx: number;
+      cy: number;
+      dx: number;
+      dy: number;
+      moved: boolean;
+    }
+  | {
+      mode: "scale";
+      ref: Ref;
+      el: HTMLElement;
+      image: boolean;
+      base: number;
+      cx: number;
+      cy: number;
+      d0: number;
+      k: number;
+    };
 
 // GSAP is a classic script (UMD); load it once from the preview bundle the
 // Go side serves, the same file the export page uses.
@@ -32,12 +76,29 @@ function loadGsap(): Promise<void> {
   return gsapLoaded;
 }
 
-export default function Player({ doc, time, onTime, onPlaying, transport }: Props) {
+export default function Player({
+  doc,
+  time,
+  onTime,
+  onPlaying,
+  transport,
+  plan,
+  selection,
+  onSelect,
+  onEdit,
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<RPlayer | null>(null);
   const [scale, setScale] = useState(0.3);
   const [guides, setGuides] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const [selBox, setSelBox] = useState<Rect | null>(null);
+  const [hover, setHover] = useState<Rect | null>(null);
+  const [snapLines, setSnapLines] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
+  const drag = useRef<Drag | null>(null);
+  const [editing, setEditing] = useState<{ ref: Ref; field: string; value: string; box: Rect } | null>(null);
+  const [mounted, setMounted] = useState(0);
   const L = layoutFor(doc.width, doc.height);
 
   // Mount (again) whenever the document changes; keep the current time.
@@ -56,7 +117,10 @@ export default function Player({ doc, time, onTime, onPlaying, transport }: Prop
         onTime(t);
         if (!pl.playing) onPlaying(false);
       };
-      void pl.ready().then(() => pl.seek(Math.min(time, doc.duration)));
+      void pl.ready().then(() => {
+        void pl.seek(Math.min(time, doc.duration));
+        setMounted((n) => n + 1);
+      });
     });
     return () => {
       gone = true;
@@ -83,6 +147,198 @@ export default function Player({ doc, time, onTime, onPlaying, transport }: Prop
     return () => ro.disconnect();
   }, [doc.width, doc.height]);
 
+  // Client rect → frame-relative pixels.
+  const rel = useCallback((r: DOMRect): Rect | null => {
+    const f = frame.current?.getBoundingClientRect();
+    if (!f) return null;
+    return { left: r.left - f.left, top: r.top - f.top, width: r.width, height: r.height };
+  }, []);
+
+  // Keep the selection box on the selected item as time and layout change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recompute on these
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const p = player.current;
+      const r =
+        selection && selection.kind !== "beat" && selection.kind !== "sfx" ? p?.box(refKey(selection)) : null;
+      setSelBox(r ? rel(r) : null);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [selection, time, scale, mounted, rel]);
+
+  const objOf = (r: Ref) => lookup(plan, r) ?? {};
+
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || editing) return;
+    const p = player.current;
+    if (!p) return;
+    const ref = parseRef(p.hit(e.clientX, e.clientY));
+    onSelect(ref);
+    if (!ref || ref.kind !== "overlay") return;
+    const o = objOf(ref);
+    if (o.type === "nametag") return;
+    const el = p.element(refKey(ref));
+    const b = p.box(refKey(ref));
+    const f = frame.current?.getBoundingClientRect();
+    if (!el || !b || !f) return;
+    const arrow = o.type === "arrow";
+    const cx = arrow ? Number(o.x ?? 50) : ((b.left + b.width / 2 - f.left) / f.width) * 100;
+    const cy = arrow ? Number(o.y ?? 50) : ((b.top + b.height / 2 - f.top) / f.height) * 100;
+    drag.current = {
+      mode: "move",
+      ref,
+      el,
+      arrow,
+      x0: e.clientX,
+      y0: e.clientY,
+      cx,
+      cy,
+      dx: 0,
+      dy: 0,
+      moved: false,
+    };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // synthetic pointer
+    }
+  };
+
+  const onScaleDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    const p = player.current;
+    if (!p || !selection || selection.kind !== "overlay") return;
+    const el = p.element(refKey(selection));
+    const b = p.box(refKey(selection));
+    if (!el || !b) return;
+    const o = objOf(selection);
+    const image = o.type === "image";
+    const base = Number(o.scale ?? (image ? 30 : 100));
+    const cx = b.left + b.width / 2;
+    const cy = b.top + b.height / 2;
+    drag.current = {
+      mode: "scale",
+      ref: selection,
+      el,
+      image,
+      base,
+      cx,
+      cy,
+      d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1,
+      k: 1,
+    };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // synthetic pointer
+    }
+  };
+
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const p = player.current;
+    const f = frame.current?.getBoundingClientRect();
+    if (!p || !f) return;
+    if (!d) {
+      const ref = p.hit(e.clientX, e.clientY);
+      const r = ref && ref !== (selection ? refKey(selection) : "") ? p.box(ref) : null;
+      setHover(r ? rel(r) : null);
+      return;
+    }
+    if (d.mode === "move") {
+      let dx = ((e.clientX - d.x0) / f.width) * 100;
+      let dy = ((e.clientY - d.y0) / f.height) * 100;
+      d.moved = d.moved || Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0) > 3;
+      if (!d.moved) return;
+      let sx = false;
+      let sy = false;
+      if (!e.altKey && !d.arrow) {
+        if (Math.abs(d.cx + dx - 50) < SNAP) {
+          dx = 50 - d.cx;
+          sx = true;
+        }
+        if (Math.abs(d.cy + dy - 50) < SNAP) {
+          dy = 50 - d.cy;
+          sy = true;
+        }
+      }
+      setSnapLines({ x: sx, y: sy });
+      d.dx = dx;
+      d.dy = dy;
+      if (d.arrow) {
+        d.el.style.translate = `${(dx / 100) * doc.width}px ${(dy / 100) * doc.height}px`;
+      } else {
+        d.el.style.left = `${d.cx + dx}%`;
+        d.el.style.top = `${d.cy + dy}%`;
+      }
+    } else {
+      d.k = Math.max(0.2, Math.hypot(e.clientX - d.cx, e.clientY - d.cy) / d.d0);
+      if (d.image) d.el.style.width = `${d.base * d.k}%`;
+      else {
+        const inner = d.el.querySelector<HTMLElement>(":scope > .ovk");
+        if (inner) inner.style.transform = `scale(${(d.base * d.k) / 100})`;
+      }
+    }
+    const r = p.box(refKey(d.ref));
+    if (r) setSelBox(rel(r));
+  };
+
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    setSnapLines({ x: false, y: false });
+    if (!d) return;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    if (d.mode === "move") {
+      if (!d.moved) return;
+      const o = objOf(d.ref);
+      const value: Record<string, number> = { x: r1(d.cx + d.dx), y: r1(d.cy + d.dy) };
+      if (d.arrow) {
+        value.tx = r1(Number(o.tx ?? 50) + d.dx);
+        value.ty = r1(Number(o.ty ?? 50) + d.dy);
+      }
+      onEdit({ op: "set", ref: d.ref, value });
+    } else if (Math.abs(d.k - 1) > 0.02) {
+      onEdit({ op: "set", ref: d.ref, field: "scale", value: Math.round(d.base * d.k) });
+    }
+  };
+
+  const onDouble = (e: React.MouseEvent) => {
+    const p = player.current;
+    if (!p) return;
+    const ref = parseRef(p.hit(e.clientX, e.clientY));
+    if (!ref) return;
+    const o = objOf(ref);
+    const type = String(o.type ?? "");
+    const ok = ref.kind === "overlay" ? TEXT_OVERLAYS.has(type) || type === "nametag" : TEXT_SHOTS.has(type);
+    if (!ok) return;
+    const field = type === "emoji" && ref.kind === "shot" ? "emoji" : "text";
+    const b = p.box(refKey(ref));
+    const box = b ? rel(b) : null;
+    if (!box) return;
+    const shot = ref.kind === "shot";
+    setEditing({
+      ref,
+      field,
+      value: String(o[field] ?? ""),
+      box: shot
+        ? { left: box.width * 0.15, top: box.height * 0.42, width: box.width * 0.7, height: 44 }
+        : box,
+    });
+  };
+
+  const finishEdit = (commit: boolean) => {
+    const ed = editing;
+    setEditing(null);
+    if (!ed || !commit) return;
+    const before = String(objOf(ed.ref)[ed.field] ?? "");
+    if (ed.value !== before)
+      onEdit({ op: "set", ref: ed.ref, field: ed.field, value: ed.value === "" ? null : ed.value });
+  };
+
+  const selType = selection ? String(objOf(selection).type ?? "") : "";
+  const scalable = selection?.kind === "overlay" && (TEXT_OVERLAYS.has(selType) || selType === "image");
+
   const toggle = () => {
     const p = player.current;
     if (!p) return;
@@ -108,7 +364,17 @@ export default function Player({ doc, time, onTime, onPlaying, transport }: Prop
   return (
     <div className="player">
       <div className="player-box" ref={box}>
-        <div className="player-frame" style={{ width: doc.width * scale, height: doc.height * scale }}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer editing in the monitor; the timeline and inspector cover the keyboard */}
+        <div
+          className="player-frame"
+          ref={frame}
+          style={{ width: doc.width * scale, height: doc.height * scale }}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerLeave={() => setHover(null)}
+          onDoubleClick={onDouble}
+        >
           <div
             ref={stage}
             style={{
@@ -118,6 +384,43 @@ export default function Player({ doc, time, onTime, onPlaying, transport }: Prop
               transformOrigin: "0 0",
             }}
           />
+          {hover && !drag.current && <div className="pm-hover" style={hover} />}
+          {selBox && (
+            <div className={`pm-sel ${selection?.kind === "shot" ? "pm-sel-shot" : ""}`} style={selBox}>
+              {scalable && (
+                // biome-ignore lint/a11y/noStaticElementInteractions: resize handle
+                <div
+                  className="pm-handle"
+                  title="Drag to resize"
+                  onPointerDown={onScaleDown}
+                  onPointerMove={onMove}
+                  onPointerUp={onUp}
+                />
+              )}
+            </div>
+          )}
+          {snapLines.x && <div className="pm-snap pm-snap-x" />}
+          {snapLines.y && <div className="pm-snap pm-snap-y" />}
+          {editing && (
+            <textarea
+              className="pm-edit"
+              // biome-ignore lint/a11y/noAutofocus: editing starts on double-click
+              autoFocus
+              style={{ ...editing.box, minWidth: 160, minHeight: 40 }}
+              value={editing.value}
+              onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+              onPointerDown={(e) => e.stopPropagation()}
+              onBlur={() => finishEdit(true)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  finishEdit(true);
+                }
+                if (e.key === "Escape") finishEdit(false);
+              }}
+            />
+          )}
           {guides && (
             <div
               className="safe-guide"

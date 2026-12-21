@@ -97,7 +97,7 @@ Common fields:
 - `dur`: seconds; the default is until the beat ends;
 - `x`, `y`: % of the frame, measured to the centre;
 - `rot`: degrees;
-- `scale`: width as a % of the frame.
+- `scale`: for `image`, its width as a % of the frame; for `sticker`, `label`, `emoji` and `pointer`, its size in % (100 = normal).
 
 | type | fields | look |
 |---|---|---|

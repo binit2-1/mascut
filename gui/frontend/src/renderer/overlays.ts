@@ -66,8 +66,11 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
   const [x, y] = spot(L, o, i);
   const pos = `left:${x}%;top:${y}%`;
   const rot = o.rot ?? (o.type === "sticker" ? (r() * 2 - 1) * 4 : 0);
+  // scale is a size in % for text overlays (images use it as width). It sits
+  // on an inner box so it never fights the GSAP pop on the outer one.
+  const k = o.type === "image" ? 1 : (o.scale ?? 100) / 100;
   const wrap = (cls: string, inner: string, style = "") =>
-    `<div class="ov ${cls}" data-ov="${i}" style="${pos};${style}">${inner}</div>`;
+    `<div class="ov ${cls}" data-ov="${i}" style="${pos};${style}"><div class="ovk" style="transform:scale(${k})">${inner}</div></div>`;
   switch (o.type) {
     case "sticker":
       return {

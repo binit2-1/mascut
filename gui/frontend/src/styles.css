@@ -1054,3 +1054,66 @@ button.link {
 .tl-time {
   font-size: 12px;
 }
+
+/* ---- Program monitor editing ------------------------------------------ */
+.player-frame {
+  cursor: default;
+}
+.pm-hover,
+.pm-sel {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+}
+.pm-hover {
+  outline: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.pm-sel {
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.pm-sel-shot {
+  outline-style: dashed;
+  outline-offset: -3px;
+}
+.pm-handle {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--on-accent);
+  border-radius: 2px;
+  background: var(--accent);
+  cursor: nwse-resize;
+  pointer-events: auto;
+}
+.pm-snap {
+  position: absolute;
+  pointer-events: none;
+  background: var(--highlight);
+  z-index: 6;
+}
+.pm-snap-x {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.pm-snap-y {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.pm-edit {
+  position: absolute;
+  z-index: 7;
+  padding: 6px 8px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  color: var(--fg);
+  font: 600 18px var(--font);
+  resize: none;
+}

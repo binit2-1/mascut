@@ -220,7 +220,7 @@ type Overlay struct {
 	TX    float64 `json:"tx,omitempty"` // arrow head
 	TY    float64 `json:"ty,omitempty"`
 	Rot   float64 `json:"rot,omitempty"`
-	Scale float64 `json:"scale,omitempty"` // width as % of the frame
+	Scale float64 `json:"scale,omitempty"` // image: width as % of the frame; text overlays: size in % (100 = normal)
 	Asset string  `json:"asset,omitempty"`
 	Enter string  `json:"enter,omitempty"`
 	Color string  `json:"color,omitempty"`
