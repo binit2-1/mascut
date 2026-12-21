@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/wrenlyte/mascut"
@@ -27,7 +28,7 @@ import (
 
 // DocVersion is bumped when the document shape changes in a way the
 // renderer must know about.
-const DocVersion = 1
+const DocVersion = 2
 
 // FPS is the export frame rate.
 const FPS = 30
@@ -57,6 +58,52 @@ type Doc struct {
 	Beats     []plan.Beat       `json:"beats"`
 	Media     map[string]Media  `json:"media"`
 	Narration string            `json:"narration"`
+	Sfx       []Cue             `json:"sfx"`
+}
+
+// Cue is a sound effect at an absolute time. URL is the bundled file in the
+// output; the exporter mixes the same sound by name.
+type Cue struct {
+	At    float64 `json:"at"`
+	Sound string  `json:"sound"`
+	URL   string  `json:"url"`
+}
+
+// Cues lists the plan's sound effects: the ones placed by hand plus, when
+// audio.autoSfx is on, a whoosh on every effect transition (a glitch sound
+// on glitch cuts) and a pop on every sticker, name tag and image overlay.
+// Sorted by time.
+func Cues(p *plan.Plan) []Cue {
+	var out []Cue
+	for _, b := range p.Beats {
+		for _, f := range b.Sfx {
+			out = append(out, Cue{At: b.Start + f.At, Sound: f.Sound})
+		}
+		if !p.Audio.SfxOn() {
+			continue
+		}
+		for _, sh := range b.Visuals() {
+			switch sh.Visual.Transition {
+			case "", "cut":
+			case "glitch":
+				out = append(out, Cue{At: b.Start + sh.At, Sound: "glitch"})
+			default:
+				out = append(out, Cue{At: b.Start + sh.At, Sound: "whoosh"})
+			}
+		}
+		for _, o := range b.Overlays {
+			switch o.Type {
+			case "sticker", "nametag", "image", "label", "emoji":
+				out = append(out, Cue{At: b.Start + o.At, Sound: "pop"})
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At < out[j].At })
+	for i := range out {
+		out[i].At = float64(int(out[i].At*1000+0.5)) / 1000
+		out[i].URL = "assets/sfx/" + out[i].Sound + ".wav"
+	}
+	return out
 }
 
 // Font is a family and, when it ships with the video, the file URL.
@@ -131,26 +178,34 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		out.Copies[doc.Narration] = abs(in.ProjectDir, p.Audio.Narration)
 	}
 	for _, b := range p.Beats {
-		if b.Visual.Asset == "" {
+		for _, id := range b.Assets() {
+			if _, done := doc.Media[id]; done {
+				continue
+			}
+			if in.AssetFile == nil {
+				return nil, nil, fmt.Errorf("beat %s: asset %q: no asset library available", b.ID, id)
+			}
+			src, err := in.AssetFile(id)
+			if err != nil {
+				return nil, nil, fmt.Errorf("beat %s: %w", b.ID, err)
+			}
+			ext := strings.ToLower(filepath.Ext(src))
+			url := "assets/media/" + safeID(id) + ext
+			out.Copies[url] = src
+			a := p.Assets[id]
+			// GIFs (converted) and Giphy MP4s are short loops meant to fill the beat.
+			gif := a.Kind == "gif" || a.Source == "giphy" || strings.EqualFold(filepath.Ext(a.File), ".gif")
+			doc.Media[id] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video"}
+		}
+	}
+	doc.Sfx = Cues(p)
+	for _, c := range doc.Sfx {
+		if _, done := out.Files[c.URL]; done {
 			continue
 		}
-		if _, done := doc.Media[b.Visual.Asset]; done {
-			continue
+		if err := addEmbedded(out, "assets/sfx/"+c.Sound+".wav", c.URL); err != nil {
+			return nil, nil, err
 		}
-		if in.AssetFile == nil {
-			return nil, nil, fmt.Errorf("beat %s: asset %q: no asset library available", b.ID, b.Visual.Asset)
-		}
-		src, err := in.AssetFile(b.Visual.Asset)
-		if err != nil {
-			return nil, nil, fmt.Errorf("beat %s: %w", b.ID, err)
-		}
-		ext := strings.ToLower(filepath.Ext(src))
-		url := "assets/media/" + safeID(b.Visual.Asset) + ext
-		out.Copies[url] = src
-		a := p.Assets[b.Visual.Asset]
-		// GIFs (converted) and Giphy MP4s are short loops meant to fill the beat.
-		gif := a.Kind == "gif" || a.Source == "giphy" || strings.EqualFold(filepath.Ext(a.File), ".gif")
-		doc.Media[b.Visual.Asset] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video"}
 	}
 	if p.Captions.Enabled && len(in.Words) > 0 {
 		cs, t := in.Caption, in.Theme
@@ -221,6 +276,14 @@ func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
 	}
 	bundled := map[string]string{"Geist": "Geist-Variable.woff2", "Geist Mono": "GeistMono-Variable.woff2"}
 	res := map[string]Font{}
+	// Sticker, kinetic and label faces the built-in scenes use.
+	for role, f := range Extras {
+		url := "assets/fonts/" + f.File
+		if err := addEmbedded(out, "assets/fonts/"+f.File, url); err != nil {
+			return nil, err
+		}
+		res[role] = Font{Family: f.Family, URL: url}
+	}
 	for _, r := range roles {
 		font := r.def
 		if r.font != nil && r.font.Family != "" {
@@ -240,6 +303,14 @@ func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
 		res[r.name] = Font{Family: font.Family, URL: url}
 	}
 	return res, nil
+}
+
+// Extras are the display faces every video ships with, by role.
+var Extras = map[string]plan.Font{
+	"condensed": {Family: "Anton", File: "Anton-Regular.ttf"},                 // stickers, name tags (OFL)
+	"comic":     {Family: "Bangers", File: "Bangers-Regular.ttf"},             // kinetic words (OFL)
+	"comic2":    {Family: "Luckiest Guy", File: "LuckiestGuy-Regular.ttf"},    // captions on shorts (Apache 2.0)
+	"pixel":     {Family: "Press Start 2P", File: "PressStart2P-Regular.ttf"}, // labels, years, diagrams (OFL)
 }
 
 func addEmbedded(out *compile.Output, src, dst string) error {

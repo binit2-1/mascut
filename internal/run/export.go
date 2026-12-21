@@ -31,6 +31,7 @@ type ExportJob struct {
 	Duration      float64
 	Narration     string
 	Clips         []AudioClip
+	Music         string // optional bed: looped, -17 dB, ducked under the narration
 	Out           string
 	Final         bool                  // slower, higher-quality encode
 	Workers       int                   // parallel browsers; 0 = automatic
@@ -200,18 +201,45 @@ func ffmpegArgs(j ExportJob) []string {
 		preset, crf = "slow", "18"
 	}
 	a = append(a, "-map", "0:v")
-	if len(srcs) > 0 {
+	music := -1
+	if j.Music != "" {
+		a = append(a, "-stream_loop", "-1", "-i", j.Music)
+		music = len(srcs) + 1
+	}
+	if len(srcs) > 0 || music > 0 {
 		var f []string
 		var labels string
+		n := 0
 		for i, s := range srcs {
 			ms := int(math.Round(s.at * 1000))
-			f = append(f, fmt.Sprintf("[%d:a]adelay=delays=%d:all=1,volume=%s[a%d]", i+1, ms, num(s.vol), i))
+			in := fmt.Sprintf("[%d:a]", i+1)
+			if i == 0 && j.Narration != "" && music > 0 {
+				// The voice feeds the mix and the ducking side-chain.
+				f = append(f, fmt.Sprintf("%sasplit=2[voice][key]", in))
+				in = "[voice]"
+			}
+			f = append(f, fmt.Sprintf("%sadelay=delays=%d:all=1,volume=%s[a%d]", in, ms, num(s.vol), i))
 			labels += fmt.Sprintf("[a%d]", i)
+			n++
 		}
-		if len(srcs) == 1 {
-			f[0] = strings.Replace(f[0], "[a0]", "[aout]", 1)
-		} else {
-			f = append(f, fmt.Sprintf("%samix=inputs=%d:normalize=0:duration=longest[aout]", labels, len(srcs)))
+		if music > 0 {
+			bed := fmt.Sprintf("[%d:a]volume=-17dB", music)
+			if j.Narration != "" {
+				f = append(f, bed+"[bed]", "[bed][key]sidechaincompress=threshold=0.05:ratio=6:attack=15:release=250[mus]")
+			} else {
+				f = append(f, bed+"[mus]")
+			}
+			labels += "[mus]"
+			n++
+		}
+		mixed := len(j.Clips) > 0 || music > 0
+		switch {
+		case n == 1 && !mixed:
+			f[len(f)-1] = strings.Replace(f[len(f)-1], "[a0]", "[aout]", 1)
+		default:
+			// Voice, clips, effects and music together: normalise the result
+			// to the -14 LUFS delivery target.
+			f = append(f, fmt.Sprintf("%samix=inputs=%d:normalize=0:duration=longest,loudnorm=I=-14:TP=-1.5:LRA=11[aout]", labels, n))
 		}
 		a = append(a, "-filter_complex", strings.Join(f, ";"), "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000")
 	}

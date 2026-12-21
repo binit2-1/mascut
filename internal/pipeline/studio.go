@@ -129,30 +129,73 @@ func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string
 		job.Narration = pr.Abs(pl.Audio.Narration)
 	}
 	job.Clips = clipAudio(out, doc, pl)
+	sfx, err := sfxAudio(out, doc)
+	if err != nil {
+		return err
+	}
+	job.Clips = append(job.Clips, sfx...)
+	if m := pl.Audio.Music; m != "" {
+		if job.Music, err = assetFile(pr, pl, m); err != nil {
+			return fmt.Errorf("music: %w", err)
+		}
+	}
 	return run.Export(job)
 }
+
+// sfxAudio writes the bundled sounds the document uses to the cache (ffmpeg
+// needs files) and places each cue on the timeline.
+func sfxAudio(out *compile.Output, doc *studio.Doc) ([]run.AudioClip, error) {
+	dir, _ := os.UserCacheDir()
+	dir = filepath.Join(dir, "mascut", "sfx")
+	var clips []run.AudioClip
+	for _, c := range doc.Sfx {
+		data := out.Files[c.URL]
+		file := filepath.Join(dir, c.Sound+".wav")
+		if st, err := os.Stat(file); err != nil || st.Size() != int64(len(data)) {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return nil, err
+			}
+			if err := os.WriteFile(file, data, 0o644); err != nil {
+				return nil, err
+			}
+		}
+		clips = append(clips, run.AudioClip{File: file, At: c.At, Len: 2, Volume: SfxVolume})
+	}
+	return clips, nil
+}
+
+// SfxVolume keeps effects under the voice (the files peak at -4.4 dBFS).
+const SfxVolume = 0.45
 
 // clipAudio lists the unmuted clips whose audio goes into the mix.
 func clipAudio(out *compile.Output, doc *studio.Doc, pl *plan.Plan) []run.AudioClip {
 	var clips []run.AudioClip
 	for _, b := range pl.Beats {
-		v := b.Visual
-		if (v.Type != "clip" && v.Type != "screen") || v.Muted == nil || *v.Muted {
-			continue
+		shots := b.Visuals()
+		for i, sh := range shots {
+			v := sh.Visual
+			if (v.Type != "clip" && v.Type != "screen" && v.Type != "footage") || v.Muted == nil || *v.Muted {
+				continue
+			}
+			m, ok := doc.Media[v.Asset]
+			if !ok || m.Kind != "video" {
+				continue
+			}
+			from := 0.0
+			if len(v.Trim) >= 1 {
+				from = v.Trim[0]
+			}
+			file := out.Copies[m.URL]
+			if !run.HasAudio(file) {
+				continue
+			}
+			end := b.End
+			if i+1 < len(shots) {
+				end = b.Start + shots[i+1].At
+			}
+			at := b.Start + sh.At
+			clips = append(clips, run.AudioClip{File: file, At: at, From: from, Len: end - at, Volume: 0.6})
 		}
-		m, ok := doc.Media[v.Asset]
-		if !ok || m.Kind != "video" {
-			continue
-		}
-		from := 0.0
-		if len(v.Trim) >= 1 {
-			from = v.Trim[0]
-		}
-		file := out.Copies[m.URL]
-		if !run.HasAudio(file) {
-			continue
-		}
-		clips = append(clips, run.AudioClip{File: file, At: b.Start, From: from, Len: b.End - b.Start, Volume: 0.6})
 	}
 	return clips
 }
