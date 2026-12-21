@@ -38,13 +38,20 @@ func (a *App) SetCaptionStyle(dir, captionID string) error {
 	return a.svc.SetCaptionStyle(dir, captionID)
 }
 
-// PickProject shows a folder chooser and opens the chosen project.
+// PickProject asks for a video Mascut exported (or a project's plan.json)
+// and opens the project behind it.
 func (a *App) PickProject() (gui.ProjectInfo, error) {
-	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Open a Mascut project (folder with plan.json)"})
-	if err != nil || dir == "" {
-		return gui.ProjectInfo{}, fmt.Errorf("no folder chosen")
+	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:            "Open a video you made in Mascut, or a project's plan.json",
+		DefaultDirectory: a.svc.Settings().SaveFolder,
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Mascut videos and projects", Pattern: "*.mp4;plan.json"},
+		},
+	})
+	if err != nil || file == "" {
+		return gui.ProjectInfo{}, fmt.Errorf("nothing chosen")
 	}
-	return a.svc.OpenProject(dir)
+	return a.svc.OpenPath(file)
 }
 
 // CreateProject asks where to put the new project (starting in the save

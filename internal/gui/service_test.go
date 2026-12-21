@@ -3,6 +3,7 @@ package gui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -83,5 +84,19 @@ func TestBackgroundFollowsAppTheme(t *testing.T) {
 	s.SaveSettings(Settings{Theme: "catppuccin-latte"})
 	if r, g, b := s.Background(); r != 0xef || g != 0xf1 || b != 0xf5 {
 		t.Fatalf("latte bg = %02x%02x%02x", r, g, b)
+	}
+}
+
+func TestOpenPathFromPlanAndForeignVideo(t *testing.T) {
+	s, dir := setup(t)
+	if info, err := s.OpenPath(filepath.Join(dir, "plan.json")); err != nil || info.Dir != dir {
+		t.Fatalf("plan.json: %+v %v", info, err)
+	}
+	foreign := filepath.Join(t.TempDir(), "clip.mp4")
+	if err := os.WriteFile(foreign, []byte("not a video"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.OpenPath(foreign); err == nil || !strings.Contains(err.Error(), "not exported by Mascut") {
+		t.Fatalf("foreign video: %v", err)
 	}
 }

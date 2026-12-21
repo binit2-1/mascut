@@ -123,7 +123,7 @@ func renderStudio(pr *project.Project, pl *plan.Plan, final bool, outPath string
 	defer stop()
 	job := run.ExportJob{
 		URL: base + "index.html", Width: doc.Width, Height: doc.Height, FPS: doc.FPS,
-		Duration: doc.Duration, Out: outPath, Final: final, Progress: progress,
+		Duration: doc.Duration, Out: outPath, Final: final, Progress: progress, Project: pr.Dir,
 	}
 	if pl.Audio.Narration != "" {
 		job.Narration = pr.Abs(pl.Audio.Narration)

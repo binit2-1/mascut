@@ -24,6 +24,24 @@ type AudioClip struct {
 
 // ExportJob describes one render: a page that exposes window.__mascut (the
 // renderer) and the audio to mix under it.
+// ProjectTag prefixes the MP4 "comment" metadata that names the project folder.
+const ProjectTag = "comment=mascut-project:"
+
+// ProjectOf returns the project folder recorded in a video Mascut exported,
+// or "" when there is none.
+func ProjectOf(video string) string {
+	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format_tags=comment",
+		"-of", "default=noprint_wrappers=1:nokey=1", video).Output()
+	if err != nil {
+		return ""
+	}
+	dir, ok := strings.CutPrefix(strings.TrimSpace(string(out)), "mascut-project:")
+	if !ok {
+		return ""
+	}
+	return dir
+}
+
 type ExportJob struct {
 	URL           string
 	Width, Height int
@@ -33,6 +51,7 @@ type ExportJob struct {
 	Clips         []AudioClip
 	Music         string // optional bed: looped, -17 dB, ducked under the narration
 	Out           string
+	Project       string                // project folder, stored in the MP4 so opening the video finds its project
 	Final         bool                  // slower, higher-quality encode
 	Workers       int                   // parallel browsers; 0 = automatic
 	Progress      func(done, total int) // optional
@@ -242,6 +261,9 @@ func ffmpegArgs(j ExportJob) []string {
 			f = append(f, fmt.Sprintf("%samix=inputs=%d:normalize=0:duration=longest,loudnorm=I=-14:TP=-1.5:LRA=11[aout]", labels, n))
 		}
 		a = append(a, "-filter_complex", strings.Join(f, ";"), "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000")
+	}
+	if j.Project != "" {
+		a = append(a, "-metadata", ProjectTag+j.Project)
 	}
 	a = append(a, "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
 		"-r", fmt.Sprint(j.FPS), "-t", num(j.Duration), "-movflags", "+faststart", j.Out)

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/theme"
 )
@@ -102,6 +103,29 @@ type ProjectInfo struct {
 	Duration     float64 `json:"duration"`
 	HasDraft     bool    `json:"hasDraft"`
 	SkillDir     string  `json:"skillDir"`
+}
+
+// OpenPath opens a project from what the person picked: the project folder,
+// its plan.json, or a video Mascut exported from it.
+func (s *Service) OpenPath(path string) (ProjectInfo, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return ProjectInfo{}, err
+	}
+	switch {
+	case st.IsDir():
+		return s.OpenProject(path)
+	case filepath.Base(path) == "plan.json":
+		return s.OpenProject(filepath.Dir(path))
+	}
+	dir := run.ProjectOf(path)
+	if dir == "" {
+		return ProjectInfo{}, fmt.Errorf("%s was not exported by Mascut, so there is no project to open. Pick a video Mascut made, or the plan.json in a project folder", filepath.Base(path))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "plan.json")); err != nil {
+		return ProjectInfo{}, fmt.Errorf("this video was made from %s, but that project folder is gone or was moved", dir)
+	}
+	return s.OpenProject(dir)
 }
 
 func (s *Service) OpenProject(dir string) (ProjectInfo, error) {
