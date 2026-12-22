@@ -107,6 +107,7 @@ func (d *job) collect(ctx context.Context) error {
 				n.Lost = true
 			}
 		}
+		d.keep() // a stopped draft does not fetch these again
 	}
 	for _, n := range d.needs {
 		n.Lost = n.Lost || n.Asset == ""
@@ -163,7 +164,7 @@ func (d *job) search(ctx context.Context, n *need) {
 		case "stock":
 			from = [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
 		default:
-			from = [][2]string{{"wikimedia", "image"}, {"openverse", "image"}}
+			from = [][2]string{{"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
 		}
 		for _, f := range from {
 			p, err := assets.ProviderByName(f[0])
@@ -177,7 +178,7 @@ func (d *job) search(ctx context.Context, n *need) {
 				if len(n.found) == 4 || ctx.Err() != nil {
 					break
 				}
-				if (n.How == "meme") != (r.Kind == "video" || r.Kind == "gif") || strings.HasSuffix(r.Ext(), ".svg") {
+				if (n.How == "meme") != (r.Kind == "video" || r.Kind == "gif") {
 					continue
 				}
 				file := filepath.Join(d.work, fmt.Sprintf("%s-%d-%d%s", n.Key, n.tried, len(n.found), r.Ext()))
@@ -225,7 +226,7 @@ func (d *job) footage(ctx context.Context, n *need, q string, fail func(error)) 
 		rs, err := p.Search(q, "video", 6)
 		fail(err)
 		for _, r := range rs {
-			if r.Kind != "video" || r.Size > 60<<20 || ctx.Err() != nil {
+			if r.Kind != "video" || r.Size > 30<<20 || ctx.Err() != nil {
 				continue
 			}
 			if _, used := d.videos.LoadOrStore(r.PageURL, true); used {

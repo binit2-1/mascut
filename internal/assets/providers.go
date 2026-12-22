@@ -201,9 +201,9 @@ func (w wmResponse) results() ([]Result, error) {
 		if !strings.HasPrefix(ii.Mime, "image/") && !strings.HasPrefix(ii.Mime, "video/") {
 			continue // PDFs, audio, office files: not usable as visuals
 		}
-		kind, file := "image", ii.URL
-		if ii.ThumbURL != "" && ii.Mime != "image/gif" && ii.Mime != "image/svg+xml" && strings.HasPrefix(ii.Mime, "image/") {
-			file = ii.ThumbURL // originals can be 100 MP scans or TIFFs no browser shows
+		kind, thumb := "image", ""
+		if ii.ThumbURL != "" && ii.Mime != "image/gif" && strings.HasPrefix(ii.Mime, "image/") {
+			thumb = ii.ThumbURL
 		}
 		switch {
 		case ii.Mime == "image/gif":
@@ -212,20 +212,22 @@ func (w wmResponse) results() ([]Result, error) {
 			kind = "video"
 		}
 		out = append(out, Result{Provider: "wikimedia", Size: ii.Size, ID: p.Title, Title: strings.TrimPrefix(p.Title, "File:"),
-			Kind: kind, DownloadURL: file, PageURL: ii.DescriptionURL,
+			Kind: kind, DownloadURL: ii.URL, ThumbURL: thumb, PageURL: ii.DescriptionURL,
 			Author:  strings.TrimSpace(tags.ReplaceAllString(ii.ExtMetadata["Artist"].Value, "")),
 			License: ii.ExtMetadata["LicenseShortName"].Value})
 	}
 	return out, nil
 }
 
-func wikimediaParams() url.Values {
+// The widths are ones Wikimedia keeps ready: small to choose, large to use.
+// Originals can be 100 MP scans, and fetching them is what it limits first.
+func wikimediaParams(width string) url.Values {
 	return url.Values{"action": {"query"}, "format": {"json"}, "prop": {"imageinfo"},
-		"iiprop": {"url|mime|size|extmetadata"}, "iiurlwidth": {"1920"}, "iiextmetadatafilter": {"LicenseShortName|Artist"}}
+		"iiprop": {"url|mime|size|extmetadata"}, "iiurlwidth": {width}, "iiextmetadatafilter": {"LicenseShortName|Artist"}}
 }
 
 func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
-	v := wikimediaParams()
+	v := wikimediaParams("500")
 	v.Set("generator", "search")
 	v.Set("gsrsearch", q)
 	v.Set("gsrnamespace", "6")
@@ -246,7 +248,7 @@ func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
 }
 
 func wikimediaGet(c *client, id string) (Result, error) {
-	v := wikimediaParams()
+	v := wikimediaParams("1920")
 	v.Set("titles", id)
 	var r wmResponse
 	if err := c.getJSON("/w/api.php", v, nil, &r); err != nil {
@@ -255,6 +257,9 @@ func wikimediaGet(c *client, id string) (Result, error) {
 	res, err := r.results()
 	if err != nil || len(res) == 0 {
 		return Result{}, fmt.Errorf("wikimedia: %q not found (%v)", id, err)
+	}
+	if res[0].ThumbURL != "" {
+		res[0].DownloadURL = res[0].ThumbURL
 	}
 	return res[0], nil
 }

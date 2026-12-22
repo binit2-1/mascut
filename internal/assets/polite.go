@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ type lane struct {
 	mu   sync.Mutex
 	last time.Time
 	gap  time.Duration
+	shut time.Time // told to stay away until then
 }
 
 var lanes = map[string]*lane{
@@ -38,6 +40,9 @@ func polite(c *http.Client, req *http.Request) (*http.Response, error) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if time.Now().Before(l.shut) {
+		return nil, fmt.Errorf("%s asked us to wait until %s", req.URL.Hostname(), l.shut.Format("15:04"))
+	}
 	for try := 0; ; try++ {
 		time.Sleep(time.Until(l.last.Add(l.gap)))
 		resp, err := c.Do(req)
@@ -50,7 +55,8 @@ func polite(c *http.Client, req *http.Request) (*http.Response, error) {
 			wait = time.Duration(s) * time.Second
 		}
 		if wait > time.Minute {
-			return resp, nil // too long to wait for one picture
+			l.shut = time.Now().Add(wait)
+			return resp, nil
 		}
 		resp.Body.Close()
 		time.Sleep(wait)
