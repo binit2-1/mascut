@@ -82,6 +82,7 @@ func (s *Service) ImportNarration(dir, file string) error {
 	if err := pipeline.ImportNarration(file, out); err != nil {
 		return err
 	}
+	pl.Audio.Voice = nil // a person
 	return s.useNarration(pr, pl, out)
 }
 
@@ -105,6 +106,7 @@ func (s *Service) GenerateVoice(ctx context.Context, dir string, c voice.Choice)
 		return err
 	}
 	pl.Audio.Language = c.Language
+	pl.Audio.Voice = &plan.Reader{Engine: c.Engine, Voice: c.Voice}
 	return s.useNarration(pr, pl, out)
 }
 

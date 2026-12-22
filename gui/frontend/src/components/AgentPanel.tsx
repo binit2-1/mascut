@@ -19,14 +19,16 @@ import {
   Stop,
   Warning,
   Waveform,
+  X,
 } from "@phosphor-icons/react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { gui } from "../../wailsjs/go/models";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
-import { Api, type agent, errorText, type gui, type plan } from "../lib/api";
+import { Api, type agent, errorText } from "../lib/api";
 import type { Creation } from "../lib/creation";
-import { describeEdit } from "../lib/describe";
+import { describeEdit, describeSelection } from "../lib/describe";
 import type { PPlan, Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import { addStep, ChainOfThought, type Step } from "./ChainOfThought";
@@ -36,6 +38,7 @@ type Props = {
   plan: PPlan | null;
   playhead: Playhead;
   selected: Ref[];
+  onClearSelection: () => void;
   revision: string;
   onSaved: (res: gui.EditResult) => void;
   onSeek: (time: number) => void;
@@ -153,6 +156,9 @@ function AssistantMessage() {
               </li>
             ))}
           </ul>
+          {m.proposal?.cost && !m.applied && (
+            <p className="chat-applied">Reading it aloud costs {m.proposal.cost}.</p>
+          )}
           {m.applied ? (
             <p className="chat-applied">
               <Check size={14} weight="bold" /> Added to the video. Undo takes it back.
@@ -161,7 +167,11 @@ function AssistantMessage() {
             <p className="chat-applied">The video changed since. Ask again to get a fresh suggestion.</p>
           ) : (
             <Button type="button" size="sm" disabled={applying} onClick={() => apply(m)}>
-              {m.changes.length === 1 ? "Apply change" : `Apply ${m.changes.length} changes`}
+              {applying && m.proposal?.say?.length
+                ? "Reading it aloud…"
+                : m.changes.length === 1
+                  ? "Apply change"
+                  : `Apply ${m.changes.length} changes`}
             </Button>
           )}
         </div>
@@ -175,6 +185,7 @@ export default function AgentPanel({
   plan: p,
   playhead,
   selected,
+  onClearSelection,
   revision,
   onSaved,
   onSeek,
@@ -194,6 +205,7 @@ export default function AgentPanel({
       .then((list) => setAccounts(list ?? []))
       .catch(() => {});
   }, []);
+  const about = selected.filter((r) => r.kind !== "marker");
   const account = accounts.find((a) => a.engine === engine);
   const engineName = engine === "codex" ? "Codex" : "Claude";
   const signIn = async () => {
@@ -266,18 +278,28 @@ export default function AgentPanel({
     try {
       const proposal = await Api.ProposeEdits(
         dir,
-        engine,
-        prompt,
-        playhead.time,
-        selected as plan.Ref[],
-        attachFrame,
-        history,
+        gui.AgentRequest.createFrom({
+          engine,
+          text: prompt,
+          at: playhead.time,
+          selected: about,
+          only: about.length > 0,
+          frame: attachFrame,
+          history,
+        }),
       );
       const edits = proposal.edits ?? [];
+      const say = proposal.say ?? [];
       finish({
         text: proposal.summary || (edits.length ? "Here is what I would change." : "Nothing to change."),
-        proposal: edits.length ? proposal : undefined,
-        changes: edits.map((e) => describeEdit(p, e)),
+        proposal: edits.length || say.length ? proposal : undefined,
+        changes: [
+          ...say.map((s) => ({
+            text: `Say: “${s.text}”`,
+            at: p?.beats.find((b) => b.id === s.beat)?.start,
+          })),
+          ...edits.map((e) => describeEdit(p, e)),
+        ],
       });
     } catch (err) {
       const message = errorText(err);
@@ -291,10 +313,10 @@ export default function AgentPanel({
   };
 
   const apply = async (m: Message) => {
-    if (!m.proposal?.edits || applying) return;
+    if (!m.proposal || applying) return;
     setApplying(true);
     try {
-      onSaved(await Api.ApplyAtRevision(dir, m.proposal.revision, m.proposal.edits));
+      onSaved(await Api.ApplyProposal(dir, m.proposal));
       setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, applied: true } : x)));
     } catch (err) {
       setMessages((list) => [
@@ -366,17 +388,25 @@ export default function AgentPanel({
             </div>
           )}
           <ComposerPrimitive.Root className="chat-box">
-            {selected.length > 0 && (
-              <p className="chat-context">
-                {selected.length === 1
-                  ? "About the selected item"
-                  : `About ${selected.length} selected items`}
+            {about.length > 0 && (
+              <p className="chat-context" title="Only this will change">
+                <span>{describeSelection(p, about)}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Ask about the whole video instead"
+                  title="Ask about the whole video instead"
+                  onClick={onClearSelection}
+                >
+                  <X size={12} />
+                </Button>
               </p>
             )}
             <ComposerPrimitive.Input
               rows={1}
               maxRows={8}
-              placeholder="Ask for a change…"
+              placeholder={about.length ? "What should change here?" : "Ask for a change…"}
               aria-label="Message to the AI"
             />
             <div className="chat-tools">

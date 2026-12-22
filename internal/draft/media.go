@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +38,29 @@ type need struct {
 	tried int
 	waits int       // times a busy source was waited for
 	until time.Time // look again then
+	shut  []string  // sources that could not be asked, and why
 }
+
+// unasked notes a source that is missing or busy, for telling the person.
+func (n *need) unasked(err error) {
+	var key *assets.NoKey
+	var busy *assets.Busy
+	why := ""
+	switch {
+	case errors.As(err, &key):
+		why = strings.ToUpper(key.Name[:1]) + key.Name[1:] + " is not connected yet (add it in Preferences)"
+	case errors.As(err, &busy):
+		why = busy.Host + " wants us to wait until " + busy.Until.Format("15:04")
+	default:
+		return
+	}
+	if !slices.Contains(n.shut, why) {
+		n.shut = append(n.shut, why)
+	}
+}
+
+// Why says which sources could not be asked for a picture nobody found.
+func (n *need) Why() string { return strings.Join(n.shut, "; ") }
 
 type candidate struct {
 	title string
@@ -100,6 +123,9 @@ func (d *job) batch(ctx context.Context, needs []*need) {
 			}
 		}
 		if len(open) == 0 && len(waiting) > 0 {
+			if d.single {
+				d.step("The picture sites are busy. Trying again in %d seconds", int(time.Until(until).Seconds())+1)
+			}
 			select {
 			case <-time.After(time.Until(until)):
 			case <-ctx.Done():
@@ -171,6 +197,9 @@ func (d *job) collect(ctx context.Context) error {
 			return ctx.Err()
 		}
 		if !online() {
+			if d.single {
+				return errors.New("there is no internet connection, so no new pictures can be found")
+			}
 			return errors.New("the internet connection is gone, so no pictures can be found. Everything so far is saved: carry on later with `mascut create --resume " + d.o.Dir + "`")
 		}
 		d.step("Looking for %d pictures and clips", len(open))
@@ -203,6 +232,9 @@ func (d *job) count() (have, all int) {
 
 // wanted reports whether the storyboard still uses a picture.
 func (d *job) wanted(n *need) bool {
+	if d.single {
+		return true
+	}
 	data, _ := json.Marshal(d.board.Beats)
 	// An AI often leaves out the @, so the field decides, not the mark.
 	used := regexp.MustCompile(`"(asset|vs|bg|avatar)":"@?` + regexp.QuoteMeta(n.Key) + `"`)
@@ -251,6 +283,7 @@ func (d *job) search(ctx context.Context, n *need) {
 		}
 		if err != nil {
 			d.logf("%s (%s %q): %v", n.Key, n.How, q, err)
+			n.unasked(err)
 		}
 	}
 	defer func() {
@@ -579,7 +612,11 @@ func (d *job) logf(f string, a ...any) {
 	d.logMu.Lock()
 	defer d.logMu.Unlock()
 	if d.log == nil {
-		d.log, _ = os.Create(d.pr.Path(".mascut", "draft.log"))
+		name := "draft.log"
+		if d.single {
+			name = "find.log"
+		}
+		d.log, _ = os.Create(d.pr.Path(".mascut", name))
 	}
 	fmt.Fprintf(d.log, time.Now().Format("15:04:05 ")+f+"\n", a...)
 }

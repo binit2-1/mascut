@@ -37,14 +37,60 @@ export namespace draft {
 	        this.change = source["change"];
 	    }
 	}
+	export class need {
+	    key: string;
+	    show: string;
+	    how: string;
+	    query: string;
+	    alts?: string[];
+	    words?: string;
+	    url?: string;
+	    asset?: string;
+	    lost?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new need(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.show = source["show"];
+	        this.how = source["how"];
+	        this.query = source["query"];
+	        this.alts = source["alts"];
+	        this.words = source["words"];
+	        this.url = source["url"];
+	        this.asset = source["asset"];
+	        this.lost = source["lost"];
+	    }
+	}
 
 }
 
 export namespace gui {
 	
+	export class Sentence {
+	    beat: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Sentence(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.beat = source["beat"];
+	        this.text = source["text"];
+	    }
+	}
 	export class AgentProposal {
 	    summary: string;
 	    edits: plan.Edit[];
+	    say?: Sentence[];
+	    media?: draft.need[];
+	    cost?: string;
+	    found?: Record<string, plan.Asset>;
 	    revision: string;
 	
 	    static createFrom(source: any = {}) {
@@ -55,6 +101,10 @@ export namespace gui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.summary = source["summary"];
 	        this.edits = this.convertValues(source["edits"], plan.Edit);
+	        this.say = this.convertValues(source["say"], Sentence);
+	        this.media = this.convertValues(source["media"], draft.need);
+	        this.cost = source["cost"];
+	        this.found = this.convertValues(source["found"], plan.Asset, true);
 	        this.revision = source["revision"];
 	    }
 	
@@ -90,6 +140,49 @@ export namespace gui {
 	        this.text = source["text"];
 	    }
 	}
+	export class AgentRequest {
+	    engine: string;
+	    text: string;
+	    at: number;
+	    selected: plan.Ref[];
+	    only: boolean;
+	    frame: boolean;
+	    history: AgentTurn[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.engine = source["engine"];
+	        this.text = source["text"];
+	        this.at = source["at"];
+	        this.selected = this.convertValues(source["selected"], plan.Ref);
+	        this.only = source["only"];
+	        this.frame = source["frame"];
+	        this.history = this.convertValues(source["history"], AgentTurn);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class Connection {
 	    id: string;
 	    name: string;
@@ -322,6 +415,7 @@ export namespace gui {
 	        this.skillDir = source["skillDir"];
 	    }
 	}
+	
 	export class Settings {
 	    theme: string;
 	    lastProject: string;
@@ -439,6 +533,32 @@ export namespace gui {
 
 export namespace plan {
 	
+	export class Asset {
+	    file: string;
+	    kind: string;
+	    source: string;
+	    sourceUrl: string;
+	    license: string;
+	    author?: string;
+	    fetched: string;
+	    duration?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Asset(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.kind = source["kind"];
+	        this.source = source["source"];
+	        this.sourceUrl = source["sourceUrl"];
+	        this.license = source["license"];
+	        this.author = source["author"];
+	        this.fetched = source["fetched"];
+	        this.duration = source["duration"];
+	    }
+	}
 	export class Background {
 	    color?: string;
 	    asset?: string;

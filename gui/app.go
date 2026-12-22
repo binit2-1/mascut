@@ -66,15 +66,20 @@ func (a *App) ApplyAtRevision(dir, revision string, edits []plan.Edit) (gui.Edit
 func (a *App) RestoreAtRevision(dir, revision, planJSON string) (gui.EditResult, error) {
 	return a.svc.RestoreAtRevision(dir, revision, planJSON)
 }
-func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []plan.Ref, attachFrame bool, history []gui.AgentTurn) (gui.AgentProposal, error) {
+func (a *App) ProposeEdits(dir string, q gui.AgentRequest) (gui.AgentProposal, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {
 		return gui.AgentProposal{}, err
 	}
 	defer done()
-	return a.svc.Propose(ctx, dir, engine, request, at, selected, attachFrame, history, func(e agent.Event) {
+	return a.svc.Propose(ctx, dir, q, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "agent:event", e)
 	})
+}
+
+// ApplyProposal makes the changes the AI suggested.
+func (a *App) ApplyProposal(dir string, p gui.AgentProposal) (gui.EditResult, error) {
+	return a.svc.ApplyProposal(a.ctx, dir, p)
 }
 
 // PickAudio asks for the recording a new video is made from.

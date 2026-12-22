@@ -70,7 +70,7 @@ func ProviderByName(name string) (*Provider, error) {
 			if cp.EnvKey != "" {
 				cp.apiKey = os.Getenv(cp.EnvKey)
 				if cp.apiKey == "" {
-					return nil, fmt.Errorf("%s needs an API key: set %s in your environment or .env (never paste it into chat)", name, cp.EnvKey)
+					return nil, &NoKey{name, cp.EnvKey}
 				}
 			}
 			return &cp, nil
@@ -613,4 +613,11 @@ func giphyGet(c *client, id string) (Result, error) {
 	var r struct{ Data gpGIF }
 	err := c.getJSON("/v1/gifs/"+url.PathEscape(id), url.Values{"api_key": {c.key}}, nil, &r)
 	return r.Data.result(), err
+}
+
+// NoKey is a source that is not connected yet.
+type NoKey struct{ Name, Env string }
+
+func (e *NoKey) Error() string {
+	return fmt.Sprintf("%s needs an API key: set %s in your environment or .env (never paste it into chat)", e.Name, e.Env)
 }

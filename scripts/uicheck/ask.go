@@ -1,0 +1,128 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/wrenlyte/mascut/internal/plan"
+)
+
+// askProject gives the copied project music and a voice that can read again.
+func askProject(dir string) {
+	p := read(dir)
+	song := filepath.Join(dir, "audio", "song.wav")
+	check(exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=220:d=5", song).Run())
+	p.Assets["song"] = plan.Asset{File: song, Kind: "audio", Source: "own", License: "own"}
+	p.Audio.Music, p.Audio.Voice = "song", &plan.Reader{Engine: "local"}
+	check(plan.Save(filepath.Join(dir, "plan.json"), p))
+}
+
+// asking points at things and asks the AI to change only them.
+func asking(u *user, dir, work string) {
+	claude := filepath.Join(work, "bin", "claude")
+	asked := filepath.Join(work, "asked")
+	answer := func(a string) {
+		line, _ := json.Marshal(map[string]string{"type": "result", "result": a})
+		check(os.WriteFile(filepath.Join(work, "answer"), append(line, '\n'), 0o644))
+		check(os.WriteFile(claude, []byte("#!/bin/sh\nif [ \"$1\" = auth ]; then echo '{\"loggedIn\":true}'; exit; fi\ncat >"+asked+"\ncat "+filepath.Join(work, "answer")+"\n"), 0o755))
+	}
+	chip := `(document.querySelector(".chat-context span")?.textContent??"")`
+	send := func(text string) {
+		u.wait(`document.activeElement===document.querySelector(".chat-box textarea")`)
+		u.write(text)
+		nap(200 * time.Millisecond)
+		u.click(`document.querySelector(".chat-send")`)
+		u.wait(`!document.querySelector('.chat-send[aria-label="Stop"]')`)
+	}
+	last := `[...document.querySelectorAll(".chat-ai")].at(-1)`
+	apply := func() {
+		u.click(last + `.querySelector(".chat-changes > button")`)
+		u.wait(`!!` + last + `.querySelector(".chat-applied")`)
+	}
+	right := func(sel string) {
+		x, y := u.at(sel)
+		for _, kind := range []string{"mousePressed", "mouseReleased"} {
+			check(u.c.Call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": x, "y": y, "button": "right", "clickCount": 1}, nil))
+		}
+		nap(300 * time.Millisecond)
+	}
+	menu := `[...document.querySelectorAll("[role=menuitem]")].find(b=>b.textContent.trim()==="Ask AI")`
+
+	// A shot, from the right-click menu.
+	was := read(dir)
+	right(`document.querySelectorAll(".tl-shots")[1]`)
+	u.shot("menu")
+	u.click(menu)
+	u.expect("the chat says what it is about: "+u.js(chip), strings.Contains(u.js(chip), "0:01"))
+	answer(`{"summary":"Big words instead.","edits":[{"op":"set","ref":{"beat":"b01","kind":"shot","index":1},"value":{"type":"kinetic","text":"BANNED","cards":null}}]}`)
+	send("just big words")
+	u.shot("suggestion")
+	apply()
+	now := read(dir)
+	u.expect("only that shot changed", now.Beats[0].Shots[0].Visual.Text == "BANNED" && was.Within(now, []plan.Ref{{Beat: "b01", Kind: "shot", Index: 1}}) == nil)
+	q, _ := os.ReadFile(asked)
+	u.expect("the AI got only the part around it", strings.Contains(string(q), "But back in 2022") && !strings.Contains(string(q), was.Beats[5].Text))
+
+	// An AI that does not listen.
+	answer(`{"summary":"Everything!","edits":[{"op":"delete","ref":{"beat":"b04","kind":"shot","index":1}}]}`)
+	u.click(`document.querySelector(".chat-box textarea")`)
+	send("make it better")
+	u.expect("a change somewhere else is refused", strings.Contains(u.js(last+`.innerText`), "another shot") && len(read(dir).Beats[3].Shots) == len(was.Beats[3].Shots))
+	u.shot("refused")
+
+	// The music, from its settings.
+	u.js(`document.querySelector(".tl-music").scrollIntoView({block:"end"})`)
+	u.click(`document.querySelector(".tl-music")`)
+	u.click(`document.querySelector(".side .ask-ai")`)
+	u.expect("the chat is about the music: "+u.js(chip), strings.Contains(u.js(chip), "Music"))
+	answer(`{"summary":"Quieter now.","edits":[{"op":"mix","field":"musicGain","value":0.05}]}`)
+	send("quieter")
+	apply()
+	g := read(dir).Audio.MusicGain
+	u.expect("the music is quieter", g != nil && *g == 0.05)
+	u.shot("music")
+
+	// A sentence, from the voice row, read again by the free voice.
+	x, _ := u.at(`document.querySelector(".tl-beat[data-pick=b02]")`)
+	_, vy := u.at(`document.querySelector(".tl-wave")`)
+	u.mouse("mousePressed", x, vy, 1)
+	u.mouse("mouseReleased", x, vy, 1)
+	nap(300 * time.Millisecond)
+	u.click(`document.querySelector(".side .ask-ai")`)
+	if u.expect("the chat is about the sentence: "+u.js(chip), strings.Contains(u.js(chip), "Sentence")); u.bad {
+		return
+	}
+	answer(`{"summary":"Shorter.","edits":[],"say":[{"beat":"b02","text":"No chips, no Frontier AI."}]}`)
+	send("make it shorter")
+	u.shot("new-words")
+	before := read(dir)
+	u.click(last + `.querySelector(".chat-changes > button")`)
+	for range 5 { // the real voice takes a while
+		if read(dir).Audio.Narration != before.Audio.Narration {
+			break
+		}
+		u.wait(`!!` + last + `.querySelector(".chat-applied")`)
+	}
+	after := read(dir)
+	grown := after.Duration() - before.Duration()
+	u.expect(fmt.Sprintf("the sentence is read again and the video is %.2fs longer", grown), after.Beats[1].Text == "No chips, no Frontier AI." && grown < -0.5 && after.Audio.Narration == "audio/narration-2.wav")
+	u.expect("the first sentence keeps its place", after.Beats[0].End == before.Beats[0].End)
+	u.shot("read-again")
+	if out := os.Getenv("UICHECK_KEEP"); out != "" { // to listen to
+		check(exec.Command("cp", filepath.Join(dir, after.Audio.Narration), filepath.Join(dir, after.Audio.Transcript), out).Run())
+	}
+	u.click(`document.querySelector('.tl-bar button[aria-label="Undo"], .tl-bar button[title^="Undo"]')`)
+	nap(1500 * time.Millisecond)
+	u.expect("undo brings the old sentence and its sound back", read(dir).Beats[1].Text == before.Beats[1].Text && read(dir).Audio.Narration == before.Audio.Narration)
+
+	// Without the chip it is about the whole video.
+	u.js(`document.querySelector(".tl-beat[data-pick=b01]").scrollIntoView({block:"end"})`)
+	u.click(`document.querySelector(".tl-beat[data-pick=b01]")`)
+	u.click(`document.querySelector(".chat-context button")`)
+	u.expect("the chip can be removed", u.js(chip) == "")
+}

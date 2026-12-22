@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -72,6 +73,8 @@ func (s *Service) RestoreAtRevision(dir, revision, planJSON string) (EditResult,
 	})
 }
 
+var errChanged = errors.New("the project changed since this edit was prepared. Reload the plan and try again")
+
 func (s *Service) changePlan(dir, revision string, change func(*plan.Plan) (plan.Ref, error)) (EditResult, error) {
 	pr, err := project.Open(dir)
 	if err != nil {
@@ -89,7 +92,7 @@ func (s *Service) changePlan(dir, revision string, change func(*plan.Plan) (plan
 				return err
 			}
 			if planRevision(raw) != revision {
-				return fmt.Errorf("the project changed since this edit was prepared. Reload the plan and try again")
+				return errChanged
 			}
 		}
 		ref, err := change(pl)

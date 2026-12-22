@@ -1,7 +1,14 @@
 // The inspector: the selected shot, overlay, sound or beat as a form. Every
 // change is one "set" edit on plan.json (and one undo step).
 
-import { Scissors, TextAlignCenter, TextAlignLeft, TextAlignRight, Trash } from "@phosphor-icons/react";
+import {
+  Scissors,
+  Sparkle,
+  TextAlignCenter,
+  TextAlignLeft,
+  TextAlignRight,
+  Trash,
+} from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -286,6 +293,8 @@ type Props = {
   playhead: Playhead;
   count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
+  /** Opens the chat about the selected item. */
+  onAskAI: () => void;
   onImportFont: (target: Ref) => Promise<void>;
   /** Chooses a file for the background of one shot, or of the video. */
   onPickBackground: (shot: Ref | null) => void;
@@ -299,6 +308,7 @@ export default function Inspector({
   playhead,
   count,
   onEdit,
+  onAskAI,
   onImportFont,
   onPickBackground,
 }: Props) {
@@ -344,6 +354,9 @@ export default function Inspector({
       heading = "Sentence";
       fields = beatFields;
       break;
+    case "music":
+      heading = "Music";
+      break;
     case "marker":
       heading = `Marker at ${Number(obj.t).toFixed(2)} s`;
       fields = [{ k: "note", label: "Note (an agent reads these: mascut timeline)", kind: "area" }];
@@ -361,6 +374,11 @@ export default function Inspector({
       <div className="insp-head">
         <strong>{heading}</strong>
         <span className="spacer" />
+        {selection.kind !== "marker" && (
+          <Button type="button" variant="ghost" size="sm" className="ask-ai" onClick={onAskAI}>
+            <Sparkle size={14} /> Ask AI
+          </Button>
+        )}
         {selection.kind === "shot" && (
           <Button
             type="button"
@@ -384,7 +402,9 @@ export default function Inspector({
               onEdit(
                 selection.kind === "marker"
                   ? { op: "unmark", ref: selection }
-                  : { op: "delete", ref: selection },
+                  : selection.kind === "music"
+                    ? { op: "mix", field: "music", value: "" }
+                    : { op: "delete", ref: selection },
               )
             }
           >
@@ -400,6 +420,20 @@ export default function Inspector({
           onChange={async (id) => set("typeface", id || null)}
           onImport={() => onImportFont(selection)}
         />
+      )}
+      {selection.kind === "music" && (
+        <>
+          <p className="muted">{String(obj.music)}</p>
+          <FieldInput
+            f={{ k: "musicGain", label: "Loudness (%)", kind: "number" }}
+            value={Math.round(Number(obj.musicGain ?? 0.14) * 100)}
+            assets={assets}
+            onSet={(v) => {
+              const value = Number(v) / 100;
+              if (value >= 0 && value <= 1) onEdit({ op: "mix", field: "musicGain", value });
+            }}
+          />
+        </>
       )}
       {fields.map((f) => (
         <FieldInput

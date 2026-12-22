@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
@@ -92,6 +93,7 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if err := voice.Say(ctx, o.Voice, script, wav, o.Seconds); err != nil {
 		return nil, err
 	}
+	d.pl.Audio.Voice = &plan.Reader{Engine: o.Voice.Engine, Voice: o.Voice.Voice}
 	d.o.Audio, d.o.script = wav, script
 	return d.make(ctx)
 }

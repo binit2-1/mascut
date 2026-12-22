@@ -1,6 +1,6 @@
 // Says an edit in plain words, for the changes an agent suggests.
 import type { plan } from "./api";
-import type { PPlan } from "./editor";
+import type { PPlan, Ref } from "./editor";
 
 export const typeNames: Record<string, string> = {
   kinetic: "big text",
@@ -39,6 +39,23 @@ function target(p: PPlan | null, e: plan.Edit): string {
   return thing(i === 0 ? beat.visual : beat.shots?.[i - 1]?.visual);
 }
 
+/** What the chat is about, for the chip above the message box. */
+export function describeSelection(p: PPlan | null, refs: Ref[]): string {
+  if (refs.length > 1) return `${refs.length} items`;
+  const r = refs[0];
+  if (!r) return "";
+  if (r.kind === "music") return `Music${quote(String(p?.audio?.music ?? ""))}`;
+  if (r.kind === "marker") return "Marker";
+  const beat = p?.beats?.find((b) => b.id === r.beat);
+  if (!beat) return "";
+  let t = beat.start;
+  if (r.kind === "shot" && r.index > 0) t += beat.shots?.[r.index - 1]?.at ?? 0;
+  if (r.kind === "overlay") t += beat.overlays?.[r.index]?.at ?? 0;
+  const what = r.kind === "beat" ? `sentence${quote(beat.text)}` : target(p, { ref: r } as plan.Edit);
+  const time = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}, ${time}`;
+}
+
 export function describeEdit(p: PPlan | null, e: plan.Edit): { text: string; at?: number } {
   const beat = p?.beats?.find((b) => b.id === e.ref?.beat);
   const value = e.value as unknown;
@@ -66,7 +83,11 @@ export function describeEdit(p: PPlan | null, e: plan.Edit): { text: string; at?
     case "background":
       return { text: "Change the background of the whole video" };
     case "mix":
-      return { text: "Change the sound levels" };
+      if (e.field === "music")
+        return { text: value ? `Play${quote(String(value))} as the music` : "Remove the music" };
+      return {
+        text: `Set the ${e.field === "musicGain" ? "music" : "voice"} to ${Math.round(Number(value) * 100)}%`,
+      };
     default:
       return { text: `Change ${target(p, e)}`, at: beat?.start };
   }

@@ -29,7 +29,16 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import type { gui, transcript, validate } from "../lib/api";
-import { copyOf, type EditInput, type Item, type PPlan, type Ref, refKey, sameRef } from "../lib/editor";
+import {
+  copyOf,
+  type EditInput,
+  type Item,
+  musicRef,
+  type PPlan,
+  type Ref,
+  refKey,
+  sameRef,
+} from "../lib/editor";
 import { type Playhead, tc } from "../lib/playhead";
 import { mediaDragType, mediaEdit } from "./MediaBin";
 
@@ -52,6 +61,7 @@ type Props = {
   onSeek: (t: number) => void;
   onSelect: (r: Ref | null) => void;
   onEdit: (e: EditInput) => void;
+  onAskAI: () => void; // about what is selected
   onUndo?: () => void; // absent when there is nothing to undo
   onRedo?: () => void;
 };
@@ -201,6 +211,7 @@ export default function Timeline(p: Props) {
     { id: "overlays", code: "V2", label: "Stickers", h: Math.max(ROW + 6, lanes("overlays") * LANE + 8) },
     { id: "shots", code: "V1", label: "Video", h: ROW + 12 },
     { id: "voice", code: "A1", label: "Voice", h: 52 },
+    ...(p.plan.audio?.music ? [{ id: "music", code: "A2", label: "Music", h: ROW }] : []),
   ];
   const top: Record<string, number> = {};
   let y = 22; // ruler
@@ -359,13 +370,19 @@ export default function Timeline(p: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const beatAt = (t: number) => p.plan.beats.find((b) => t < b.end) ?? p.plan.beats[p.plan.beats.length - 1];
   const openMenu = (e: React.MouseEvent, item: Item | null) => {
+    const on = (e.target as Element).closest<HTMLElement>("[data-pick]")?.dataset.pick;
+    const beat = on === "voice" ? beatAt(tAt(e.clientX))?.id : on;
+    if (on === "music") p.onSelect(musicRef);
+    else if (beat) p.onSelect({ beat, kind: "beat", index: 0 });
     if (item && !p.selected.some((r) => sameRef(r, item.ref))) p.onSelect(item.ref);
     setMenu({ t: e.clientX ? tAt(e.clientX) : p.playhead.time, item });
   };
   const menuItems = (m: Menu): [string, () => void][] => {
     const sel = p.items.filter((it) => p.selected.some((r) => sameRef(r, it.ref)));
     const out: [string, () => void][] = [];
+    if (p.selected.length > 0) out.push(["Ask AI", p.onAskAI]);
     if (m.item?.track === "shots")
       out.push(["Split here", () => p.onEdit({ op: "split", t: snapTo(m.t, false) })]);
     if (sel.length > 0) {
@@ -678,6 +695,7 @@ export default function Timeline(p: Props) {
                       key={b.id}
                       type="button"
                       className="tl-beat"
+                      data-pick={b.id}
                       aria-pressed={p.selection?.kind === "beat" && p.selection.beat === b.id}
                       style={{
                         left: s * pps,
@@ -728,9 +746,15 @@ export default function Timeline(p: Props) {
                     />
                   );
                 })}
+                {/* biome-ignore lint/a11y/useKeyWithClickEvents: the Script row above does the same with buttons */}
                 <canvas
                   ref={wave}
                   className="tl-wave"
+                  data-pick="voice"
+                  onClick={(e) => {
+                    const beat = beatAt(tAt(e.clientX));
+                    if (beat) p.onSelect({ beat: beat.id, kind: "beat", index: 0 });
+                  }}
                   style={{
                     top: top.voice + 4,
                     left: view.from,
@@ -738,6 +762,19 @@ export default function Timeline(p: Props) {
                     height: 40,
                   }}
                 />
+                {!!p.plan.audio?.music && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="tl-beat tl-music"
+                    data-pick="music"
+                    aria-pressed={p.selection?.kind === "music"}
+                    style={{ left: 0, width: Math.max(2, width - 1), top: top.music + 3, height: ROW - 6 }}
+                    onClick={() => p.onSelect(musicRef)}
+                  >
+                    {String(p.plan.audio.music)}
+                  </Button>
+                )}
                 {showWords &&
                   (p.voice?.words ?? [])
                     .filter((w: transcript.Word) => seen(w.start, w.end))

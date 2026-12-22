@@ -881,7 +881,7 @@ textarea:not([data-slot]) {
   position: absolute;
   left: 0;
   color: color-mix(in srgb, var(--success) 70%, transparent);
-  pointer-events: none;
+  cursor: pointer;
 }
 .tl-word {
   position: absolute;

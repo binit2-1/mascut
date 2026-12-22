@@ -104,13 +104,14 @@ type job struct {
 	refused map[string]error  // links that did not open
 	unreal  map[string]string // cards nobody could confirm, and what to tell the AI
 	news    bool              // the video is about recent events
+	single  bool              // looking for a few pictures only: no draft is being made
 	asked   int
 }
 
 func (d *job) step(f string, a ...any) {
 	text := fmt.Sprintf(f, a...)
 	d.logf("== %s", text)
-	if d.pr != nil {
+	if d.pr != nil && !d.single {
 		p := project.Drafting{Step: text}
 		d.placing.Lock()
 		if d.board != nil {

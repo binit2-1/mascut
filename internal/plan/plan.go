@@ -61,6 +61,12 @@ type Captions struct {
 	WordsPerLine int               `json:"wordsPerLine,omitempty"` // default 3
 }
 
+// Reader is the machine voice a narration was made with.
+type Reader struct {
+	Engine string `json:"engine"`
+	Voice  string `json:"voice,omitempty"`
+}
+
 type Audio struct {
 	Narration     string   `json:"narration"`            // path relative to the project
 	Transcript    string   `json:"transcript,omitempty"` // word timings (HyperFrames/whisper format)
@@ -68,6 +74,8 @@ type Audio struct {
 	Music         string   `json:"music,omitempty"`      // optional background music asset id, ducked under the voice
 	NarrationGain *float64 `json:"narrationGain,omitempty"`
 	MusicGain     *float64 `json:"musicGain,omitempty"`
+	// Voice read the script; nil for a recording of a person.
+	Voice *Reader `json:"voice,omitempty"`
 	// Sound effects were removed on 2026-12-22. These stay so older plans open.
 	EffectsGain *float64 `json:"effectsGain,omitempty"`
 	AutoSfx     *bool    `json:"autoSfx,omitempty"`

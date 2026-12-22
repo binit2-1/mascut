@@ -1248,6 +1248,9 @@
   border-radius: 12px;
 }
 .chat-context {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 0 6px 4px;
   color: var(--accent);
   font-size: 12px;
@@ -1684,4 +1687,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.chat-context span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl .tl-music {
+  justify-content: flex-start;
+  background: #3d4f7a;
+}
+.insp-head .ask-ai {
+  color: var(--accent);
 }

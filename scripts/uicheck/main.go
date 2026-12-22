@@ -1,7 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
 // A third argument "media" checks the voices, keys and online search instead,
-// "background" the backgrounds, and "create" checks how a new video is made, with a pretend draft.
+// "background" the backgrounds, "ask" the AI about one item, and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -429,6 +429,13 @@ func main() {
 	defer os.RemoveAll(work)
 	dir := filepath.Join(work, "project")
 	check(exec.Command("cp", "-r", os.Args[1], dir).Run())
+	mode := ""
+	if len(os.Args) > 3 {
+		mode = os.Args[3]
+	}
+	if mode == "ask" {
+		askProject(dir)
+	}
 	check(os.MkdirAll(filepath.Join(work, "config"), 0o755))
 	check(os.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")))
 	check(os.MkdirAll(os.Args[2], 0o755))
@@ -487,7 +494,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 		return nil
 	}
 
-	if len(os.Args) > 3 && os.Args[3] == "create" {
+	if mode == "create" {
 		pretendDraft(svc, dir, filepath.Join(work, "new-video"))
 		newVideo(u, srv.URL)
 		u.finish()
@@ -496,12 +503,17 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	check(c.Navigate(srv.URL + "/#editor"))
 	u.at(`document.querySelector(".tl-block")`)
 	nap(1200 * time.Millisecond)
-	if len(os.Args) > 3 && os.Args[3] == "media" {
+	if mode == "media" {
 		newScreens(u, srv.URL)
 		u.finish()
 		return
 	}
-	if len(os.Args) > 3 && os.Args[3] == "background" {
+	if mode == "ask" {
+		asking(u, dir, work)
+		u.finish()
+		return
+	}
+	if mode == "background" {
 		backgrounds(u, dir)
 		u.finish()
 		return
@@ -537,6 +549,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 
 	// Add text, type, and click away.
 	shots := u.js(`document.querySelectorAll(".tl-shots").length`)
+	texts, _ := strconv.Atoi(u.js(`document.querySelectorAll(".tl-text").length`))
 	u.click(button("Text"))
 	u.click(button("Add text"))
 	u.wait(`document.activeElement.isContentEditable`)
@@ -547,7 +560,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	nap(500 * time.Millisecond)
 	u.expect("typed words are saved", text() != nil && text()["text"] == "Hello world")
 	u.expect("no clip was cut", u.js(`document.querySelectorAll(".tl-shots").length`) == shots)
-	u.expect("text has its own row", u.js(`document.querySelectorAll(".tl-text").length`) == "1")
+	u.expect("text has its own row", u.js(`document.querySelectorAll(".tl-text").length`) == strconv.Itoa(texts+1))
 
 	// Drag it, resize it, rewrap it.
 	sel := `document.querySelector(".pm-sel")`

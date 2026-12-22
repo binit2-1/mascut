@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/audio"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
@@ -120,6 +121,7 @@ func cmdVoice(args []string) error {
 		return err
 	}
 	pl.Audio.Language = c.Language // for the word times
+	pl.Audio.Voice = &plan.Reader{Engine: c.Engine, Voice: c.Voice}
 	if err := pr.Save(pl); err != nil {
 		return err
 	}

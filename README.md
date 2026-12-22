@@ -48,6 +48,8 @@ mascut assets add "wikimedia:File:Rust programming language black logo.svg" --id
 mascut golden .
 ```
 
+In the editor, right-click a picture, clip, sticker, sentence or the music and choose **Ask AI**: only that part changes.
+
 With an agent: open the `videos` folder in Claude Code or Codex and ask for a video ("make a 30-second short about
 Go channels"). CLAUDE.md / AGENTS.md point it at `.claude/skills/mascut-video/SKILL.md`, which walks it through
 script → narration → plan → assets → validate → freeze → render.

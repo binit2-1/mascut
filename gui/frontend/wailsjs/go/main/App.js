@@ -26,6 +26,10 @@ export function ApplyEdits(arg1, arg2) {
   return window['go']['main']['App']['ApplyEdits'](arg1, arg2);
 }
 
+export function ApplyProposal(arg1, arg2) {
+  return window['go']['main']['App']['ApplyProposal'](arg1, arg2);
+}
+
 export function BenchMode() {
   return window['go']['main']['App']['BenchMode']();
 }
@@ -162,8 +166,8 @@ export function ProjectPoster(arg1) {
   return window['go']['main']['App']['ProjectPoster'](arg1);
 }
 
-export function ProposeEdits(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
-  return window['go']['main']['App']['ProposeEdits'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+export function ProposeEdits(arg1, arg2) {
+  return window['go']['main']['App']['ProposeEdits'](arg1, arg2);
 }
 
 export function RecentProjects() {

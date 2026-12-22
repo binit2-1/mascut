@@ -135,6 +135,19 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
 
   useEffect(() => EventsOn("export:progress", (p: { done: number; total: number }) => setExporting(p)), []);
 
+  const seekRef = useRef<(t: number) => void>(() => {});
+  const picked = items.find((i) => sameRef(i.ref, ed.selection));
+  const timeRef = useRef(() => playhead.time);
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const askAI = useCallback(() => {
+    setSide("chat");
+    const it = pickedRef.current; // show what the question is about
+    if (it && (timeRef.current() < it.start || timeRef.current() >= it.end))
+      seekRef.current(it.start + (it.end - it.start) * 0.6);
+    // The menu gives the focus back to the timeline first.
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>(".chat-box textarea")?.focus(), 80);
+  }, []);
   const revision = ed.res?.revision;
   const { accept, setError } = ed;
   const importMedia = useCallback(
@@ -174,6 +187,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     },
     [duration, playhead],
   );
+  seekRef.current = seek;
 
   const selectedItems = useCallback(
     () => items.filter((it) => selected.some((r) => sameRef(r, it.ref))),
@@ -575,6 +589,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                     plan={ed.plan}
                     playhead={playhead}
                     selected={selected}
+                    onClearSelection={() => ed.setSelection(null)}
                     revision={revision ?? ""}
                     onSaved={accept}
                     onSeek={seek}
@@ -622,6 +637,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                 count={selected.length}
                 playhead={playhead}
                 onEdit={apply}
+                onAskAI={askAI}
               />
             </aside>
           </div>
@@ -643,6 +659,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
             onSeek={(t) => seek(t)}
             onSelect={ed.setSelection}
             onEdit={(e) => void apply(e)}
+            onAskAI={askAI}
             onUndo={ed.canUndo ? () => void undo() : undefined}
             onRedo={ed.canRedo ? () => void redo() : undefined}
           />

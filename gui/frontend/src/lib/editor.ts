@@ -5,7 +5,9 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 import type { Doc } from "../renderer";
 import { Api, errorText, type gui, type plan } from "./api";
 
-export type Kind = "shot" | "overlay" | "beat" | "marker";
+export type Kind = "shot" | "overlay" | "beat" | "marker" | "music";
+/** The background music, as something that can be selected. */
+export const musicRef: Ref = { beat: "", kind: "music", index: 0 };
 export type Ref = { beat: string; kind: Kind; index: number };
 
 export const refKey = (r: Ref) => `${r.beat}:${r.kind}:${r.index}`;
@@ -117,6 +119,7 @@ export function itemsOf(p: PPlan): Item[] {
 // The plan object a ref points at (for the inspector).
 export function lookup(p: PPlan, r: Ref): Record<string, unknown> | null {
   if (r.kind === "marker") return (p.markers?.[r.index] as Record<string, unknown>) ?? null;
+  if (r.kind === "music") return p.audio?.music ? (p.audio as Record<string, unknown>) : null;
   const b = p.beats.find((x) => x.id === r.beat);
   if (!b) return null;
   switch (r.kind) {
