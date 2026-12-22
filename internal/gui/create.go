@@ -27,6 +27,8 @@ type NewVideo struct {
 
 	Background     plan.Background `json:"background"`
 	BackgroundFile string          `json:"backgroundFile"` // a picture or video of your own
+
+	Approve bool `json:"approve"` // stop for a person to approve the script and the shots
 }
 
 // CreateVideo makes a new project with a whole first draft. It goes into the
@@ -43,6 +45,9 @@ func (s *Service) CreateVideo(ctx context.Context, v NewVideo, on func(agent.Eve
 	}
 	o := draft.Options{Audio: v.Audio, Idea: v.Idea, Seconds: v.Seconds, Voice: v.Voice, Language: v.Language, Dir: dir, Format: v.Format, Engine: v.Engine, Looks: 1,
 		Background: v.Background, BackgroundFile: v.BackgroundFile, On: on, Ask: s.asker(on)}
+	if v.Approve {
+		o.Review = s.reviewer(on)
+	}
 	if v.Audio != "" {
 		return s.created(draft.FromAudio(ctx, o))
 	}
@@ -71,6 +76,29 @@ func (s *Service) asker(on func(agent.Event)) func(context.Context, string) (str
 func (s *Service) AnswerCreate(text string) {
 	select {
 	case s.answers <- text:
+	default: // nobody is waiting any more
+	}
+}
+
+// reviewer shows what is to be approved as a "review" event and waits for
+// ReviewCreate, for as long as it takes.
+func (s *Service) reviewer(on func(agent.Event)) func(context.Context, draft.Review) (draft.Decision, error) {
+	return func(ctx context.Context, r draft.Review) (draft.Decision, error) {
+		on(draft.ReviewEvent(r))
+		defer on(agent.Event{Kind: "reviewed"})
+		select {
+		case d := <-s.decisions:
+			return d, nil
+		case <-ctx.Done():
+			return draft.Decision{}, ctx.Err()
+		}
+	}
+}
+
+// ReviewCreate approves what a draft is waiting with, or asks for a change.
+func (s *Service) ReviewCreate(d draft.Decision) {
+	select {
+	case s.decisions <- d:
 	default: // nobody is waiting any more
 	}
 }

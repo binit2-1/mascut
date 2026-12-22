@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -74,17 +73,16 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if title, script, err = d.reviewScript(ctx, title, script); err != nil {
+		return nil, err
+	}
 	if o.Title == "" && title != "" {
 		d.pl.Title, d.o.Title = title, title
 		d.slug = slugOf(title)
 	}
-	if err := os.WriteFile(d.pr.ScriptPath(), []byte(script+"\n"), 0o644); err != nil {
-		return nil, err
-	}
 	if err := d.pr.Save(d.pl); err != nil {
 		return nil, err
 	}
-	d.o.On(agent.Event{Kind: "script", Text: script})
 	if cost := voice.Cost(o.Voice.Engine, len([]rune(script))); cost != "" {
 		d.step("Reading it aloud, %s", cost)
 	} else {

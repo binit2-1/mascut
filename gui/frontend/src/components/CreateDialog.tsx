@@ -3,6 +3,8 @@
 import { FileAudio, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
 import { startCreation } from "../lib/creation";
@@ -38,6 +40,7 @@ export default function CreateDialog({
   const [format, setFormat] = useState("landscape");
   const [background, setBackground] = useState<Background | null>(null);
   const [backgroundFile, setBackgroundFile] = useState("");
+  const [approve, setApprove] = useState(() => localStorage.getItem("approve") !== "no");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
   const [running, setRunning] = useState(false);
@@ -88,7 +91,8 @@ export default function CreateDialog({
             engine,
             background: background ?? {},
             backgroundFile,
-          } as gui.NewVideo),
+            approve,
+          } as unknown as gui.NewVideo),
         onCreated,
       );
       setFile("");
@@ -215,6 +219,16 @@ export default function CreateDialog({
             </small>
           </div>
         </>
+        <Label className="create-approve">
+          <Checkbox
+            checked={approve}
+            onCheckedChange={(on) => {
+              setApprove(on === true);
+              localStorage.setItem("approve", on ? "yes" : "no");
+            }}
+          />
+          Let me approve the script and the plan first
+        </Label>
         {error && (
           <p role="alert" className="notice error">
             {error}

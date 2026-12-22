@@ -182,6 +182,10 @@ export function RevealFile(arg1) {
   return window['go']['main']['App']['RevealFile'](arg1);
 }
 
+export function ReviewCreate(arg1) {
+  return window['go']['main']['App']['ReviewCreate'](arg1);
+}
+
 export function SaveCaptionWords(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveCaptionWords'](arg1, arg2, arg3);
 }

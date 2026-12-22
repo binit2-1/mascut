@@ -6,6 +6,7 @@ import {plan} from '../models';
 import {theme} from '../models';
 import {project} from '../models';
 import {voice} from '../models';
+import {draft} from '../models';
 import {transcript} from '../models';
 
 export function AddFound(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<gui.EditResult>;
@@ -97,6 +98,8 @@ export function RestoreAtRevision(arg1:string,arg2:string,arg3:string):Promise<g
 export function RestorePlan(arg1:string,arg2:string):Promise<gui.EditResult>;
 
 export function RevealFile(arg1:string):Promise<void>;
+
+export function ReviewCreate(arg1:draft.Decision):Promise<void>;
 
 export function SaveCaptionWords(arg1:string,arg2:string,arg3:Array<transcript.Word>):Promise<gui.EditResult>;
 

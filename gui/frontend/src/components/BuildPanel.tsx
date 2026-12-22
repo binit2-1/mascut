@@ -4,8 +4,9 @@ import { Stop, Warning } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Api } from "../lib/api";
-import type { Creation } from "../lib/creation";
+import type { Creation, Review } from "../lib/creation";
 import { ChainOfThought } from "./ChainOfThought";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -48,6 +49,70 @@ function Question({ text }: { text: string }) {
   );
 }
 
+// Nothing is spent or downloaded until this is approved.
+function Approval({ review: r }: { review: Review }) {
+  const [script, setScript] = useState(r.script ?? "");
+  const [change, setChange] = useState("");
+  const [sent, setSent] = useState(false);
+  const send = (text: string) => {
+    setSent(true);
+    void Api.ReviewCreate({ script: r.stage === "script" ? script : "", change: text });
+  };
+  const wish = change.trim();
+  return (
+    <form
+      className="build-ask build-review"
+      aria-label={r.stage === "script" ? "Approve the script" : "Approve the plan"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (wish) send(wish);
+      }}
+    >
+      {r.stage === "script" ? (
+        <>
+          <strong>Is this script right?</strong>
+          <Textarea
+            value={script}
+            disabled={sent}
+            rows={9}
+            aria-label="Script"
+            onChange={(e) => setScript(e.target.value)}
+          />
+          <small>
+            {script.trim().split(/\s+/).length} words. {r.cost && `Reading it aloud costs ${r.cost}.`}
+          </small>
+        </>
+      ) : (
+        <>
+          <strong>Is this plan right?</strong>
+          <small>{r.shots}. Nothing is downloaded yet.</small>
+        </>
+      )}
+      {r.note && <p role="alert">{r.note}</p>}
+      <div className="build-change">
+        <Input
+          value={change}
+          disabled={sent}
+          placeholder={r.stage === "script" ? "Make the ending funnier" : "No memes in the middle part"}
+          aria-label="What should change?"
+          onChange={(e) => setChange(e.target.value)}
+        />
+        <Button type="submit" size="sm" variant="outline" disabled={sent || !wish}>
+          Change it
+        </Button>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        disabled={sent || !!wish || (r.stage === "script" && !script.trim())}
+        onClick={() => send("")}
+      >
+        {r.stage === "script" ? "Approve the script" : "Approve and make the video"}
+      </Button>
+    </form>
+  );
+}
+
 export default function BuildPanel({
   creation: c,
   onSeek,
@@ -58,21 +123,24 @@ export default function BuildPanel({
   const view = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow the newest step
   useEffect(() => {
-    view.current?.scrollTo({ top: view.current.scrollHeight });
-  }, [c.steps, c.question, c.plan]);
+    // To approve the plan you want to read it, from its start.
+    const plan = c.review?.stage === "shots" ? view.current?.querySelector(".build-plan") : null;
+    if (plan) plan.scrollIntoView({ block: "start" });
+    else view.current?.scrollTo({ top: view.current.scrollHeight });
+  }, [c.steps, c.question, c.plan, c.review]);
   return (
     <section className="chat build" aria-label="Making the video">
       <div className="chat-view" ref={view}>
         <div className="chat-user">{c.request}</div>
         <div className="chat-ai">
           {c.script && (
-            <details className="build-part" open={c.plan.length === 0}>
+            <details className="build-part" open={c.plan.length === 0 && c.review?.stage !== "script"}>
               <summary>Script</summary>
               <p>{c.script}</p>
             </details>
           )}
           {c.plan.length > 0 && (
-            <details className="build-part" open>
+            <details className="build-part build-plan" open>
               <summary>Plan, {c.plan.length} sentences</summary>
               <ol>
                 {c.plan.map((b) => (
@@ -95,6 +163,7 @@ export default function BuildPanel({
           )}
         </div>
       </div>
+      {c.review && <Approval key={JSON.stringify(c.review)} review={c.review} />}
       {c.question && <Question key={c.question} text={c.question} />}
       {c.running && (
         <footer className="build-foot">

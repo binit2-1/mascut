@@ -5,6 +5,16 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { addStep, type Step } from "../components/ChainOfThought";
 import { Api, errorText, type gui } from "./api";
 
+export type Review = {
+  stage: "script" | "shots";
+  title: string;
+  script?: string;
+  words?: number;
+  cost?: string;
+  shots?: string;
+  note?: string;
+};
+
 export type Creation = {
   /** The project it goes into; empty until its folder exists. */
   dir: string;
@@ -15,6 +25,8 @@ export type Creation = {
   running: boolean;
   /** What it needs to know, such as a link to an article it could not find. */
   question: string;
+  /** What waits for approval, before anything is spent or downloaded. */
+  review: Review | null;
   script: string;
   plan: { at: number; say: string; see: string }[];
   error: string;
@@ -64,6 +76,7 @@ export function startCreation(
     startedAt: Date.now(),
     running: true,
     question: "",
+    review: null,
     script: "",
     plan: [],
     error: "",
@@ -81,6 +94,8 @@ export function startCreation(
           .catch(reject);
       } else if (e.kind === "ask") set({ question: e.text });
       else if (e.kind === "answered") set({ question: "" });
+      else if (e.kind === "review") set({ review: JSON.parse(e.text) });
+      else if (e.kind === "reviewed") set({ review: null });
       else if (e.kind === "script") set({ script: e.text });
       else if (e.kind === "plan") set({ plan: readPlan(e.text) });
       else set({ steps: addStep(current?.steps ?? [], e) });
@@ -98,6 +113,7 @@ export function startCreation(
         set({
           running: false,
           question: "",
+          review: null,
           seconds: Math.round((Date.now() - (current?.startedAt ?? 0)) / 1000),
         });
       });

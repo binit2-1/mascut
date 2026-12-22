@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
@@ -102,6 +103,9 @@ func (a *App) CreateVideo(v gui.NewVideo) (gui.ProjectInfo, error) {
 
 // AnswerCreate answers the question an "ask" event put. "" skips it.
 func (a *App) AnswerCreate(text string) { a.svc.AnswerCreate(text) }
+
+// ReviewCreate approves what a "review" event showed, or asks for a change.
+func (a *App) ReviewCreate(d draft.Decision) { a.svc.ReviewCreate(d) }
 
 // Drafting is the progress of a video that is still being made, or nil.
 func (a *App) Drafting(dir string) *project.Drafting { return a.svc.Drafting(dir) }

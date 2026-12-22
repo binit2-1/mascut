@@ -57,7 +57,7 @@ script → narration → plan → assets → validate → freeze → render.
 | Command | What it does |
 |---|---|
 | `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude` or `codex`, `--resume <dir>`) |
-| `mascut create --idea "..." <dir>` | The same from a line of text. It is built on pages Mascut has opened (news articles, official documentation, repositories, papers), listed in `sources.md`; it asks for a link when it finds none (`--source URL` gives one up front). `--background` sets what is behind everything: `black`, `#rrggbb`, or a picture or video file |
+| `mascut create --idea "..." <dir>` | The same from a line of text. It is built on pages Mascut has opened (news articles, official documentation, repositories, papers), listed in `sources.md`; it asks for a link when it finds none (`--source URL` gives one up front). `--background` sets what is behind everything: `black`, `#rrggbb`, or a picture or video file. It stops twice for your approval, at the script and at the plan of shots, before anything is spent or downloaded (`--yes` skips that) |
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
 | `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list` |

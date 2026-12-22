@@ -53,7 +53,11 @@ type Options struct {
 	// could not be found. "" means they have none. Nil: nobody is there.
 	Ask func(ctx context.Context, question string) (string, error)
 
-	script string // FromIdea: what the voice was given to read
+	// Review stops for a person's approval; nil goes straight on.
+	Review func(context.Context, Review) (Decision, error)
+
+	wishes []string // changes the person asked for, which later rounds must keep
+	script string   // FromIdea: what the voice was given to read
 }
 
 // Result is the finished draft.
@@ -71,6 +75,9 @@ type board struct {
 	Media []*need     `json:"media"`
 
 	Sources []*source `json:"sources,omitempty"` // articles that were opened and are real
+
+	Approved bool     `json:"approved,omitempty"` // the person agreed to the shots
+	Wishes   []string `json:"wishes,omitempty"`
 }
 
 type job struct {
@@ -181,6 +188,9 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			return nil, err
 		}
 	}
+	if _, err := os.Stat(pr.Abs(pl.Audio.Transcript)); o.Resume && err != nil {
+		return nil, errors.New("this draft was stopped before its voice was made. Its text is in script.txt: open the project in the app and choose Script & voice, or start again")
+	}
 	if d.words, err = transcript.Load(pr.Abs(pl.Audio.Transcript)); err != nil {
 		return nil, err
 	}
@@ -218,6 +228,9 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		}
 		d.o.On(agent.Event{Kind: "plan", Text: d.outline()})
 	}
+	if err := d.reviewShots(ctx, times); err != nil {
+		return nil, err
+	}
 	d.recut()
 	if err := d.collect(ctx); err != nil {
 		return nil, err
@@ -232,7 +245,7 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(o, d.board, times, d.inventory(), nil, true), Images: images, Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), nil, true), Images: images, Effort: "medium"})
 		if err != nil {
 			d.logf("look: %v", err)
 			break // the draft is good enough to open
@@ -379,6 +392,8 @@ func (d *job) load() bool {
 		return false
 	}
 	d.board, d.needs, d.sources = &b, b.Media, b.Sources
+	d.o.wishes = b.Wishes
+	b.Approved = b.Approved || d.begun()
 	for _, n := range d.needs {
 		n.Lost = false // worth another try
 	}
@@ -387,7 +402,7 @@ func (d *job) load() bool {
 }
 
 func (d *job) keep() {
-	data, err := json.MarshalIndent(board{d.board.Title, d.board.Names, d.board.Beats, d.needs, d.sources}, "", " ")
+	data, err := json.MarshalIndent(board{d.board.Title, d.board.Names, d.board.Beats, d.needs, d.sources, d.board.Approved, d.board.Wishes}, "", " ")
 	if err == nil {
 		err = os.WriteFile(d.boardPath(), data, 0o644)
 	}

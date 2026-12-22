@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
@@ -77,12 +78,25 @@ var pretend func(name string, r *http.Request) (any, error)
 // is a copy of the project under test.
 func pretendDraft(svc *gui.Service, from, to string) {
 	answers := make(chan string, 1)
+	decisions := make(chan draft.Decision, 1)
+	review := func(r draft.Review) draft.Decision {
+		emit("create:event", draft.ReviewEvent(r))
+		d := <-decisions
+		emit("create:event", agent.Event{Kind: "reviewed"})
+		return d
+	}
 	event := func(kind, text string) { emit("create:event", agent.Event{Kind: kind, Text: text}) }
 	pretend = func(name string, r *http.Request) (any, error) {
 		if name == "AnswerCreate" {
 			var a []string
 			check(json.NewDecoder(r.Body).Decode(&a))
 			answers <- a[0]
+			return nil, nil
+		}
+		if name == "ReviewCreate" {
+			var d []draft.Decision
+			check(json.NewDecoder(r.Body).Decode(&d))
+			decisions <- d[0]
 			return nil, nil
 		}
 		if _, _, err := project.Create(to, "the chip news", "landscape", ""); err != nil {
@@ -95,12 +109,23 @@ func pretendDraft(svc *gui.Service, from, to string) {
 		link := <-answers
 		event("answered", "")
 		event("step", "Opening "+link)
-		event("script", "A chip maker just lost its perfect score. Nobody saw it coming.")
+		script := "A chip maker just lost its perfect score. Nobody saw it coming."
+		event("script", script)
+		for {
+			d := review(draft.Review{Stage: "script", Script: script, Cost: "about ₹1.80"})
+			script = d.Script + map[bool]string{true: " (" + d.Change + ")"}[d.Change != ""]
+			event("script", script)
+			if d.Change == "" {
+				break
+			}
+			event("step", "Changing the script")
+		}
 		event("step", "Reading it aloud")
 		time.Sleep(2500 * time.Millisecond)
 		check(exec.Command("cp", "-r", from+"/.", to).Run())
 		emit("plan:changed", to)
 		event("plan", "0.0\tA chip maker just lost its perfect score.\tthe real article on AP → a falling chart\n3.2\tNobody saw it coming.\ta surprised face\n")
+		review(draft.Review{Stage: "shots", Shots: "9 shots with 3 GIFs and memes, 2 cutouts, 1 video clips, 2 photos and 1 logos"})
 		event("step", "Found 3 of 9 photos, GIFs and clips")
 		time.Sleep(4 * time.Second)
 		event("step", "Passed the Fireship check")
@@ -126,15 +151,26 @@ func newVideo(u *user, url string) {
 	u.click(button("Use this link"))
 	time.Sleep(700 * time.Millisecond)
 	u.expect("the answer arrives", strings.Contains(u.js(`document.querySelector(".build").innerText`), "Opening https://apnews.com/article/x"))
-	u.expect("the question goes away", u.js(`!document.querySelector(".build-ask")`) == "true")
+	u.expect("the question goes away", u.js(`!document.querySelector(".build-ask:not(.build-review)")`) == "true")
 	u.expect("the script can be read", strings.Contains(u.js(`document.querySelector(".build-stage").innerText`), "perfect score"))
+	u.click(`document.querySelector(".build-change input")`)
+	u.write("funnier ending")
+	u.shot("approve-the-script")
+	u.click(button("Change it"))
+	nap(500 * time.Millisecond)
+	u.expect("a change to the script comes back for approval", strings.Contains(u.js(`document.querySelector(".build-review textarea").value`), "coming. (funnier ending)"))
+	u.click(button("Approve the script"))
+	u.expect("and it goes on when approved", u.js(`!document.querySelector(".build-review")`) == "true")
 	u.shot("script")
 	u.at(`document.querySelector(".tl-block")`)
 	time.Sleep(1200 * time.Millisecond)
 	u.expect("the plan and the timeline are there while it is made", u.js(`document.querySelectorAll(".build-part li").length`) == "2")
 	u.expect("nothing can be changed yet", u.js(`document.querySelector(".side").inert && [...document.querySelectorAll(".lib-tabs [role=tab]")].filter(b=>!b.disabled&&b.getAttribute("aria-disabled")!=="true").length===1`) == "true")
+	u.expect("the plan waits for approval", strings.Contains(u.js(`document.querySelector(".build-review").innerText`), "Nothing is downloaded yet"))
+	u.shot("approve-the-plan")
+	u.click(button("Approve and make the video"))
 	u.shot("timeline-fills")
-	time.Sleep(3500 * time.Millisecond)
+	u.wait(`(document.querySelector(".chat")?.innerText??"").includes("first draft is ready")`)
 	u.expect("the chat takes over when it is done", strings.Contains(u.js(`document.querySelector(".chat").innerText`), "first draft is ready"))
 	u.expect("and everything can be changed", u.js(`document.querySelector(".side").inert`) == "false")
 	u.shot("done")
@@ -143,7 +179,7 @@ func newVideo(u *user, url string) {
 func rpc(svc *gui.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/rpc/")
-		if pretend != nil && (name == "CreateVideo" || name == "AnswerCreate") {
+		if pretend != nil && (name == "CreateVideo" || name == "AnswerCreate" || name == "ReviewCreate") {
 			out, err := pretend(name, r)
 			if err != nil {
 				http.Error(w, err.Error(), 500)

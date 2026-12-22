@@ -21,6 +21,25 @@ export namespace agent {
 
 }
 
+export namespace draft {
+	
+	export class Decision {
+	    script?: string;
+	    change?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Decision(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.script = source["script"];
+	        this.change = source["change"];
+	    }
+	}
+
+}
+
 export namespace gui {
 	
 	export class AgentProposal {
@@ -235,6 +254,7 @@ export namespace gui {
 	    engine: string;
 	    background: plan.Background;
 	    backgroundFile: string;
+	    approve: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new NewVideo(source);
@@ -251,6 +271,7 @@ export namespace gui {
 	        this.engine = source["engine"];
 	        this.background = this.convertValues(source["background"], plan.Background);
 	        this.backgroundFile = source["backgroundFile"];
+	        this.approve = source["approve"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

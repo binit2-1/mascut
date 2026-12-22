@@ -1670,3 +1670,18 @@
   margin-bottom: 6px;
   color: var(--fg-muted);
 }
+
+/* ---- Approving the script and the plan ----------------------------------- */
+.build-review > div.build-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.build-review textarea {
+  max-height: 40vh;
+  line-height: 1.5;
+}
+.create-approve {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

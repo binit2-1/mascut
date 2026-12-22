@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync"
 
 	"github.com/wrenlyte/mascut/internal/agent"
@@ -16,18 +17,18 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
-// asker puts the draft's questions to the person at the keyboard, or is nil
-// when there is none.
-func asker() func(context.Context, string) (string, error) {
+// keyboard reads the lines typed by the person at the terminal, or is nil when
+// there is none.
+func keyboard() func(ctx context.Context, prompt string) (string, error) {
 	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice == 0 {
 		return nil
 	}
 	lines := make(chan string)
 	var once sync.Once
-	return func(ctx context.Context, q string) (string, error) {
+	return func(ctx context.Context, prompt string) (string, error) {
 		once.Do(func() {
 			go func() {
 				in := bufio.NewScanner(os.Stdin)
@@ -37,14 +38,53 @@ func asker() func(context.Context, string) (string, error) {
 				close(lines)
 			}()
 		})
-		fmt.Printf("\n%s\n(link, or Enter to skip) > ", q)
+		fmt.Print(prompt)
 		select {
-		case s := <-lines:
+		case s, open := <-lines:
+			if !open {
+				return "", errors.New("the terminal was closed")
+			}
 			return s, nil
 		case <-ctx.Done():
-			fmt.Println("\nno answer, going on without it")
 			return "", ctx.Err()
 		}
+	}
+}
+
+// questions puts the draft's questions and approvals to the person.
+func questions(o *draft.Options, approve bool) {
+	read := keyboard()
+	if read == nil {
+		return
+	}
+	o.Ask = func(ctx context.Context, q string) (string, error) {
+		s, err := read(ctx, fmt.Sprintf("\n%s\n(link, or Enter to skip) > ", q))
+		if err != nil {
+			fmt.Println("\nno answer, going on without it")
+		}
+		return s, err
+	}
+	if !approve {
+		return
+	}
+	o.Review = func(ctx context.Context, r draft.Review) (draft.Decision, error) {
+		if r.Note != "" {
+			fmt.Println("\n" + r.Note)
+		}
+		if r.Stage == "shots" {
+			fmt.Printf("\nThe plan: %s.\nEvery shot is in %s\n", r.Shots, filepath.Join(o.Dir, "storyboard.md"))
+			change, err := read(ctx, "Enter to make it, or say what to change > ")
+			return draft.Decision{Change: change}, err
+		}
+		file := filepath.Join(o.Dir, "script.txt")
+		cost := ""
+		if r.Cost != "" {
+			cost = " Reading it aloud costs " + r.Cost + "."
+		}
+		fmt.Printf("\n%d words.%s You can also edit %s first.\n", r.Words, cost, file)
+		change, err := read(ctx, "Enter to use this script, or say what to change > ")
+		text, _ := os.ReadFile(file)
+		return draft.Decision{Script: string(text), Change: change}, err
 	}
 }
 
@@ -64,7 +104,7 @@ func cmdCreate(args []string) error {
 		return nil
 	})
 	c := voiceFlags(fs)
-	yes := fs.Bool("yes", false, "confirm spending voice credit without a prompt")
+	yes := fs.Bool("yes", false, "do not stop: no approval of the script and the plan, and no question before spending voice credit")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -93,7 +133,7 @@ func cmdCreate(args []string) error {
 	} else {
 		bg.Color = *back
 	}
-	r, err := from(ctx, draft.Options{Background: bg, BackgroundFile: bgFile, Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources, Ask: asker(),
+	o := draft.Options{Background: bg, BackgroundFile: bgFile, Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":
@@ -103,7 +143,9 @@ func cmdCreate(args []string) error {
 			case "script":
 				fmt.Printf("\n%s\n\n", e.Text)
 			}
-		}})
+		}}
+	questions(&o, !*yes)
+	r, err := from(ctx, o)
 	if err != nil {
 		return err
 	}

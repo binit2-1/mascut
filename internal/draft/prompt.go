@@ -123,9 +123,15 @@ func revisePrompt(o Options, b *board, times, media string, issues []string, loo
 		task = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
 Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, a watermark, two shots that look alike in a row, a joke that falls flat. Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character. If all is good, return {"beats":[],"media":[]}.`
 	}
+	if len(issues) == 0 && !look {
+		task = "The person who ordered the video read this plan and asks for the last change in their list. Change every beat it is about, and nothing else."
+	}
 	list := ""
+	if len(o.wishes) > 0 {
+		list = "What the person asked for. This always wins over the style and the checker:\n- " + strings.Join(o.wishes, "\n- ") + "\n"
+	}
 	if len(issues) > 0 {
-		list = "Problems:\n- " + strings.Join(issues, "\n- ") + "\n"
+		list += "Problems:\n- " + strings.Join(issues, "\n- ") + "\n"
 	}
 	return fmt.Sprintf(`%s
 You are the editor. %s
