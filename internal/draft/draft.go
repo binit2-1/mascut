@@ -66,6 +66,7 @@ type job struct {
 	videos    sync.Map // online videos already looked at
 	noYouTube atomic.Bool
 	cut       sync.Mutex
+	placing   sync.Mutex // one batch at a time writes the plan
 	pages     *sync.Mutex
 	log       *os.File
 	logMu     sync.Mutex

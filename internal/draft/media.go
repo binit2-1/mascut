@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/assets"
@@ -29,6 +30,7 @@ type need struct {
 	sheet string // the picture the AI judges
 	at    float64
 	pick  *candidate
+	got   string // library id, before it is placed
 	Asset string `json:"asset,omitempty"` // library id once fetched
 	Lost  bool   `json:"lost,omitempty"`  // nobody could find it
 	tried int
@@ -74,6 +76,56 @@ func each[T any](items []T, limit int, fn func(T)) {
 	wg.Wait()
 }
 
+// batchSize is how many pictures are found, judged and placed together. Small,
+// so the video fills in while it is made and little is lost when it stops.
+const batchSize = 6
+
+func (d *job) batch(ctx context.Context, needs []*need) {
+	each(needs, 3, func(n *need) { n.got = ""; d.search(ctx, n) })
+	var judge, fetch []*need
+	for _, n := range needs {
+		if len(n.found) > 0 && n.got == "" {
+			judge = append(judge, n)
+		}
+	}
+	judged := d.judge(ctx, judge)
+	if judged != nil {
+		d.logf("%v", judged)
+	}
+	for _, n := range judge {
+		if judged != nil && n.pick == nil {
+			n.tried-- // nobody looked at these: same words again next round
+		} else if n.pick != nil {
+			fetch = append(fetch, n)
+		}
+	}
+	each(fetch, 2, func(n *need) { d.fetch(ctx, n) })
+	if ctx.Err() != nil {
+		return
+	}
+	d.placing.Lock()
+	defer d.placing.Unlock()
+	for _, n := range needs {
+		n.Asset = n.got
+		if n.Asset == "" && n.tried >= max(1, len(n.tries())) {
+			n.Lost = true
+		}
+	}
+	have := 0
+	for _, n := range d.needs {
+		if n.Asset != "" {
+			have++
+		}
+	}
+	d.step("%d of %d pictures are in the video", have, len(d.needs))
+	if len(d.board.Beats) > 0 {
+		d.assemble()
+		if err := d.save(); err != nil {
+			d.logf("save: %v", err)
+		}
+	}
+}
+
 // collect finds, judges and fetches every open need. Pictures nobody could
 // find are marked lost, so the storyboard can be changed.
 func (d *job) collect(ctx context.Context) error {
@@ -91,32 +143,12 @@ func (d *job) collect(ctx context.Context) error {
 			return errors.New("the internet connection is gone, so no pictures can be found. Everything so far is saved: carry on later with `mascut create --resume " + d.o.Dir + "`")
 		}
 		d.step("Looking for %d pictures and clips", len(open))
-		each(open, 5, func(n *need) { d.search(ctx, n) })
-		var judge []*need
-		for _, n := range open {
-			if len(n.found) > 0 && n.pick == nil && n.Asset == "" {
-				judge = append(judge, n)
-			}
+		var batches [][]*need
+		for len(open) > 0 {
+			k := min(batchSize, len(open))
+			batches, open = append(batches, open[:k]), open[k:]
 		}
-		if err := d.judge(ctx, judge); err != nil {
-			return err
-		}
-		var fetch []*need
-		for _, n := range open {
-			if n.pick != nil && n.Asset == "" {
-				fetch = append(fetch, n)
-			}
-		}
-		if len(fetch) > 0 {
-			d.step("Downloading the %d that fit", len(fetch))
-		}
-		each(fetch, 3, func(n *need) { d.fetch(ctx, n) })
-		for _, n := range open {
-			if n.Asset == "" && n.tried >= max(1, len(n.tries())) {
-				n.Lost = true
-			}
-		}
-		d.keep() // a stopped draft does not fetch these again
+		each(batches, 3, func(b []*need) { d.batch(ctx, b) })
 	}
 	for _, n := range d.needs {
 		n.Lost = n.Lost || n.Asset == ""
@@ -146,7 +178,7 @@ func (d *job) search(ctx context.Context, n *need) {
 	case "logo":
 		e, err := d.lib.Logo(q, assets.AddOptions{ID: d.id(n)})
 		if err == nil {
-			n.Asset = e.ID
+			n.got = e.ID
 		}
 		fail(err)
 		return
@@ -158,7 +190,7 @@ func (d *job) search(ctx context.Context, n *need) {
 		e, err := d.lib.Shot(n.URL, "", assets.AddOptions{ID: d.id(n)})
 		if err != nil {
 			fail(err)
-			n.Lost = true
+			n.tried = len(n.tries()) + 1 // the page will not load a second time either
 			return
 		}
 		n.found = []candidate{{title: e.Title, file: d.lib.Path(e), res: assets.Result{Provider: "page", ID: e.ID}}}
@@ -272,7 +304,6 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 	if len(needs) == 0 {
 		return nil
 	}
-	d.step("Checking that %d finds show the right thing", len(needs))
 	var groups [][]*need
 	for len(needs) > 0 {
 		n := min(8, len(needs))
@@ -289,7 +320,18 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 				images = append(images, jpg)
 			}
 		}
-		answer, err := agent.Ask(ctx, agent.Request{Engine: d.o.Engine, Prompt: judgePrompt(g), Images: images, Effort: "low"}, nil)
+		var answer string
+		var err error
+		for range 2 { // a request can hang, for example after the computer slept
+			var limited context.Context
+			var stop context.CancelFunc
+			limited, stop = context.WithTimeout(ctx, 100*time.Second)
+			answer, err = agent.Ask(limited, agent.Request{Engine: d.o.Engine, Prompt: judgePrompt(g), Images: images, Effort: "low"}, nil)
+			stop()
+			if err == nil || ctx.Err() != nil {
+				break
+			}
+		}
 		var r struct {
 			Picks map[string]struct {
 				Pick string  `json:"pick"`
@@ -355,9 +397,9 @@ func (d *job) fetch(ctx context.Context, n *need) {
 			fail(err)
 			return
 		}
-		n.Asset = e.ID
+		n.got = e.ID
 	case c.res.Provider == "page":
-		n.Asset = c.res.ID
+		n.got = c.res.ID
 	default:
 		r := c.res
 		if p, err := assets.ProviderByName(r.Provider); err == nil {
@@ -392,7 +434,7 @@ func (d *job) fetch(ctx context.Context, n *need) {
 				return
 			}
 		}
-		n.Asset = e.ID
+		n.got = e.ID
 	}
 }
 

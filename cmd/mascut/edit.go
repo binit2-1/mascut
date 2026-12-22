@@ -425,7 +425,11 @@ func cmdFrame(args []string) error {
 	}
 	if len(files) == 1 {
 		if *out != "" {
-			if err := os.Rename(files[0], *out); err != nil {
+			png, err := os.ReadFile(files[0]) // a rename fails between disks
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(*out, png, 0o644); err != nil {
 				return err
 			}
 			files[0] = *out

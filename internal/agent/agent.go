@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Event is something worth showing while the agent works.
@@ -202,5 +203,6 @@ func command(ctx context.Context, r Request) (*exec.Cmd, error) {
 		return nil, errors.New("choose Claude or Codex")
 	}
 	cmd.Stdin = strings.NewReader(stdin)
+	cmd.WaitDelay = 3 * time.Second // do not wait for its helpers when stopped
 	return cmd, nil
 }
