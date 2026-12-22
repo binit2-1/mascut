@@ -133,4 +133,5 @@
 - 10-minute heavy project (1,250 items): safe (about 700 open files, 0.8–1 GB), playback 60 fps, edits about 0.1 s.
 - Missed target: the first drag through a freshly opened 10-minute project stalls once for about 1.4 s.
 - Exported frames match the version before this work (SSIM 0.999999, ten frames of the demo).
-- Next: plain fields instead of JSON for cards, diagrams and trims; Create from audio; the one-minute test video.
+- Done after that: the AI chat with live thinking, account status, normal fields instead of JSON, and Create from audio (Home, chat, `mascut create`).
+- Next: the one-minute test video, and feeding what it teaches back into the rules.

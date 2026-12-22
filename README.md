@@ -55,6 +55,7 @@ script → narration → plan → assets → validate → freeze → render.
 
 | Command | What it does |
 |---|---|
+| `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude` or `codex`, `--resume <dir>`) |
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
 | `mascut voice [dir]` | Narration from script.txt (`espeak` free; `elevenlabs` asks before spending credits) |

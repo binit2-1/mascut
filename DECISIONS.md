@@ -85,3 +85,10 @@ This file records every deviation from the brief, and every default I picked wit
 | 78 | 2026-12-22 | The Text button adds a free text layer, not a full-screen text shot. | A shot cut into the clips under it, which read as overlap. |
 | 79 | 2026-12-22 | The export browser runs with `--password-store=basic`, and the speed test on a bus that starts no services. | Both opened KDE Wallet password prompts on the desktop. |
 | 80 | 2026-12-22 | `scripts/uicheck` drives the real screen in an invisible browser with real mouse and keyboard input. | It finds broken interactions without opening windows on the desktop. |
+| 81 | 2026-12-22 | The AI panel is a chat built on assistant-ui's headless parts, with thinking shown like prompt-kit's Chain of Thought. | The user asked for the look of the Claude website. Headless parts keep Mascut's own fonts, icons and colours. |
+| 82 | 2026-12-22 | Only real thinking is shown: Claude's own summaries, plus the steps Mascut really did. Nothing is made up when an AI sends none. | A fake "thinking" text would mislead. |
+| 83 | 2026-12-22 | No sign-in or API key of our own. Mascut runs the Claude Code or Codex already installed, with the account it has. The chat shows which, or offers to sign in. | Existing subscriptions work, and there is no secret to store. |
+| 84 | 2026-12-22 | In Create from audio the AI only plans and judges; Mascut itself searches, downloads, cuts out and edits. | Same result every time from the same plan, and the AI needs no access to files or commands. |
+| 85 | 2026-12-22 | The first draft has its own strict check (`validate.Fireship`), separate from the normal warnings. | A hand-made video may break the style on purpose; a first draft may not. |
+| 86 | 2026-12-22 | Footage comes from Wikimedia Commons first, then YouTube. When YouTube refuses, Mascut stops asking and plans without it. | YouTube refused downloads on this date; working around that is not acceptable. |
+| 87 | 2026-12-22 | Requests to Wikimedia and Openverse go one at a time, with pauses, and wait when told to. | Several at once got "too busy" and HTTP 429. |

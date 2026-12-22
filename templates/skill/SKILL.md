@@ -22,6 +22,8 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 - [ ] 7. Freeze and hand over
 ```
 
+Only a recording, no script? `mascut create <audio> <dir>` does steps 1–6 as a first draft; carry on from step 6.
+
 1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`
    by the formula in `script.md` (about 210 wpm, a hook in the first sentence, a joke every 10–15 s).
 2. **Voice and sync.** The human records `audio/narration.wav`. Otherwise run `mascut voice <dir>`. The robot voice is only for timing drafts; ask first before ElevenLabs, because it costs money. Then run `mascut plan init <dir> && mascut transcribe <dir> && mascut plan sync <dir>`. Every beat now has real start and end times.

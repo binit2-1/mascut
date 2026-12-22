@@ -34,6 +34,7 @@ These are the rules the code and the UI follow. If you add something that breaks
 - **Settings panel:** the few common controls first, the rest folded under **More**. For text: font, weight, size, alignment, colour.
 - **Text:** a free layer on its own row. It never cuts or covers a clip. Adding it puts the cursor in it.
 - **On the video:** Figma's border: drag to move, corners resize, sides set the wrap width, the round handle rotates (Shift: 15° steps), double-click types in place, arrow keys nudge after a click on the video (Shift: bigger). Pink guides snap to the centre, edges and other items; Alt turns snapping off. While dragging, only styles change; letting go is one edit.
+- **Lists in the settings panel** (cards, boxes, arrows): one row per entry, opened to change it, with a bin to remove it and an **Add** button below. Never a code box.
 - **Timeline:** rows Script, Text, Stickers, Video, Voice. Each item takes the first free row in time order, so items never cover each other. Colour = family: text shots magenta, text layers blue, code/diagram violet, images purple, footage blue, stickers pink, script grey.
 - **Drawing cost:** in the timeline use plain borders and square corners. Inner shadows and rounded clipping there cost a third of the frame rate on one slow core. Never show an original photo as a thumbnail, and never blur at full size in the preview.
 - **Edits:** every gesture is one `plan.Edit` sent to Go; the UI never writes plan.json itself. Undo/redo are snapshots of plan.json, so an agent's change is one undo step. Text fields commit on blur/Enter, selects on change.
@@ -56,6 +57,8 @@ These are the rules the code and the UI follow. If you add something that breaks
 - Move the playhead directly from the preview clock. Rasterize the waveform independently and keep keyboard focus consistent when an edit refreshes the preview.
 - Keep export preset selection next to Export. While exporting, display progress and a Cancel action. Give errors a visible dismissal control.
 - Inspector timing fields use integer frames and convert to absolute project time. The caption editor uses seconds for individual word timing.
-- The Agent panel sends the current plan, playhead time, selected references, and an optional rendered frame to a local provider CLI. Review each change and jump to its time before applying the batch.
+- **AI chat:** your messages in a grey bubble on the right, answers as plain text on the left, the typing box at the bottom with the round send button inside it. While it works, "Thinking" shimmers above a line of steps; when it answers, they fold into "Thought for 12s". Changes are listed in plain words with their time (click to jump there) and one **Apply** button. Never show JSON.
+- The chat sends the current plan, playhead time, selected items, earlier messages and an optional frame to the AI installed on this computer.
+- **Create from audio:** one dialog: choose a recording, a shape, an AI. Then the same line of steps shows the draft being made.
 - For supported text shots and overlays, show the font first in the settings panel. Group bundled and project fonts in the picker, with **Add font** beside it. Captions have their own font control.
 - Shared desktop controls use local shadcn/ui primitives with Mascut’s theme tokens and Geist fonts. The timeline ruler uses a horizontal resize cursor to indicate dragging in either direction.
