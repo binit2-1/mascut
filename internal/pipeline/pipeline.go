@@ -44,6 +44,9 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 	}
 	if err := run.Hyperframes(filepath.Dir(narr), "transcribe", filepath.Base(narr),
 		"--engine", "whisper", "--model", model, "--language", language); err != nil {
+		if language != "en" {
+			return fmt.Errorf("could not write down the words. The first video in a new language downloads a 500 MB listening model; on a slow connection, try again and it carries on where it stopped: %w", err)
+		}
 		return fmt.Errorf("transcribe: %w", err)
 	}
 	// HyperFrames writes transcript.json next to the audio file.
