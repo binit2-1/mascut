@@ -21,11 +21,13 @@ var numbers = map[string]string{"zero": "0", "one": "1", "two": "2", "three": "3
 // Words too common to say which moment a text belongs to.
 var filler = map[string]bool{"a": true, "an": true, "the": true, "and": true, "or": true, "to": true, "of": true, "in": true, "on": true,
 	"at": true, "it": true, "is": true, "was": true, "be": true, "for": true, "with": true, "that": true, "this": true, "they": true,
-	"you": true, "your": true, "their": true, "its": true, "not": true, "no": true, "all": true, "from": true, "by": true, "as": true}
+	"you": true, "your": true, "their": true, "its": true, "not": true, "no": true, "all": true, "from": true, "by": true, "as": true,
+	"है": true, "हैं": true, "था": true, "थे": true, "थी": true, "का": true, "की": true, "के": true, "को": true, "में": true, "से": true,
+	"ने": true, "पर": true, "और": true, "या": true, "भी": true, "ही": true, "तो": true, "यह": true, "ये": true, "वह": true, "वो": true, "कि": true}
 
 func plainWord(s string) string {
 	s = strings.ToLower(strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) {
 			return r
 		}
 		return -1

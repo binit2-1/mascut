@@ -119,6 +119,10 @@ func cmdVoice(args []string) error {
 	if err := audio.Process(raw, out, audio.Defaults()); err != nil {
 		return err
 	}
+	pl.Audio.Language = c.Language // for the word times
+	if err := pr.Save(pl); err != nil {
+		return err
+	}
 	fmt.Println("wrote", pl.Audio.Narration, "(normalised to -14 LUFS)\nnext: mascut transcribe && mascut plan sync")
 	return nil
 }

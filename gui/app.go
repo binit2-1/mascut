@@ -83,13 +83,13 @@ func (a *App) PickAudio() (string, error) {
 
 // CreateFromAudio makes a whole first draft from a recording. Its progress
 // arrives as "create:event"; StopAgent stops it.
-func (a *App) CreateFromAudio(file, format, engine string) (gui.ProjectInfo, error) {
+func (a *App) CreateFromAudio(file, language, format, engine string) (gui.ProjectInfo, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {
 		return gui.ProjectInfo{}, err
 	}
 	defer done()
-	return a.svc.CreateFromAudio(ctx, file, format, engine, func(e agent.Event) {
+	return a.svc.CreateFromAudio(ctx, file, language, format, engine, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
 }

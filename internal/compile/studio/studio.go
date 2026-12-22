@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/wrenlyte/mascut"
 	"github.com/wrenlyte/mascut/internal/captions"
@@ -292,6 +293,13 @@ func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
 		}
 		res[role] = Font{Family: name, URL: url}
 	}
+	if devanagari(in.Plan) {
+		const url = "assets/fonts/NotoSansDevanagari-Variable.ttf"
+		if err := addEmbedded(out, url, url); err != nil {
+			return nil, err
+		}
+		res["devanagari"] = Font{Family: "Noto Sans Devanagari", URL: url}
+	}
 	for key, font := range f.Library {
 		if _, reserved := res[key]; reserved || font.File == "" {
 			continue
@@ -307,6 +315,13 @@ func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
 		res[key] = Font{Family: "Mascut " + safeID(key), URL: url}
 	}
 	return res, nil
+}
+
+// devanagari reports whether the video shows Hindi letters, which none of the
+// other faces have.
+func devanagari(p *plan.Plan) bool {
+	text, _ := json.Marshal(p)
+	return p.Audio.Language == "hi" || strings.ContainsFunc(string(text), func(r rune) bool { return unicode.Is(unicode.Devanagari, r) && r != '।' })
 }
 
 // Extras are the display faces every video ships with, by role.

@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/align"
 	"github.com/wrenlyte/mascut/internal/assets"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -30,17 +31,20 @@ import (
 
 // Options say what to make.
 type Options struct {
-	Audio   string       // any audio or video file with the narration
-	Idea    string       // FromIdea: what the video is about, in the user's words
-	Seconds float64      // FromIdea: how long; 0 reads it from the idea, or 45
-	Voice   voice.Choice // FromIdea: who reads the script; empty is the free voice
-	Dir     string       // new project folder
-	Title   string       // empty: the AI names it
-	Format  string
-	Engine  string // claude | codex
-	Resume  bool   // carry on with a draft that was stopped in Dir
-	Looks   int    // how often to look at the finished frames and improve them
-	On      func(agent.Event)
+	Audio    string       // any audio or video file with the narration
+	Idea     string       // FromIdea: what the video is about, in the user's words
+	Seconds  float64      // FromIdea: how long; 0 reads it from the idea, or 45
+	Voice    voice.Choice // FromIdea: who reads the script; empty is the free voice
+	Language string       // of the recording and of the text on screen: en (or empty) or hi
+	Dir      string       // new project folder
+	Title    string       // empty: the AI names it
+	Format   string
+	Engine   string // claude | codex
+	Resume   bool   // carry on with a draft that was stopped in Dir
+	Looks    int    // how often to look at the finished frames and improve them
+	On       func(agent.Event)
+
+	script string // FromIdea: what the voice was given to read
 }
 
 // Result is the finished draft.
@@ -108,7 +112,10 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 	d := &job{o: o, lib: lib, pages: &sync.Mutex{}}
 	if o.Resume {
 		if d.pr, err = project.Open(o.Dir); err == nil {
-			d.pl, err = d.pr.Plan()
+			if d.pl, err = d.pr.Plan(); err == nil {
+				o.Language = d.pl.Audio.Language
+				d.o = o
+			}
 		}
 	} else {
 		err = d.create()
@@ -237,7 +244,7 @@ func (d *job) create() error {
 func (d *job) listen() error {
 	d.step("Cleaning up the voice")
 	a := &d.pl.Audio
-	a.Narration, a.Transcript = "audio/narration.wav", "audio/transcript.json"
+	a.Narration, a.Transcript, a.Language = "audio/narration.wav", "audio/transcript.json", d.o.Language
 	if err := pipeline.ImportNarration(d.o.Audio, d.pr.Abs(a.Narration)); err != nil {
 		return err
 	}
@@ -248,6 +255,17 @@ func (d *job) listen() error {
 	words, err := transcript.Load(d.pr.Abs(a.Transcript))
 	if err != nil {
 		return err
+	}
+	// The script knows how the words are spelled; whisper knows when they come.
+	if d.o.script != "" && len(words) > 0 {
+		words = align.Words(d.o.script, words)
+		data, err := json.MarshalIndent(words, "", " ")
+		if err == nil {
+			err = os.WriteFile(d.pr.Abs(a.Transcript), data, 0o644)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	total, err := run.Duration(d.pr.Abs(a.Narration))
 	if err != nil {

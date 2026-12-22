@@ -27,3 +27,10 @@ func TestGroupBreaksOnCountPunctuationAndPause(t *testing.T) {
 		t.Errorf("line before a pause should linger 0.3s, got end %v", lines[2].End)
 	}
 }
+
+func TestGroupBreaksAtHindiSentences(t *testing.T) {
+	lines := Group([]transcript.Word{{Text: "यह", Start: 0, End: 0.2}, {Text: "है।", Start: 0.2, End: 0.4}, {Text: "और", Start: 0.4, End: 0.6}}, 3, 0)
+	if len(lines) != 2 {
+		t.Fatalf("%d lines, want a break after the danda", len(lines))
+	}
+}

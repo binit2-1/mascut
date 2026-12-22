@@ -18,9 +18,14 @@ import (
 )
 
 // wordsPerSecond is how fast the house style talks: about 200 words a minute.
-const wordsPerSecond = 3.3
+func wordsPerSecond(language string) float64 {
+	if language == "hi" {
+		return 2.9
+	}
+	return 3.3
+}
 
-var lengthWords = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)[\s-]*(seconds?|secs?|s|minutes?|mins?|m)\b`)
+var lengthWords = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)[\s-]*(?:(seconds?|secs?|s|minutes?|mins?|m)\b|(सेकंड|सेकेंड|मिनट))`)
 
 // IdeaSeconds reads a length such as "30 sec" out of a request; 45 if none.
 func IdeaSeconds(idea string) float64 {
@@ -29,7 +34,7 @@ func IdeaSeconds(idea string) float64 {
 		return 45
 	}
 	n, _ := strconv.ParseFloat(m[1], 64)
-	if strings.HasPrefix(strings.ToLower(m[2]), "m") {
+	if strings.HasPrefix(strings.ToLower(m[2]), "m") || m[3] == "मिनट" {
 		n *= 60
 	}
 	return max(10, min(n, 600))
@@ -38,7 +43,7 @@ func IdeaSeconds(idea string) float64 {
 // IdeaLetters is about how many characters the script for a request will have,
 // for showing what a paid voice will cost.
 func IdeaLetters(idea, language string) int {
-	return int(IdeaSeconds(idea) * wordsPerSecond * 6)
+	return int(IdeaSeconds(idea) * wordsPerSecond(language) * 6)
 }
 
 // FromIdea makes a whole first draft from one line such as "a video on Go in
@@ -51,6 +56,7 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if o.On == nil {
 		o.On = func(agent.Event) {}
 	}
+	o.Language = o.Voice.Language
 	if o.Seconds == 0 {
 		o.Seconds = IdeaSeconds(o.Idea)
 	}
@@ -77,11 +83,20 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if err := voice.Say(ctx, o.Voice, script, wav, o.Seconds); err != nil {
 		return nil, err
 	}
-	o.Audio = wav
+	o.Audio, o.script = wav, script
 	if o.Title == "" {
 		o.Title = title
 	}
 	return FromAudio(ctx, o)
+}
+
+// languageRule tells the AI to work in Hindi; English needs no telling.
+func languageRule(language string) string {
+	if language != "hi" {
+		return ""
+	}
+	return `The video is in Hindi. The title, the narration and all text on screen (stickers, cards, labels, name tags) are in everyday spoken Hindi, in Devanagari, the way young Indians talk about tech: common English words are fine, written in Devanagari in the narration. Company and product names on screen stay in Latin letters. "query", "alts" and "show" of pictures stay in English, because the picture sites are searched in English. The jokes should work for people in India.
+`
 }
 
 func writeScript(ctx context.Context, o Options) (title, script string, err error) {
@@ -89,7 +104,7 @@ func writeScript(ctx context.Context, o Options) (title, script string, err erro
 	if o.Engine == "claude" {
 		web = "Search the web first, two or three times: get today's facts, names, numbers and dates right.\n"
 	}
-	target := int(o.Seconds * wordsPerSecond)
+	target := int(o.Seconds * wordsPerSecond(o.Language))
 	prompt := fmt.Sprintf(`%s
 Write the narration for a video from this request:
 <request>
@@ -98,8 +113,8 @@ Write the narration for a video from this request:
 The request may be vague. Then choose the angle yourself: the most surprising true story, conflict or absurd fact about the topic. Never an encyclopedia entry.
 %sLength: %.0f seconds, so %d words, give or take 8. Every sentence must give the editor something real to show: a person, a product, a logo, a place, a number, or a joke with a known meme.
 It is read by a machine voice: write numbers and symbols the way they are spoken when it would stumble ("C plus plus"), no headings, no stage directions, no emoji.
-Answer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"the whole narration"}`,
-		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target)
+%sAnswer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"the whole narration"}`,
+		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target, languageRule(o.Language))
 	var last error
 	for range 2 {
 		answer, err := agent.Ask(ctx, agent.Request{Engine: o.Engine, Prompt: prompt, Web: true, Effort: "medium"}, func(e agent.Event) {

@@ -104,6 +104,7 @@ func (s *Service) GenerateVoice(ctx context.Context, dir string, c voice.Choice)
 	if err := audio.Process(raw, out, audio.Defaults()); err != nil {
 		return err
 	}
+	pl.Audio.Language = c.Language
 	return s.useNarration(pr, pl, out)
 }
 

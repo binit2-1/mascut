@@ -68,7 +68,7 @@ func storyboardPrompt(o Options, spec plan.FormatSpec, times string) string {
 	return fmt.Sprintf(`%s
 You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, GIF, meme, cutout and joke. Nothing is downloaded or drawn before it is approved.
 %s
-The narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.
+%sThe narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.
 <narration>
 %s</narration>
 The frame is %d×%d (%s).
@@ -85,7 +85,7 @@ How the shots and overlays are written:
 Answer with only one JSON object:
 {"title":"short video title","names":[{"say":"DeepSeek","media":"deepseeklogo"}],"beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
 "names" has every company, product, model and person the narration names, spelled as in the word list, with the "media" key that shows it (a "logo" for companies and products, a "photo" or "cutout" for people).
-Include every beat, in order.`, skill.Guide(o.Dir, "shots", "collage", "memes", "motion"), web, times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, schema(o.Dir))
+Include every beat, in order.`, skill.Guide(o.Dir, "shots", "collage", "memes", "motion"), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, schema(o.Dir))
 }
 
 func schema(dir string) string { return skill.Guide(dir, "plan-schema") }
@@ -125,7 +125,7 @@ Fix: a picture that does not fit the words, a wrong person or product, text cove
 	}
 	return fmt.Sprintf(`%s
 You are the editor. %s
-%s
+%s%s
 Words with their time in each beat ("at" is seconds from the start of the beat):
 %s
 %s
@@ -142,7 +142,7 @@ How shots and overlays are written:
 %s
 </schema>
 
-Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, "collage", "memes"), task, list, times, boardRules, media, mediaHelp, cur, schema(o.Dir))
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, "collage", "memes"), task, languageRule(o.Language), list, times, boardRules, media, mediaHelp, cur, schema(o.Dir))
 }
 
 func messages(is []validate.Issue) []string {

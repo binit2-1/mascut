@@ -48,7 +48,7 @@ func cmdCreate(args []string) error {
 			return err
 		}
 	}
-	r, err := from(ctx, draft.Options{Idea: *idea, Voice: *c, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume,
+	r, err := from(ctx, draft.Options{Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":

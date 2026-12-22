@@ -125,7 +125,7 @@ func cmdMake(args []string) error {
 
 func cmdTranscribe(args []string) error {
 	fs := flags("transcribe")
-	model := fs.String("model", pipeline.WhisperModel, "whisper model: tiny.en, base.en, small.en, medium.en, ...")
+	model := fs.String("model", "", "whisper model: tiny.en, base.en, small.en, medium.en, ... (default base.en, or small for Hindi)")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err

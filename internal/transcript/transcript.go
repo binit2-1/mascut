@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Word is one spoken word with its timing in seconds.
@@ -37,12 +38,18 @@ func Load(path string) ([]Word, error) {
 	return out, nil
 }
 
+// EndsSentence reports whether a word closes a sentence, in English or Hindi.
+func EndsSentence(word string) bool {
+	r, _ := utf8.DecodeLastRuneInString(strings.TrimRight(word, `"')”’`))
+	return strings.ContainsRune(".!?।", r)
+}
+
 // Norm lowercases a word and strips punctuation, for comparing script words
 // with recognised words.
 func Norm(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) { // marks: the vowel signs of Hindi
 			b.WriteRune(r)
 		}
 	}

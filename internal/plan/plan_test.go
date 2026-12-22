@@ -54,3 +54,9 @@ func TestSecondsUsed(t *testing.T) {
 		t.Fatalf("seconds used = %v, want 3 (1s trimmed clip + 2s image)", got)
 	}
 }
+
+func TestSplitHindiSentences(t *testing.T) {
+	if got := SplitSentences("यह पहला है। यह दूसरा है।"); len(got) != 2 {
+		t.Fatalf("got %q", got)
+	}
+}

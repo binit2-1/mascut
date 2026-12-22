@@ -159,3 +159,16 @@ func TestIdeaSeconds(t *testing.T) {
 		}
 	}
 }
+
+func TestHindiBeatsAndLength(t *testing.T) {
+	bs := Beats(say("गूगल ने गो भाषा क्यों बनाई? क्योंकि सब इंतज़ार से थक गए थे। बस, अब और नहीं।", 0.4), 7)
+	if len(bs) != 3 || bs[1].Text != "क्योंकि सब इंतज़ार से थक गए थे।" {
+		t.Fatalf("beats %+v", bs)
+	}
+	if IdeaSeconds("गो पर 30 सेकंड का वीडियो") != 30 || IdeaSeconds("गो पर 2 मिनट") != 120 || IdeaSeconds("Go in 20 sec") != 20 {
+		t.Fatal("length not read")
+	}
+	if at, ok := spokenAt(say("यह है गूगल का दफ़्तर", 0.5), "गूगल", 0); !ok || at != 1 {
+		t.Fatalf("text should land on its Hindi word: %v %v", at, ok)
+	}
+}

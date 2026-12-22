@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/transcript"
@@ -30,7 +31,7 @@ type dtwFile struct {
 // transcribeExact writes the words of narr with times from whisper's DTW mode.
 // Its usual times drift by up to half a second, which shows as text that comes
 // before the voice. It needs the whisper.cpp HyperFrames installs on first use.
-func transcribeExact(narr, out, model string) error {
+func transcribeExact(narr, out, model, language string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -52,7 +53,7 @@ func transcribeExact(narr, out, model string) error {
 	if err := run.FFmpeg("-i", narr, "-ar", "16000", "-ac", "1", wav); err != nil {
 		return err
 	}
-	msg, err := exec.Command(bin, "-m", weights, "-f", wav, "-l", Language, "--dtw", model, "-nfa", "-ojf", "-of", res, "-np").CombinedOutput()
+	msg, err := exec.Command(bin, "-m", weights, "-f", wav, "-l", language, "--dtw", model, "-nfa", "-ojf", "-of", res, "-np").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("whisper: %v: %.300s", err, msg)
 	}
@@ -108,7 +109,7 @@ func dtwWords(f dtwFile) ([]transcript.Word, error) {
 	for i := range kept {
 		w := &kept[i]
 		// A word lasts until the next one, unless there is a pause.
-		w.End = w.Start + 0.25 + 0.07*float64(len(w.Text))
+		w.End = w.Start + 0.25 + 0.07*float64(utf8.RuneCountInString(w.Text))
 		if i+1 < len(kept) {
 			w.End = math.Min(w.End, kept[i+1].Start)
 		}
