@@ -10,6 +10,8 @@ import { typeNames } from "../lib/describe";
 import { type EditInput, type Item, lookup, type PPlan, type Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import { palette } from "../renderer/scenes";
+import type { Background } from "../renderer/types";
+import BackgroundPicker from "./BackgroundPicker";
 import { type Field, FieldInput, Row } from "./Fields";
 import FontPicker from "./FontPicker";
 
@@ -285,6 +287,8 @@ type Props = {
   count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
   onImportFont: (target: Ref) => Promise<void>;
+  /** Chooses a file for the background of one shot, or of the video. */
+  onPickBackground: (shot: Ref | null) => void;
 };
 
 export default function Inspector({
@@ -296,12 +300,20 @@ export default function Inspector({
   count,
   onEdit,
   onImportFont,
+  onPickBackground,
 }: Props) {
   const obj = selection ? lookup(plan, selection) : null;
   if (!selection || !obj) {
     return (
       <div className="insp empty-insp">
         <p className="muted">Click something on the video or the timeline to change it.</p>
+        <strong>Background</strong>
+        <BackgroundPicker
+          value={plan.background as Background | undefined}
+          file={(plan.background as Background | undefined)?.asset}
+          onSet={(value) => onEdit({ op: "background", value })}
+          onPickFile={() => onPickBackground(null)}
+        />
       </div>
     );
   }
@@ -444,6 +456,18 @@ export default function Inspector({
                 />
               </Row>
             ))}
+          {selection.kind === "shot" && (
+            <div className="insp-row insp-tall">
+              <span>Background</span>
+              <BackgroundPicker
+                value={obj.backdrop as Background | undefined}
+                file={(obj.backdrop as Background | undefined)?.asset}
+                inherit="As the video"
+                onSet={(v) => set("backdrop", v)}
+                onPickFile={() => onPickBackground(selection)}
+              />
+            </div>
+          )}
           {typeOptions && (
             <Row label="Type">
               <NativeSelect value={type} onChange={(e) => set("type", e.target.value)}>

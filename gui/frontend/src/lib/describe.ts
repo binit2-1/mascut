@@ -63,6 +63,8 @@ export function describeEdit(p: PPlan | null, e: plan.Edit): { text: string; at?
       return { text: `Change the length of ${target(p, e)}`, at: e.start };
     case "mark":
       return { text: `Add a marker${quote(typeof value === "string" ? value : "")}`, at: e.t };
+    case "background":
+      return { text: "Change the background of the whole video" };
     case "mix":
       return { text: "Change the sound levels" };
     default:

@@ -11,11 +11,12 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/draft"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]...  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // asker puts the draft's questions to the person at the keyboard, or is nil
@@ -54,6 +55,8 @@ func cmdCreate(args []string) error {
 	with := fs.String("with", "claude", "the AI that plans it: claude or codex, as installed and signed in here")
 	looks := fs.Int("looks", 2, "how often it looks at the finished frames and improves them")
 	resume := fs.Bool("resume", false, "carry on with a draft that was stopped: mascut create --resume <folder>")
+	back := fs.String("background", "", "behind everything: black, white, #rrggbb, or a picture or video file (default: a faint grid)")
+	dim := fs.Float64("dim", 0, "how much darker a background picture is, 0 to 0.9")
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
 	var sources []string
 	fs.Func("source", "link to an article the video must be built on (may be given more than once)", func(s string) error {
@@ -84,7 +87,13 @@ func cmdCreate(args []string) error {
 			return err
 		}
 	}
-	r, err := from(ctx, draft.Options{Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources, Ask: asker(),
+	bg, bgFile := plan.Background{Dim: *dim}, ""
+	if _, err := os.Stat(*back); *back != "" && err == nil {
+		bgFile = *back
+	} else {
+		bg.Color = *back
+	}
+	r, err := from(ctx, draft.Options{Background: bg, BackgroundFile: bgFile, Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources, Ask: asker(),
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":

@@ -522,7 +522,8 @@ function diagramScene(c: Ctx, v: Visual): Scene {
       const sy = y1 + (dy / len) * a1;
       const ex = x2 - (dx / len) * a2;
       const ey = y2 - (dy / len) * a2;
-      const col = palette[a.color ?? "white"] ?? a.color ?? "#fff";
+      // White turns dark on a light background (css.ts).
+      const col = !a.color || a.color === "white" ? "var(--line, #fff)" : (palette[a.color] ?? a.color);
       const head = 26 * c.L.scale;
       const ang = Math.atan2(ey - sy, ex - sx);
       const hx = (k: number) => ex - head * Math.cos(ang + k);

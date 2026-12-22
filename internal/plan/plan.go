@@ -27,6 +27,8 @@ type Plan struct {
 	Beats    []Beat           `json:"beats"`
 	Assets   map[string]Asset `json:"assets,omitempty"`  // provenance of every third-party file used
 	Markers  []Marker         `json:"markers,omitempty"` // notes pinned to a time, by the human or an agent
+
+	Background *Background `json:"background,omitempty"` // nil: the built-in stage
 }
 
 // Marker is a note at a time in the video ("make this punchier"). Markers
@@ -196,6 +198,8 @@ type Visual struct {
 	Zoom       string         `json:"zoom,omitempty"`   // push | punch | out | none
 	ZoomAt     float64        `json:"zoomAt,omitempty"` // seconds into the shot, for punch
 	Transition string         `json:"transition,omitempty"`
+	// Backdrop is this shot's own background instead of the video's.
+	Backdrop *Background `json:"backdrop,omitempty"`
 	// Where text shots sit: an offset from the centre in % of the frame, a
 	// size in % (100 = normal) and a rotation in degrees.
 	DX    float64 `json:"dx,omitempty"`
@@ -211,6 +215,9 @@ func (v Visual) Assets() []string {
 		if id != "" {
 			out = append(out, id)
 		}
+	}
+	if v.Backdrop != nil && v.Backdrop.Asset != "" {
+		out = append(out, v.Backdrop.Asset)
 	}
 	for _, c := range v.Cards {
 		if c.Avatar != "" {

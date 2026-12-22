@@ -86,6 +86,9 @@ func Check(p *plan.Plan, r Rules) []Issue {
 	if _, err := plan.LookupFormat(p.Format); err != nil {
 		add(Error, "", "%v", err)
 	}
+	if msg := p.Background.Problem(p.Assets); msg != "" {
+		add(Error, "", "%s", msg)
+	}
 	if len(p.Beats) == 0 {
 		add(Error, "", "plan has no beats")
 		return out
@@ -115,6 +118,9 @@ func Check(p *plan.Plan, r Rules) []Issue {
 		shots := b.Visuals()
 		for j, sh := range shots {
 			checkVisual(add, id, sh.Visual, r)
+			if msg := sh.Visual.Backdrop.Problem(p.Assets); msg != "" {
+				add(Error, id, "%s", msg)
+			}
 			if j > 0 && (sh.At <= shots[j-1].At || (d > 0 && sh.At >= d)) {
 				add(Error, id, "shot %d starts at %.2fs: shots must be in order and inside the beat (0–%.2fs)", j+1, sh.At, d)
 			}
@@ -350,6 +356,11 @@ func checkAssets(p *plan.Plan, r Rules) []Issue {
 			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q has no source URL: credits.md will not list where it came from", id)})
 		}
 	}
+	if b := p.Background; b != nil && b.Asset != "" {
+		if _, ok := p.Assets[b.Asset]; !ok {
+			out = append(out, Issue{Error, "", fmt.Sprintf("background %q has no provenance in plan.assets", b.Asset)})
+		}
+	}
 	if m := p.Audio.Music; m != "" {
 		if a, ok := p.Assets[m]; !ok {
 			out = append(out, Issue{Error, "", fmt.Sprintf("music %q has no provenance in plan.assets", m)})
@@ -375,6 +386,9 @@ func Credits(p *plan.Plan) string {
 	used := p.SecondsUsed()
 	if p.Audio.Music != "" {
 		used[p.Audio.Music] = p.Duration()
+	}
+	if p.Background != nil && p.Background.Asset != "" {
+		used[p.Background.Asset] = p.Duration()
 	}
 	// Pictures on top of a shot, logos, backgrounds and avatars need credit too.
 	for _, b := range p.Beats {

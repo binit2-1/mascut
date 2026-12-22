@@ -179,3 +179,28 @@ func TestMarkers(t *testing.T) {
 		t.Fatal("marker past the end should fail")
 	}
 }
+
+func TestBackground(t *testing.T) {
+	p := editFixture()
+	p.Assets = map[string]Asset{"song": {Kind: "audio"}, "loop": {Kind: "video"}}
+	mustApply(t, p, Edit{Op: "background", Value: json.RawMessage(`{"color":"black"}`)})
+	if p.Background == nil || p.Background.Color != "#000000" {
+		t.Fatalf("%+v", p.Background)
+	}
+	for _, bad := range []string{`{"color":"red;}"}`, `{"asset":"song"}`, `{"asset":"loop","dim":2}`, `{"colour":"#000000"}`} {
+		if _, err := p.Apply(Edit{Op: "background", Value: json.RawMessage(bad)}); err == nil {
+			t.Errorf("%s was accepted", bad)
+		}
+	}
+	mustApply(t, p, Edit{Op: "set", Ref: Ref{"b1", "shot", 1}, Field: "backdrop", Value: json.RawMessage(`{"asset":"loop","dim":0.3}`)})
+	if got := p.Beats[0].Assets(); len(got) != 2 || got[1] != "loop" {
+		t.Errorf("the backdrop is not among the shot's media: %v", got)
+	}
+	mustApply(t, p, Edit{Op: "background", Value: json.RawMessage(`{"color":"grid"}`)})
+	if p.Background != nil {
+		t.Error("the grid is no background at all")
+	}
+	if raw, _ := json.Marshal(editFixture()); strings.Contains(string(raw), "back") {
+		t.Errorf("a plan without one says nothing: %s", raw)
+	}
+}

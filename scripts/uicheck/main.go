@@ -1,7 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
 // A third argument "media" checks the voices, keys and online search instead,
-// and "create" checks how a new video is made, with a pretend draft.
+// "background" the backgrounds, and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -143,7 +143,7 @@ func newVideo(u *user, url string) {
 func rpc(svc *gui.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/rpc/")
-		if pretend != nil && (name == "CreateFromIdea" || name == "AnswerCreate") {
+		if pretend != nil && (name == "CreateVideo" || name == "AnswerCreate") {
 			out, err := pretend(name, r)
 			if err != nil {
 				http.Error(w, err.Error(), 500)
@@ -154,6 +154,10 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 		}
 		if name == "ProposeEdits" { // the app's name for it
 			name = "Propose"
+		}
+		if name == "PickBackground" { // a native dialog; the check chose the file
+			check(json.NewEncoder(w).Encode(os.Getenv("UICHECK_FILE")))
+			return
 		}
 		m := reflect.ValueOf(svc).MethodByName(name)
 		var out any
@@ -458,6 +462,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	nap(1200 * time.Millisecond)
 	if len(os.Args) > 3 && os.Args[3] == "media" {
 		newScreens(u, srv.URL)
+		u.finish()
+		return
+	}
+	if len(os.Args) > 3 && os.Args[3] == "background" {
+		backgrounds(u, dir)
 		u.finish()
 		return
 	}

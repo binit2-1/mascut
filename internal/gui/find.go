@@ -207,7 +207,7 @@ func (s *Service) AddFound(dir, ref string, at float64, over bool) (EditResult, 
 		return EditResult{}, err
 	}
 	// The download can take a while, so the project stays free for other edits.
-	library, err := projectMedia(dir, pl)
+	library, err := assets.ForProject(dir, pl)
 	if err != nil {
 		return EditResult{}, err
 	}
@@ -225,7 +225,7 @@ func (s *Service) AddFound(dir, ref string, at float64, over bool) (EditResult, 
 		}
 	}
 	return s.changePlan(dir, "", func(pl *plan.Plan) (plan.Ref, error) {
-		keepMedia(pl, e)
+		assets.Keep(pl, e)
 		refs, err := pl.ApplyAll([]plan.Edit{edit})
 		if err != nil || len(refs) == 0 {
 			return plan.Ref{}, err

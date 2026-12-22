@@ -58,20 +58,16 @@ export function Connections() {
   return window['go']['main']['App']['Connections']();
 }
 
-export function CreateFromAudio(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['CreateFromAudio'](arg1, arg2, arg3, arg4);
-}
-
-export function CreateFromIdea(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['main']['App']['CreateFromIdea'](arg1, arg2, arg3, arg4, arg5);
-}
-
 export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
 
 export function CreateProjectAt(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateProjectAt'](arg1, arg2, arg3);
+}
+
+export function CreateVideo(arg1) {
+  return window['go']['main']['App']['CreateVideo'](arg1);
 }
 
 export function Drafting(arg1) {
@@ -132,6 +128,10 @@ export function OpenProject(arg1) {
 
 export function PickAudio() {
   return window['go']['main']['App']['PickAudio']();
+}
+
+export function PickBackground() {
+  return window['go']['main']['App']['PickBackground']();
 }
 
 export function PickFont(arg1, arg2, arg3) {
@@ -232,6 +232,10 @@ export function SyncToNarration(arg1) {
 
 export function Themes() {
   return window['go']['main']['App']['Themes']();
+}
+
+export function UseBackground(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['UseBackground'](arg1, arg2, arg3, arg4);
 }
 
 export function Voice(arg1) {

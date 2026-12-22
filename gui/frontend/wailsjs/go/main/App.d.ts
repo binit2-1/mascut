@@ -4,8 +4,8 @@ import {gui} from '../models';
 import {agent} from '../models';
 import {plan} from '../models';
 import {theme} from '../models';
-import {voice} from '../models';
 import {project} from '../models';
+import {voice} from '../models';
 import {transcript} from '../models';
 
 export function AddFound(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<gui.EditResult>;
@@ -36,13 +36,11 @@ export function ClearSaveFolder():Promise<gui.Settings>;
 
 export function Connections():Promise<Array<gui.Connection>>;
 
-export function CreateFromAudio(arg1:string,arg2:string,arg3:string,arg4:string):Promise<gui.ProjectInfo>;
-
-export function CreateFromIdea(arg1:string,arg2:number,arg3:voice.Choice,arg4:string,arg5:string):Promise<gui.ProjectInfo>;
-
 export function CreateProject(arg1:string,arg2:string):Promise<gui.ProjectInfo>;
 
 export function CreateProjectAt(arg1:string,arg2:string,arg3:string):Promise<gui.ProjectInfo>;
+
+export function CreateVideo(arg1:gui.NewVideo):Promise<gui.ProjectInfo>;
 
 export function Drafting(arg1:string):Promise<project.Drafting>;
 
@@ -73,6 +71,8 @@ export function OpenKeyPage(arg1:string):Promise<void>;
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 
 export function PickAudio():Promise<string>;
+
+export function PickBackground():Promise<string>;
 
 export function PickFont(arg1:string,arg2:string,arg3:plan.Ref):Promise<gui.FontImport>;
 
@@ -123,6 +123,8 @@ export function StopAgent():Promise<void>;
 export function SyncToNarration(arg1:string):Promise<void>;
 
 export function Themes():Promise<Array<gui.ThemeInfo>>;
+
+export function UseBackground(arg1:string,arg2:string,arg3:string,arg4:plan.Ref):Promise<gui.EditResult>;
 
 export function Voice(arg1:string):Promise<gui.Voice>;
 

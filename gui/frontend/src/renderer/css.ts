@@ -14,6 +14,7 @@ export function cssFor(scope: string, doc: Doc, L: Layout): string {
   const fam = (role: string, fallback: string) =>
     doc.fonts[role] ? `"${doc.fonts[role].family}", ${fallback}` : fallback;
   const px = (n: number) => `${Math.round(n * L.scale)}px`;
+  const ink = (k: string) => `color-mix(in srgb, ${doc.colors[k] ?? "#111111"} 45%, #000)`;
   const cap = doc.captions?.style;
   return `
 ${r} { ${vars}
@@ -26,8 +27,8 @@ ${r} { ${vars}
     radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--accent2) 30%, var(--surface)) 0%, color-mix(in srgb, var(--accent2) 9%, var(--bg)) 78%);
   background: var(--stage); }
 ${r} * { margin: 0; padding: 0; box-sizing: border-box; }
-${r} .shot, ${r} .ovl { position: absolute; inset: 0; visibility: hidden; }
-${r} .ovl { pointer-events: none; }
+${r} .back, ${r} .shot, ${r} .ovl { position: absolute; inset: 0; visibility: hidden; }
+${r} .back, ${r} .ovl { pointer-events: none; }
 ${r} .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .place { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .txt span { display: block; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.12; font-family: var(--font-display); paint-order: stroke fill; }
@@ -75,7 +76,11 @@ ${r} .dtitle { font-family: Georgia, serif; font-size: ${px(48)}; border-bottom:
 ${r} .dtext { font-size: ${px(40)}; line-height: 1.5; }
 ${r} .mark { background-image: linear-gradient(rgba(255, 212, 0, 0.85), rgba(255, 212, 0, 0.85)); background-repeat: no-repeat; background-size: 0% 100%; padding: 0 0.08em; }
 ${r} .tweet .mark { background-image: linear-gradient(rgba(255, 212, 0, 0.42), rgba(255, 212, 0, 0.42)); }
-${r} .diagram { background: var(--stage); }
+/* Words on a light background are dark. Panels keep the theme's own colours. */
+${r} .onlight { --line: #111111; --fg: #111111; --fg-muted: #444444; --accent: ${ink("accent")}; --accent2: ${ink("accent2")}; --highlight: ${ink("highlight")}; --danger: ${ink("danger")}; color: var(--fg); }
+${r} .onlight .card { ${vars} color: var(--fg); }
+${r} .onlight .kinetic { text-shadow: none; }
+${r} .onlight .dcap, ${r} .onlight .dlabel { color: color-mix(in srgb, var(--c) 45%, #000); }
 ${r} .dtitlebar { position: absolute; left: 0; right: 0; top: 7%; text-align: center; font-family: var(--font-pixel); font-size: ${px(40)}; color: var(--danger); }
 ${r} .ditem { position: absolute; }
 ${r} .dbox { border: ${px(5)} solid var(--c); }

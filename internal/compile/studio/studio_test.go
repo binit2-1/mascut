@@ -119,3 +119,16 @@ func TestHindiGetsItsLetters(t *testing.T) {
 		t.Fatalf("Hindi text without a font for it: %+v %v", f, err)
 	}
 }
+
+func TestBackgroundMedia(t *testing.T) {
+	in := input(t)
+	in.Plan.Background = &plan.Background{Asset: "pic", Dim: 0.3}
+	in.Plan.Beats[0].Visual.Backdrop = &plan.Background{Asset: "cut"}
+	_, doc, err := Compile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Background == nil || doc.Media["pic"].Luma == nil || doc.Media["cut"].Luma == nil || doc.Media["face"].Luma != nil {
+		t.Fatalf("background: %+v, media: %+v", doc.Background, doc.Media)
+	}
+}

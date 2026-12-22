@@ -9,29 +9,44 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/draft"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
 
-// CreateFromAudio makes a new project with a whole first draft from only a
-// recording. It goes into the save folder, or Videos/Mascut.
-func (s *Service) CreateFromAudio(ctx context.Context, file, language, format, engine string, on func(agent.Event)) (ProjectInfo, error) {
-	dir, err := s.newDir(strings.TrimSuffix(filepath.Base(file), filepath.Ext(file)))
-	if err != nil {
-		return ProjectInfo{}, err
-	}
-	return s.created(draft.FromAudio(ctx, draft.Options{Audio: file, Language: language, Dir: dir, Format: format, Engine: engine, Looks: 1, On: on, Ask: s.asker(on)}))
+// NewVideo says what to make: from a recording (Audio), or from a line of text
+// (Idea), which Mascut writes a script for and reads aloud.
+type NewVideo struct {
+	Audio    string       `json:"audio"`
+	Idea     string       `json:"idea"`
+	Seconds  float64      `json:"seconds"` // 0: taken from the idea
+	Voice    voice.Choice `json:"voice"`
+	Language string       `json:"language"` // of the recording
+	Format   string       `json:"format"`
+	Engine   string       `json:"engine"`
+
+	Background     plan.Background `json:"background"`
+	BackgroundFile string          `json:"backgroundFile"` // a picture or video of your own
 }
 
-// CreateFromIdea does the same from a line of text: Mascut writes the script
-// and reads it aloud. seconds 0 takes the length from the text.
-func (s *Service) CreateFromIdea(ctx context.Context, idea string, seconds float64, c voice.Choice, format, engine string, on func(agent.Event)) (ProjectInfo, error) {
-	words := strings.Fields(idea)
-	dir, err := s.newDir(strings.Join(words[:min(6, len(words))], " "))
+// CreateVideo makes a new project with a whole first draft. It goes into the
+// save folder, or Videos/Mascut.
+func (s *Service) CreateVideo(ctx context.Context, v NewVideo, on func(agent.Event)) (ProjectInfo, error) {
+	name := strings.TrimSuffix(filepath.Base(v.Audio), filepath.Ext(v.Audio))
+	if v.Audio == "" {
+		words := strings.Fields(v.Idea)
+		name = strings.Join(words[:min(6, len(words))], " ")
+	}
+	dir, err := s.newDir(name)
 	if err != nil {
 		return ProjectInfo{}, err
 	}
-	return s.created(draft.FromIdea(ctx, draft.Options{Idea: idea, Seconds: seconds, Voice: c, Dir: dir, Format: format, Engine: engine, Looks: 1, On: on, Ask: s.asker(on)}))
+	o := draft.Options{Audio: v.Audio, Idea: v.Idea, Seconds: v.Seconds, Voice: v.Voice, Language: v.Language, Dir: dir, Format: v.Format, Engine: v.Engine, Looks: 1,
+		Background: v.Background, BackgroundFile: v.BackgroundFile, On: on, Ask: s.asker(on)}
+	if v.Audio != "" {
+		return s.created(draft.FromAudio(ctx, o))
+	}
+	return s.created(draft.FromIdea(ctx, o))
 }
 
 // asker shows a draft's question as an "ask" event and waits for AnswerCreate.

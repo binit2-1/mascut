@@ -84,6 +84,7 @@ Supported examples:
 {"op":"split","t":2}
 {"op":"move","ref":{"beat":"b01","kind":"overlay","index":0},"start":2}
 {"op":"trim","ref":{"beat":"b01","kind":"shot","index":1},"start":2,"end":3}
+{"op":"background","value":{"color":"#000000"}} (the whole video's background: a colour, or {"asset":"id","dim":0.3}; null is the usual grid. For one shot, set its "backdrop" field to the same kind of value)
 {"op":"mark","t":1,"value":"Review this shot"}
 Every change must fit the style above, also when the request is vague ("make it better"): then find what breaks the style and fix that. Use existing asset ids only.
 Playhead: %.3fs. Selected items: %s.

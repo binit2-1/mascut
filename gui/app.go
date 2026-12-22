@@ -81,27 +81,21 @@ func (a *App) PickAudio() (string, error) {
 	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose your recording", Filters: audioFiles})
 }
 
-// CreateFromAudio makes a whole first draft from a recording. Its progress
-// arrives as "create:event"; StopAgent stops it.
-func (a *App) CreateFromAudio(file, language, format, engine string) (gui.ProjectInfo, error) {
-	ctx, done, err := a.startAgent()
-	if err != nil {
-		return gui.ProjectInfo{}, err
-	}
-	defer done()
-	return a.svc.CreateFromAudio(ctx, file, language, format, engine, func(e agent.Event) {
-		runtime.EventsEmit(a.ctx, "create:event", e)
-	})
+// PickBackground chooses a picture or video to put behind everything.
+func (a *App) PickBackground() (string, error) {
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a background",
+		Filters: []runtime.FileFilter{{DisplayName: "Pictures and video", Pattern: "*.png;*.jpg;*.jpeg;*.webp;*.svg;*.gif;*.mp4;*.mov;*.m4v;*.webm"}}})
 }
 
-// CreateFromIdea is the same from a line of text instead of a recording.
-func (a *App) CreateFromIdea(idea string, seconds float64, c voice.Choice, format, engine string) (gui.ProjectInfo, error) {
+// CreateVideo makes a whole first draft from a recording or a line of text. Its
+// progress arrives as "create:event"; StopAgent stops it.
+func (a *App) CreateVideo(v gui.NewVideo) (gui.ProjectInfo, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {
 		return gui.ProjectInfo{}, err
 	}
 	defer done()
-	return a.svc.CreateFromIdea(ctx, idea, seconds, c, format, engine, func(e agent.Event) {
+	return a.svc.CreateVideo(ctx, v, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
 }
@@ -169,6 +163,11 @@ func (a *App) PickMedia(dir, revision string) (gui.EditResult, error) {
 		return gui.EditResult{}, err
 	}
 	return a.ImportMedia(dir, revision, files)
+}
+
+// UseBackground puts a file behind the whole video, or behind one shot.
+func (a *App) UseBackground(dir, revision, file string, shot plan.Ref) (gui.EditResult, error) {
+	return a.svc.UseBackground(dir, revision, file, shot)
 }
 
 func (a *App) ImportMedia(dir, revision string, files []string) (gui.EditResult, error) {

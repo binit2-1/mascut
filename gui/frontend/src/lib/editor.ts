@@ -154,7 +154,18 @@ export function deletesFor(refs: Ref[]): EditInput[] {
 }
 
 export type EditInput = {
-  op: "move" | "trim" | "split" | "delete" | "insert" | "set" | "edge" | "mark" | "unmark" | "mix";
+  op:
+    | "move"
+    | "trim"
+    | "split"
+    | "delete"
+    | "insert"
+    | "set"
+    | "edge"
+    | "mark"
+    | "unmark"
+    | "mix"
+    | "background";
   ref?: Ref;
   start?: number;
   end?: number;
@@ -180,7 +191,10 @@ function toGo(e: EditInput): plan.Edit {
     visual: e.visual,
     overlay: e.overlay,
     field: e.field,
-    value: e.op === "set" || e.op === "mark" || e.op === "mix" ? (e.value ?? null) : undefined,
+    value:
+      e.op === "set" || e.op === "mark" || e.op === "mix" || e.op === "background"
+        ? (e.value ?? null)
+        : undefined,
   } as unknown as plan.Edit;
 }
 
@@ -247,15 +261,35 @@ export function useEditor(dir: string | null, locked = false) {
     [res, take],
   );
 
+  // A change made while the last one is still being saved waits for it, when
+  // that one cannot have moved the item this one is about.
+  const latest = useRef(res);
+  latest.current = res;
+  const saving = useRef<{ done: Promise<void>; still: boolean } | null>(null);
+  const settled = useCallback(async () => {
+    while (saving.current?.still) await saving.current.done;
+  }, []);
+
   const applyMany = useCallback(
     async (edits: EditInput[]) => {
+      await settled();
+      const res = latest.current;
       if (!dir || !res || edits.length === 0) return;
       if (locked) {
         setError("The video is still being made. You can change it when it is done.");
         return;
       }
+      let done = () => {};
+      const mine = {
+        done: new Promise<void>((resolve) => {
+          done = resolve;
+        }),
+        still: edits.every((e) => ["set", "mix", "background"].includes(e.op)),
+      };
+      saving.current = mine;
       try {
         const r = await Api.ApplyAtRevision(dir, res.revision, edits.map(toGo));
+        latest.current = r;
         undo.current = [...undo.current, res.plan].slice(-LIMIT);
         redo.current = [];
         take(r);
@@ -264,9 +298,12 @@ export function useEditor(dir: string | null, locked = false) {
         else if (r.ref?.beat || r.ref?.kind === "marker") setSelected([r.ref as Ref]);
       } catch (err) {
         setError(errorText(err));
+      } finally {
+        if (saving.current === mine) saving.current = null;
+        done();
       }
     },
-    [dir, res, locked, take],
+    [dir, locked, take, settled],
   );
   const apply = useCallback((e: EditInput) => applyMany([e]), [applyMany]);
 
@@ -311,6 +348,8 @@ export function useEditor(dir: string | null, locked = false) {
     apply,
     applyMany,
     accept,
+    settled,
+    now: () => latest.current,
     load,
     undo: () => step(undo, redo),
     redo: () => step(redo, undo),

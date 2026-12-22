@@ -127,6 +127,9 @@ func (l *Library) Resolve(p *plan.Plan) (added, missing []string) {
 			refs[id] = true
 		}
 	}
+	if p.Background != nil && p.Background.Asset != "" {
+		refs[p.Background.Asset] = true
+	}
 	if p.Audio.Music != "" {
 		refs[p.Audio.Music] = true
 	}

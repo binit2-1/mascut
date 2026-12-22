@@ -33,6 +33,7 @@ type Ref struct {
 //	set      Ref, Field, Value        set one JSON field (null removes it);
 //	                                  with no Field, Value is an object of fields
 //	edge     Ref (beat), Start        move the boundary at the beat's start; locks both beats
+//	background Value                 the video's background (null: the built-in stage)
 //	mark     T, Value (note)          add a marker (Ref kind "marker": change that one)
 //	unmark   Ref (kind marker, Index) remove a marker
 type Edit struct {
@@ -203,6 +204,8 @@ func (p *Plan) Apply(e Edit) (Ref, error) {
 		}
 		p.Captions.Typeface = font
 		return Ref{}, nil
+	case "background":
+		return Ref{}, p.setBackground(e.Value)
 	case "mix":
 		return Ref{}, p.mix(e)
 	case "set":
@@ -709,6 +712,12 @@ func (p *Plan) set(r Ref, field string, value json.RawMessage) error {
 		var nv Visual
 		if err := strictDecode(raw, &nv); err != nil {
 			return fieldErr(field, err)
+		}
+		if d := nv.Backdrop; d != nil {
+			d.Color = NamedColour(d.Color)
+			if msg := d.Problem(p.Assets); msg != "" {
+				return fmt.Errorf("%s", msg)
+			}
 		}
 		*t = nv
 	case *Overlay:

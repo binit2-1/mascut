@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,31 +10,6 @@ import (
 	"github.com/wrenlyte/mascut/internal/assets"
 	"github.com/wrenlyte/mascut/internal/plan"
 )
-
-// projectMedia opens the project's own library. It knows the ids the plan
-// already uses, so a new file never takes one of them.
-func projectMedia(dir string, pl *plan.Plan) (*assets.Library, error) {
-	library, err := assets.Open(filepath.Join(dir, "media"))
-	if err != nil {
-		return nil, err
-	}
-	for id, a := range pl.Assets {
-		if _, exists := library.Entries[id]; !exists {
-			library.Entries[id] = assets.Entry{ID: id, Asset: a}
-		}
-	}
-	return library, nil
-}
-
-// keepMedia lists a file of the project's library in the plan.
-func keepMedia(pl *plan.Plan, e assets.Entry) {
-	if pl.Assets == nil {
-		pl.Assets = make(map[string]plan.Asset)
-	}
-	a := e.Asset
-	a.File = filepath.ToSlash(filepath.Join("media", a.File))
-	pl.Assets[e.ID] = a
-}
 
 func (s *Service) ImportMedia(dir, revision string, paths []string) (EditResult, error) {
 	if len(paths) == 0 {
@@ -50,7 +26,7 @@ func (s *Service) ImportMedia(dir, revision string, paths []string) (EditResult,
 		}
 	}
 	return s.changePlan(dir, revision, func(pl *plan.Plan) (plan.Ref, error) {
-		library, err := projectMedia(dir, pl)
+		library, err := assets.ForProject(dir, pl)
 		if err != nil {
 			return plan.Ref{}, err
 		}
@@ -59,8 +35,37 @@ func (s *Service) ImportMedia(dir, revision string, paths []string) (EditResult,
 			if err != nil {
 				return plan.Ref{}, err
 			}
-			keepMedia(pl, entry)
+			assets.Keep(pl, entry)
 		}
 		return plan.Ref{}, nil
+	})
+}
+
+// UseBackground imports a picture or video and puts it behind the whole video,
+// or, with a shot, behind that one.
+func (s *Service) UseBackground(dir, revision, file string, shot plan.Ref) (EditResult, error) {
+	switch strings.ToLower(filepath.Ext(file)) {
+	case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".mp4", ".mov", ".m4v", ".webm":
+	default:
+		return EditResult{}, fmt.Errorf("%s is not a picture or video", filepath.Base(file))
+	}
+	return s.changePlan(dir, revision, func(pl *plan.Plan) (plan.Ref, error) {
+		library, err := assets.ForProject(dir, pl)
+		if err != nil {
+			return plan.Ref{}, err
+		}
+		e, err := library.AddFile(file, assets.AddOptions{})
+		if err != nil {
+			return plan.Ref{}, err
+		}
+		assets.Keep(pl, e)
+		value, err := json.Marshal(plan.Background{Asset: e.ID, Dim: 0.3})
+		if err != nil {
+			return plan.Ref{}, err
+		}
+		if shot.Beat == "" {
+			return pl.Apply(plan.Edit{Op: "background", Value: value})
+		}
+		return pl.Apply(plan.Edit{Op: "set", Ref: shot, Field: "backdrop", Value: value})
 	})
 }

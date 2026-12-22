@@ -117,6 +117,13 @@ How it moves (`image` and `text`; `sticker` takes `move` and `exit`):
 ## Assets
 Reference media by id. `mascut assets use <id> <dir>` copies its provenance into `plan.assets`, and `credits.md` lists every source at render.
 
+### Background
+
+`background` is what shows behind every shot that leaves the stage empty: `{"color": "#000000"}`, or
+`{"asset": "id", "dim": 0.3}` for a picture or looping video, made darker by `dim` (0 to 0.9). Omit it for
+the usual tinted grid. A visual's `backdrop` takes the same value for that shot only; `{"color": "grid"}`
+brings the grid back there. On a light background the words on it turn dark by themselves.
+
 ### Manual caption and audio adjustments
 
 - `captions.words` is an optional array of `{text, start, end}` entries in video seconds. It overrides

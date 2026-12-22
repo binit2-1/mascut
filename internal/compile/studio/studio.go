@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/wrenlyte/mascut"
@@ -65,6 +66,7 @@ type Doc struct {
 	Music         string            `json:"music,omitempty"`
 	NarrationGain float64           `json:"narrationGain"`
 	MusicGain     float64           `json:"musicGain"`
+	Background    *plan.Background  `json:"background,omitempty"`
 }
 
 // Font is a family and, when it ships with the video, the file URL.
@@ -107,6 +109,9 @@ type Media struct {
 	Loop bool   `json:"loop,omitempty"` // a converted GIF: repeats to fill its beat
 	// Clear is a moving picture with a transparent background.
 	Clear bool `json:"clear,omitempty"`
+	// Luma is how bright a background picture is, 0 to 1, so the words on it
+	// can be dark or light.
+	Luma *float64 `json:"luma,omitempty"`
 	// Strip is set only by the editor's preview: small frames for scrubbing.
 	Strip *Strip `json:"strip,omitempty"`
 	// Blur is set only by the preview: a tiny, already blurred backdrop.
@@ -158,17 +163,16 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		doc.Narration = "assets/narration" + strings.ToLower(filepath.Ext(p.Audio.Narration))
 		out.Copies[doc.Narration] = abs(in.ProjectDir, p.Audio.Narration)
 	}
-	for _, b := range p.Beats {
-		for _, id := range b.Assets() {
-			if _, done := doc.Media[id]; done {
-				continue
-			}
+	doc.Background = p.Background
+	use := func(where, id string, back bool) error {
+		m, done := doc.Media[id]
+		if !done {
 			if in.AssetFile == nil {
-				return nil, nil, fmt.Errorf("beat %s: asset %q: no asset library available", b.ID, id)
+				return fmt.Errorf("%s: asset %q: no asset library available", where, id)
 			}
 			src, err := in.AssetFile(id)
 			if err != nil {
-				return nil, nil, fmt.Errorf("beat %s: %w", b.ID, err)
+				return fmt.Errorf("%s: %w", where, err)
 			}
 			ext := strings.ToLower(filepath.Ext(src))
 			url := "assets/media/" + safeID(id) + ext
@@ -176,8 +180,33 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 			a := p.Assets[id]
 			// GIFs (converted) and Giphy MP4s are short loops meant to fill the beat.
 			gif := a.Kind == "gif" || a.Source == "giphy" || strings.EqualFold(filepath.Ext(a.File), ".gif")
-			doc.Media[id] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video",
+			m = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video",
 				Clear: strings.EqualFold(filepath.Ext(a.File), ".webm") && transparent(src)}
+		}
+		if back && m.Luma == nil {
+			v := luma(out.Copies[m.URL])
+			m.Luma = &v
+		}
+		doc.Media[id] = m
+		return nil
+	}
+	if b := p.Background; b != nil && b.Asset != "" {
+		if err := use("background", b.Asset, true); err != nil {
+			return nil, nil, err
+		}
+	}
+	for _, b := range p.Beats {
+		for _, id := range b.Assets() {
+			if err := use("beat "+b.ID, id, false); err != nil {
+				return nil, nil, err
+			}
+		}
+		for _, sh := range b.Visuals() {
+			if d := sh.Visual.Backdrop; d != nil && d.Asset != "" {
+				if err := use("beat "+b.ID, d.Asset, true); err != nil {
+					return nil, nil, err
+				}
+			}
 		}
 	}
 	if p.Audio.Music != "" {
@@ -367,7 +396,42 @@ func safeID(s string) string {
 
 // transparent reports whether a WebM carries an alpha channel.
 func transparent(file string) bool {
-	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
-		"-show_entries", "stream_tags=alpha_mode", "-of", "csv=p=0", file).Output()
-	return err == nil && strings.TrimSpace(string(out)) == "1"
+	return remember("alpha", file, func() (bool, bool) {
+		out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+			"-show_entries", "stream_tags=alpha_mode", "-of", "csv=p=0", file).Output()
+		return strings.TrimSpace(string(out)) == "1", err == nil
+	})
+}
+
+// luma is the average brightness of a picture, or of a video's first frame.
+func luma(file string) float64 {
+	return remember("luma", file, func() (float64, bool) {
+		out, err := exec.Command("ffmpeg", "-v", "error", "-i", file, "-frames:v", "1", "-vf",
+			"scale=32:32,format=gray,scale=1:1:flags=area", "-f", "rawvideo", "-").Output()
+		if err != nil || len(out) == 0 {
+			return 0, false
+		}
+		return float64(out[0]) / 255, true
+	})
+}
+
+var known sync.Map
+
+// remember keeps what was measured in a file for as long as the file stays the
+// same: every edit compiles the video again, and measuring starts a program.
+func remember[T any](what, file string, measure func() (T, bool)) T {
+	st, err := os.Stat(file)
+	if err != nil {
+		v, _ := measure()
+		return v
+	}
+	key := fmt.Sprint(what, "|", file, "|", st.Size(), "|", st.ModTime().UnixNano())
+	if v, ok := known.Load(key); ok {
+		return v.(T)
+	}
+	v, ok := measure()
+	if ok {
+		known.Store(key, v)
+	}
+	return v
 }

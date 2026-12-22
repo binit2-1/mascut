@@ -66,6 +66,13 @@ export interface DiagramArrow {
   color?: string;
 }
 
+// What shows where a shot leaves the stage empty (see background.ts).
+export interface Background {
+  color?: string; // #rrggbb, or "grid"
+  asset?: string;
+  dim?: number;
+}
+
 export interface Visual {
   typeface?: string;
   type: string;
@@ -96,6 +103,7 @@ export interface Visual {
   zoom?: string;
   zoomAt?: number;
   transition?: string;
+  backdrop?: Background; // this shot's own background
   // Offset from the centre (% of the frame), size (%) and rotation of a text shot.
   dx?: number;
   dy?: number;
@@ -137,6 +145,7 @@ export interface Media {
   kind: "image" | "video";
   loop?: boolean;
   clear?: boolean; // moving, with a transparent background
+  luma?: number; // backgrounds: how bright it is, 0 to 1
   blur?: string; // preview only: a tiny blurred copy for the backdrop
   // Preview only: a picture with the clip's frames in a grid, for scrubbing.
   strip?: { url: string; cols: number; count: number; fps: number; w: number; h: number; dur: number };
@@ -159,6 +168,7 @@ export interface Doc {
   music?: string;
   narrationGain?: number;
   musicGain?: number;
+  background?: Background;
 }
 
 export interface MountOptions {

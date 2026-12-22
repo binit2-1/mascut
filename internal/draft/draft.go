@@ -40,11 +40,15 @@ type Options struct {
 	Dir      string       // new project folder
 	Title    string       // empty: the AI names it
 	Format   string
-	Engine   string   // claude | codex
-	Resume   bool     // carry on with a draft that was stopped in Dir
-	Looks    int      // how often to look at the finished frames and improve them
-	Sources  []string // links to articles the video must be built on
-	On       func(agent.Event)
+	Engine   string // claude | codex
+	// Background is the video's background; BackgroundFile is a picture or
+	// video of the person's own to use for it.
+	Background     plan.Background
+	BackgroundFile string
+	Resume         bool     // carry on with a draft that was stopped in Dir
+	Looks          int      // how often to look at the finished frames and improve them
+	Sources        []string // links to articles the video must be built on
+	On             func(agent.Event)
 	// Ask puts a question to the person, such as for a link to an article that
 	// could not be found. "" means they have none. Nil: nobody is there.
 	Ask func(ctx context.Context, question string) (string, error)
@@ -289,7 +293,35 @@ func (d *job) create() error {
 	if d.pr, d.pl, err = project.Create(d.o.Dir, name, d.o.Format, ""); err != nil {
 		return err
 	}
+	if err := d.setBackground(); err != nil {
+		return err
+	}
 	return os.MkdirAll(d.pr.Path(".mascut"), 0o755)
+}
+
+func (d *job) setBackground() error {
+	b := d.o.Background
+	b.Color = plan.NamedColour(b.Color)
+	if file := d.o.BackgroundFile; file != "" {
+		lib, err := assets.ForProject(d.pr.Dir, d.pl)
+		if err != nil {
+			return err
+		}
+		e, err := lib.AddFile(file, assets.AddOptions{ID: lib.MakeID("my background")})
+		if err != nil {
+			return fmt.Errorf("the background: %w", err)
+		}
+		assets.Keep(d.pl, e)
+		b.Asset = e.ID
+	}
+	if msg := b.Problem(d.pl.Assets); msg != "" {
+		return errors.New(msg)
+	}
+	if b.Asset == "" && (b.Color == "" || b.Color == plan.Grid) {
+		return nil
+	}
+	d.pl.Background = &b
+	return d.pr.Save(d.pl)
 }
 
 // listen cleans the voice, writes down its words and cuts them into beats.

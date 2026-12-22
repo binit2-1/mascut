@@ -47,6 +47,9 @@ import { Playhead } from "../lib/playhead";
 import type { Doc } from "../renderer";
 
 // The clipboard: copied items with their times relative to the first one.
+// No item: the whole video.
+const noRef = { beat: "", kind: "", index: 0 };
+
 let clipboard: { items: Item[]; plan: import("../lib/editor").PPlan } | null = null;
 
 type Panel = "media" | "text" | "stickers" | "captions" | "audio" | "chat";
@@ -602,6 +605,18 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                   if (!revision) return;
                   const imported = await Api.PickFont(dir, revision, target as plan.Ref);
                   if (imported.font) accept(imported.edit);
+                }}
+                onPickBackground={async (shot) => {
+                  if (!revision) return;
+                  try {
+                    const file = await Api.PickBackground();
+                    if (!file) return;
+                    await ed.settled();
+                    const shotRef = (shot ?? noRef) as plan.Ref;
+                    accept(await Api.UseBackground(dir, ed.now()?.revision ?? "", file, shotRef));
+                  } catch (err) {
+                    ed.setError(errorText(err));
+                  }
                 }}
                 fps={fps}
                 count={selected.length}

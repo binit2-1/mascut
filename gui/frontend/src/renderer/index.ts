@@ -6,6 +6,7 @@
 // A beat (one narrated sentence) holds one or more shots (cuts) and a layer
 // of overlays that stays over all of its shots.
 
+import { backdropHTML, backgroundOf, darkText, isLight, stretches } from "./background";
 import { Clip, ClipPool } from "./clips";
 import { cssFor } from "./css";
 import { esc } from "./highlight";
@@ -29,11 +30,13 @@ interface VideoRef {
   want: number | null; // preview: where to go when the running seek ends
 }
 
+type Layer = "back" | "shot" | "ovl";
+
 // What a scene needs to be built. Every scene has a spec; only the ones near
 // the playhead have a view (elements, animation, media).
 interface Spec {
   key: string; // changes whenever the scene would look different
-  layer: "shot" | "ovl";
+  layer: Layer;
   start: number;
   end: number;
   build: () => View;
@@ -77,8 +80,12 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   const root = document.createElement("div");
   root.dataset.mr = scope;
   // Shots sit under overlays, whatever order they are built in.
-  const layers = { shot: document.createElement("div"), ovl: document.createElement("div") };
-  root.append(layers.shot, layers.ovl);
+  const layers = {
+    back: document.createElement("div"),
+    shot: document.createElement("div"),
+    ovl: document.createElement("div"),
+  };
+  root.append(layers.back, layers.shot, layers.ovl);
   host.append(style, root);
 
   // Fonts: register the bundled or project font files under their family name.
@@ -124,7 +131,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   };
 
   const build = (
-    layer: "shot" | "ovl",
+    layer: Layer,
     html: string,
     start: number,
     end: number,
@@ -142,14 +149,17 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     if (!exporting) for (const img of el.querySelectorAll("img")) img.decoding = "async";
     for (const c of el.querySelectorAll<HTMLCanvasElement>("canvas[data-clip]")) {
       const m = doc.media[c.dataset.clip ?? ""];
-      if (m?.strip) view.clips.push(new Clip(pool, c, url(m.url), url(m.strip.url), m, t0));
+      if (m?.strip) {
+        const loop = m.loop || layer === "back";
+        view.clips.push(new Clip(pool, c, url(m.url), url(m.strip.url), { ...m, loop }, t0));
+      }
     }
     for (const v of el.querySelectorAll<HTMLVideoElement>("video")) {
       const ref: VideoRef = {
         el: v,
         t0,
         from: Number(v.dataset.from ?? 0),
-        loop: "loop" in v.dataset || v.loop,
+        loop: "loop" in v.dataset || v.loop || layer === "back",
         unmuted: false,
         want: null,
       };
@@ -183,7 +193,17 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     }
   }
 
-  function specsOf(d: Doc): { shots: Spec[]; overlays: Spec[] } {
+  function specsOf(d: Doc): { backs: Spec[]; shots: Spec[]; overlays: Spec[] } {
+    const backs = stretches(d).map(({ start, end, background: b }): Spec => {
+      const ctx: Ctx = { doc: d, L, url, dur: end - start, seed: 0 };
+      return {
+        key: JSON.stringify([start, end, b, b.asset ? d.media[b.asset] : null]),
+        layer: "back",
+        start,
+        end,
+        build: () => build("back", backdropHTML(ctx, b, start), start, end, () => {}, start),
+      };
+    });
     const shots: Spec[] = [];
     const overlays: Spec[] = [];
     let seed = 1;
@@ -196,8 +216,18 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
         const ctx: Ctx = { doc: d, L, url, dur: end - start, seed: seed++ };
         const v = sh.visual;
         const avatars = (v.cards ?? []).map((c) => c.avatar);
+        const light = isLight(d, backgroundOf(d, v));
         shots.push({
-          key: JSON.stringify([b.id, i, start, end, ctx.seed, v, files([v.asset, v.bg, v.vs, ...avatars])]),
+          key: JSON.stringify([
+            b.id,
+            i,
+            start,
+            end,
+            ctx.seed,
+            v,
+            light,
+            files([v.asset, v.bg, v.vs, ...avatars]),
+          ]),
           layer: "shot",
           start,
           end,
@@ -210,6 +240,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
               end,
               (w) => {
                 w.el.dataset.beat = b.id;
+                if (light) w.el.classList.add("onlight");
                 w.el.dataset.ref = `${b.id}:shot:${i}`;
                 applyFont(
                   w.el,
@@ -232,7 +263,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
           },
         });
       });
-      const ovs = b.overlays ?? [];
+      const ovs = (b.overlays ?? []).map((o) => (darkText(d, b, o) ? { ...o, color: "#111111" } : o));
       if (ovs.length === 0) continue;
       const ctx: Ctx = { doc: d, L, url, dur: b.end - b.start, seed: seed++ };
       overlays.push({
@@ -273,10 +304,10 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
         },
       });
     }
-    return { shots, overlays };
+    return { backs, shots, overlays };
   }
 
-  let { shots, overlays } = specsOf(doc);
+  let { backs, shots, overlays } = specsOf(doc);
   const live = new Set<Spec>();
   const viewOf = (s: Spec): View => {
     if (!s.view) s.view = s.build();
@@ -309,7 +340,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   let tidy = 0;
   const warm = () => {
     tidy = 0;
-    const keep = [...near(shots, time), ...near(overlays, time)];
+    const keep = [...near(shots, time), ...near(overlays, time), ...near(backs, time)];
     let spare = live.size - KEEP;
     for (const s of [...live]) {
       if (keep.includes(s) || activeSpecs.includes(s)) continue;
@@ -423,7 +454,9 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   function draw(t: number): Promise<void>[] {
     time = t;
     const waits: Promise<void>[] = [];
-    const next = [at(shots, t, true), at(overlays, t, true)].filter((v) => v !== undefined);
+    const next = [at(backs, t, true), at(shots, t, true), at(overlays, t, true)].filter(
+      (v) => v !== undefined,
+    );
     const moved = next.length !== activeSpecs.length || next.some((s) => !activeSpecs.includes(s));
     for (const s of activeSpecs) {
       if (next.includes(s) || !s.view) continue;
@@ -585,7 +618,9 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       const lines = JSON.stringify(doc.captions?.lines) !== JSON.stringify(next.captions?.lines);
       doc = next;
       const fresh = specsOf(doc);
-      const byKey = new Map([...fresh.shots, ...fresh.overlays].map((s) => [s.layer + s.key, s]));
+      const byKey = new Map(
+        [...fresh.backs, ...fresh.shots, ...fresh.overlays].map((s) => [s.layer + s.key, s]),
+      );
       const wasActive = activeSpecs;
       activeSpecs = [];
       for (const s of [...live]) {
@@ -597,7 +632,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
           if (wasActive.includes(s)) activeSpecs.push(same);
         } else drop(s);
       }
-      ({ shots, overlays } = fresh);
+      ({ backs, shots, overlays } = fresh);
       if (lines) setCaptions();
       if (narration) narration.volume = doc.narrationGain ?? 1;
       if (music) music.volume = doc.musicGain ?? 0.141254;

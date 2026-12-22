@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
 import { startCreation } from "../lib/creation";
+import type { Background } from "../renderer/types";
+import BackgroundPicker from "./BackgroundPicker";
 import VoicePicker, { LanguageSelect, useVoice } from "./VoicePicker";
 
 const shapes: Record<string, string> = {
@@ -34,6 +36,8 @@ export default function CreateDialog({
   const [seconds, setSeconds] = useState(0);
   const [voice, setVoice] = useVoice();
   const [format, setFormat] = useState("landscape");
+  const [background, setBackground] = useState<Background | null>(null);
+  const [backgroundFile, setBackgroundFile] = useState("");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
   const [running, setRunning] = useState(false);
@@ -74,9 +78,17 @@ export default function CreateDialog({
       await startCreation(
         file ? `Make a video from ${file.split("/").at(-1)}` : text,
         () =>
-          file
-            ? Api.CreateFromAudio(file, voice.language, format, engine)
-            : Api.CreateFromIdea(text, seconds, voice as VoiceModel.Choice, format, engine),
+          Api.CreateVideo({
+            audio: file,
+            idea: file ? "" : text,
+            seconds,
+            voice: voice as VoiceModel.Choice,
+            language: voice.language,
+            format,
+            engine,
+            background: background ?? {},
+            backgroundFile,
+          } as gui.NewVideo),
         onCreated,
       );
       setFile("");
@@ -164,6 +176,23 @@ export default function CreateDialog({
                   {shapes[f.id]}
                 </button>
               ))}
+          </fieldset>
+          <fieldset className="create-part">
+            <legend>Background</legend>
+            <BackgroundPicker
+              value={background}
+              file={backgroundFile.split("/").at(-1)}
+              onSet={(b) => {
+                setBackground(b);
+                if (b?.color) setBackgroundFile("");
+              }}
+              onPickFile={async () => {
+                const chosen = await Api.PickBackground().catch(() => "");
+                if (!chosen) return;
+                setBackgroundFile(chosen);
+                setBackground({ dim: 0.3 });
+              }}
+            />
           </fieldset>
           <div className="create-ai">
             <span>Made with</span>
