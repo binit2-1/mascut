@@ -3,6 +3,7 @@ package draft
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/assets"
-	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -20,7 +20,7 @@ import (
 type need struct {
 	Key   string   `json:"key"`
 	Show  string   `json:"show"`
-	How   string   `json:"how"` // photo | cutout | logo | footage | meme | stock | page
+	How   string   `json:"how"` // photo | cutout | logo | footage | meme | sticker | moving | stock | page
 	Query string   `json:"query"`
 	Alts  []string `json:"alts,omitempty"`
 	URL   string   `json:"url,omitempty"`
@@ -40,6 +40,12 @@ type candidate struct {
 	res   assets.Result
 	video string // page of an online video
 }
+
+// gif reports whether the picture moves and comes from Giphy.
+func (n *need) gif() bool { return n.How == "meme" || n.How == "sticker" || n.How == "moving" }
+
+// clear reports whether it comes without a background.
+func (n *need) clear() bool { return n.How == "cutout" || n.How == "sticker" || n.How == "moving" }
 
 // tries are the search words, best first.
 func (n *need) tries() []string {
@@ -80,6 +86,9 @@ func (d *job) collect(ctx context.Context) error {
 		}
 		if len(open) == 0 || ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if !online() {
+			return errors.New("the internet connection is gone, so no pictures can be found. Everything so far is saved: carry on later with `mascut create --resume " + d.o.Dir + "`")
 		}
 		d.step("Looking for %d pictures and clips", len(open))
 		each(open, 5, func(n *need) { d.search(ctx, n) })
@@ -159,7 +168,9 @@ func (d *job) search(ctx context.Context, n *need) {
 	default:
 		var from [][2]string // provider, kind
 		switch n.How {
-		case "meme":
+		case "sticker":
+			from = [][2]string{{"giphy", "sticker"}}
+		case "meme", "moving":
 			from = [][2]string{{"giphy", "gif"}}
 		case "stock":
 			from = [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
@@ -175,10 +186,10 @@ func (d *job) search(ctx context.Context, n *need) {
 			rs, err := p.Search(q, f[1], 8)
 			fail(err)
 			for _, r := range rs {
-				if len(n.found) == 4 || ctx.Err() != nil {
+				if len(n.found) == 6 || ctx.Err() != nil {
 					break
 				}
-				if (n.How == "meme") != (r.Kind == "video" || r.Kind == "gif") {
+				if n.gif() != (r.Kind == "video" || r.Kind == "gif") {
 					continue
 				}
 				file := filepath.Join(d.work, fmt.Sprintf("%s-%d-%d%s", n.Key, n.tried, len(n.found), r.Ext()))
@@ -195,28 +206,15 @@ func (d *job) search(ctx context.Context, n *need) {
 	}
 	if len(n.found) > 0 {
 		n.sheet = filepath.Join(d.work, n.Key+".png")
-		if err := tile(n.found, n.sheet); err != nil {
+		var files []string
+		for _, c := range n.found {
+			files = append(files, c.file)
+		}
+		if err := Tile(files, n.sheet); err != nil {
 			fail(err)
 			n.found = nil
 		}
 	}
-}
-
-// tile puts the choices next to each other, lettered. Moving ones show two
-// moments.
-func tile(cs []candidate, out string) error {
-	var frames, labels []string
-	for i, c := range cs {
-		f := fmt.Sprintf("%s-t%d.png", strings.TrimSuffix(out, ".png"), i)
-		in := []string{"-i", c.file}
-		// Every tile gets the same size, so the letters stay easy to match.
-		vf := "scale=480:360:force_original_aspect_ratio=decrease,pad=480:360:(ow-iw)/2:(oh-ih)/2:color=gray"
-		if err := run.FFmpeg(append(in, "-vf", vf, "-frames:v", "1", f)...); err != nil {
-			return err
-		}
-		frames, labels = append(frames, f), append(labels, string(rune('A'+i)))
-	}
-	return pipeline.Sheet(frames, labels, min(3, len(frames)), out)
 }
 
 // footage looks for free video first (Wikimedia Commons), then on YouTube.
@@ -299,8 +297,8 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 				Why  string  `json:"why"`
 			} `json:"picks"`
 		}
+		raw, _ := agent.JSON(answer)
 		if err == nil {
-			raw, _ := agent.JSON(answer)
 			err = json.Unmarshal([]byte(raw), &r)
 		}
 		if err != nil {
@@ -310,7 +308,11 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 			return
 		}
 		for _, n := range g {
-			p := r.Picks[n.Key]
+			p, ok := verdict(r.Picks, n.Key)
+			if !ok {
+				d.logf("%s: no verdict in the answer: %s", n.Key, raw)
+				continue
+			}
 			d.logf("%s: picked %q at %.1f (%s)", n.Key, p.Pick, p.At, p.Why)
 			if len(p.Pick) == 1 {
 				if i := int(p.Pick[0]) - 'A'; i >= 0 && i < len(n.found) {
@@ -322,8 +324,24 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 	return firstErr
 }
 
+// verdict finds the answer for key. The AI often answers with the name of the
+// picture file it saw; reading only the bare key once threw every find away.
+func verdict[T any](picks map[string]T, key string) (T, bool) {
+	for k, v := range picks {
+		k = strings.TrimPrefix(strings.TrimSpace(k), "@")
+		if strings.EqualFold(strings.TrimSuffix(k, filepath.Ext(k)), key) || strings.EqualFold(k, key) {
+			return v, true
+		}
+	}
+	var none T
+	return none, false
+}
+
 // clipLen is how much of an online video is kept: enough for any shot.
 const clipLen = 4.6
+
+// movingLen is the same for a GIF whose background is removed; it loops.
+const movingLen = 2.4
 
 func (d *job) fetch(ctx context.Context, n *need) {
 	c := n.pick
@@ -348,19 +366,22 @@ func (d *job) fetch(ctx context.Context, n *need) {
 			}
 		}
 		photo := id
-		if n.How == "cutout" {
+		if n.How == "cutout" || n.How == "moving" {
 			photo = d.lib.MakeID(id + "-photo")
 		}
 		o := assets.AddOptions{ID: photo}
 		if n.How == "footage" {
 			o.Trim = []float64{n.at, n.at + clipLen}
 		}
+		if n.How == "moving" { // removing a background takes 0.4 s a frame
+			o.Trim = []float64{0, firstCut(c.file, movingLen)}
+		}
 		e, err := d.lib.AddResult(r, o)
 		if err != nil {
 			fail(err)
 			return
 		}
-		if n.How == "cutout" {
+		if n.How == "cutout" || n.How == "moving" {
 			d.cut.Lock() // the AI model uses every core on its own
 			defer d.cut.Unlock()
 			if ctx.Err() != nil {

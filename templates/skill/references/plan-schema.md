@@ -55,6 +55,7 @@
 | `code` | `code`, `lang`, `highlight` [lines], `reveal`: lines \| all | ≤ 8 lines, one highlighted |
 | `keyword` | `text` (≤ 3 words), `emoji` | Fallback only; prefer a real picture |
 | `emoji` | `emoji`, `text` | Fallback only |
+| `plain` | – | An empty black stage. Put 2–5 `image`, `text` and `sticker` overlays on it (`collage.md`) |
 | `screen` | `asset`, `trim` | The human's own screen recording |
 
 Fields every visual takes:
@@ -97,6 +98,11 @@ Common fields:
 - `rot`: degrees;
 - `scale`: for `image`, its width as a % of the frame; for `sticker`, `label`, `emoji` and `pointer`, its size in % (100 = normal).
 
+How it moves (`image` and `text`; `sticker` takes `move` and `exit`):
+- `enter`: pop (default), left, right, top, bottom, drop (falls and bounces), slam (from huge), spin, fade, none;
+- `move`: float, bob, wiggle, shake, spin or grow while it is there. Leave it out for GIFs;
+- `exit`: pop, left, right, top, bottom or fade, just before it ends. Empty = cut away.
+
 | type | fields | look |
 |---|---|---|
 | `sticker` | `text`, `style`: red \| yellow \| stamp \| comic \| pixel \| starburst \| price \| white | Bold text sticker with an overshoot pop |
@@ -104,7 +110,7 @@ Common fields:
 | `nametag` | `text` | Red block, white condensed caps, bottom-left |
 | `arrow` | `x`, `y` (tail), `tx`, `ty` (head), `color` | Hand-drawn curved arrow that draws itself |
 | `pointer` | `x`, `y`, `text` (emoji, default 👉) | Pointing hand that nudges toward a spot |
-| `image` | `asset`, `x`, `y`, `scale`, `enter` | A meme or cutout sticker over the shot |
+| `image` | `asset`, `x`, `y`, `scale`, `rot`, `style`: bw \| outline \| glow \| soft, `enter`, `move`, `exit` | A cutout, GIF sticker, moving character or photo over the shot |
 | `emoji` | `text` | A big emoji pop |
 | `label` | `text` | The old white label (prefer `sticker`) |
 

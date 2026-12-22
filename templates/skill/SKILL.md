@@ -22,6 +22,9 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 - [ ] 7. Freeze and hand over
 ```
 
+Read `collage.md` before planning shots and `memes.md` before choosing any meme or GIF.
+`mascut assets meme "<name>"` shows GIFs and transparent stickers on one lettered sheet; `mascut assets cutout <id>` removes a background, also from moving clips.
+
 Only a recording, no script? `mascut create <audio> <dir>` does steps 1–6 as a first draft; carry on from step 6.
 
 1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`

@@ -23,10 +23,12 @@ how is one of:
 - "cutout": the same, with the background removed. Use with visual type "cutout" (over a "bg" picture or plain) or as an "image" overlay. Ask for people and objects that stand out clearly.
 - "logo": the exact brand name in lower case, for example "nvidia", "openai", "deepseek", "huawei".
 - "footage": a few seconds of real video (YouTube search). Say in "show" what must be visible. Ask for news footage, keynotes, factory tours, demos. Never ask for Fireship videos.
-- "meme": a reaction GIF (Giphy). Query the emotion plus the meme's name.
+- "meme": a reaction GIF with its background (Giphy), for a full-frame "clip" shot. Query the meme's own name.
+- "sticker": a moving GIF sticker that is already transparent (Giphy). Simple things and characters: "dancing alarm clock", "explosion", "buff doge", "money falling". Use as an "image" overlay.
+- "moving": a reaction GIF whose background Mascut removes, so the character moves freely over your shot. Needs one clear character. Use as an "image" overlay or a "cutout" shot. At most 3 per minute, they take long.
 - "stock": a clean photo for a general idea (Unsplash), when nothing literal exists.
 - "page": a screenshot of a real web page. Give "url" instead of "query". Only a URL you found or are certain of.
-A key may be used by several shots only if they are far apart. Give 2 "alts" for photo, cutout, footage and meme.`
+A key may be used by several shots only if they are far apart. Give 2 "alts" for photo, cutout, footage, meme, sticker and moving.`
 
 const boardRules = `Rules for the first draft. A program checks them and rejects the draft otherwise:
 - A cut every 2 to 2.5 seconds, on the word it illustrates. No shot over 4 seconds unless it builds (diagram, counter, cards, code).
@@ -39,7 +41,11 @@ const boardRules = `Rules for the first draft. A program checks them and rejects
 - Over 40 seconds: exactly one diagram, 5 to 12 seconds, for the "how it works" part, with a new item or arrow every second.
 - A name tag the first time a person is seen, never again for the same person.
 - Tweet and headline cards only quote something real, word for word, with its link in the beat's "notes". If you have no real source, use something else.
-- About one meme every 15 seconds, right after the line it reacts to.
+- Build, don't show. At least every 12 seconds one shot is a collage: "plain" (an empty black stage) or a real picture with 2 to 5 "image" overlays, each landing on the word it shows. A "plain" shot runs at most 5.5 seconds.
+- At least every 5 seconds a picture without a background: a cutout, sticker or moving character. At least every 10 seconds a GIF: meme, sticker or moving.
+- Use at least five different recipes from the collage guide in a minute. Choose memes with the meme guide.
+- "at" of every overlay is the start of the word it belongs to, copied from the word list. Never earlier than the word.
+- The words that matter are on screen, big: names, numbers, the punchline. Two to four words, never the whole sentence.
 - Stickers: 1 to 4 words, funny or a hard fact from the narration, never a repeat of the sentence. Keep them off faces and inside x 12-88, y 10-85. Name tags sit bottom left, so keep that corner free.
 - No sound effects. No captions. Never use Fireship's name, logo or title card. Nothing sexual or degrading about a real person, even if the narration jokes about it: illustrate another part of the sentence.`
 
@@ -80,11 +86,15 @@ How the shots and overlays are written:
 </schema>
 <craft>
 %s
+
+%s
+
+%s
 </craft>
 
 Answer with only one JSON object:
 {"title":"short video title","beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
-Include every beat, in order.`, web, times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, doc("plan-schema.md"), doc("shots.md"))
+Include every beat, in order.`, web, times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, doc("plan-schema.md"), doc("shots.md"), doc("collage.md"), doc("memes.md"))
 }
 
 func judgePrompt(needs []*need) string {
@@ -113,7 +123,7 @@ func revisePrompt(o Options, b *board, times, media string, issues []string, loo
 	task := "The checker rejected the draft. Fix every problem below, and change nothing else."
 	if look {
 		task = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
-Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a cutout with leftovers of its background, two shots that look alike in a row, a joke that falls flat. Add a stronger idea only where a frame is weak. If all is good, return {"beats":[],"media":[]}.`
+Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a cutout with leftovers of its background, two shots that look alike in a row, a joke that falls flat. Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character. If all is good, return {"beats":[],"media":[]}.`
 	}
 	list := ""
 	if len(issues) > 0 {
@@ -136,8 +146,9 @@ How shots and overlays are written:
 <schema>
 %s
 </schema>
+%s
 
-Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, task, list, times, boardRules, media, mediaHelp, cur, doc("plan-schema.md"))
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, task, list, times, boardRules, media, mediaHelp, cur, doc("plan-schema.md"), doc("collage.md")+"\n"+doc("memes.md"))
 }
 
 func messages(is []validate.Issue) []string {

@@ -1,10 +1,12 @@
 package draft
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
@@ -59,10 +61,32 @@ func TestAssembleUsesFoundPicturesAndReportsMissingOnes(t *testing.T) {
 	if len(b.Shots) != 1 || b.Shots[0].At != 1 || b.Shots[0].Visual.Type != "clip" || !b.Commentary {
 		t.Fatalf("shots %+v", b.Shots)
 	}
-	if len(b.Overlays) != 1 || b.Overlays[0].Dur != 0.6 {
-		t.Fatalf("overlays must end with their shot: %+v", b.Overlays)
+	if len(b.Overlays) != 1 || b.Overlays[0].At != 0.5 || b.Overlays[0].Dur != 0.5 {
+		t.Fatalf("overlays must land on their word and end with their shot: %+v", b.Overlays)
 	}
 	if d.board.Beats[0].Visual.Asset != "@jensen" {
 		t.Fatal("the storyboard itself must not change")
+	}
+}
+
+func TestVerdictAcceptsTheFileName(t *testing.T) {
+	for _, k := range []string{"this-is-fine", "this-is-fine.jpg", "@this-is-fine"} {
+		if v, ok := verdict(map[string]string{k: "A", "other.jpg": "B"}, "this-is-fine"); !ok || v != "A" {
+			t.Errorf("%q: %q %v", k, v, ok)
+		}
+	}
+	if _, ok := verdict(map[string]string{"other": "B"}, "this-is-fine"); ok {
+		t.Error("found an answer that is not there")
+	}
+}
+
+func TestFirstCutStopsBeforeTheSceneChanges(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "jump.mp4")
+	if err := run.FFmpeg("-f", "lavfi", "-i", "color=red:s=160x120:d=1", "-f", "lavfi", "-i", "color=white:s=160x120:d=2",
+		"-filter_complex", "[0][1]concat=n=2", file); err != nil {
+		t.Skip("needs ffmpeg:", err)
+	}
+	if at := firstCut(file, 2.4); at < 0.8 || at > 1 {
+		t.Fatalf("cut at %v, want just before 1", at)
 	}
 }

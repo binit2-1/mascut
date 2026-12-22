@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/plan"
 )
 
@@ -25,7 +27,8 @@ const assetsHelp = `usage:
   mascut assets clip <url|ytsearch:query> --at 12 --dur 3 [--id name]   footage via yt-dlp
   mascut assets clip <url|ytsearch:query> --sheet out.png              contact sheet to pick --at
   mascut assets shot <url> [--selector css] [--id name]                screenshot of a web page
-  mascut assets cutout <asset-id> [--id name]      remove the background (local AI model)
+  mascut assets meme <name or feeling> [--sheet out.png]               GIFs and transparent stickers on one sheet
+  mascut assets cutout <asset-id> [--id name]      remove the background, also of moving clips (local AI model)
   mascut assets key <asset-id> [--color auto|green|blue|#hex] [--id name]   chroma key
   mascut assets list [query]
   mascut assets use <id> [dir]                     copy provenance into a project's plan.json
@@ -108,6 +111,31 @@ func cmdAssets(args []string) error {
 			return err
 		}
 		fmt.Printf("added %q (%s, %s)\n  file:    %s\n  source:  %s\n  license: %s\n", e.ID, e.Kind, e.Source, lib.Path(e), e.SourceURL, e.License)
+	case "meme":
+		if len(pos) < 1 {
+			return errors.New("usage: mascut assets meme <name of the meme or feeling> [--sheet choices.png]")
+		}
+		out := *sheet
+		if out == "" {
+			out = filepath.Join(os.TempDir(), "mascut-memes.png")
+		}
+		tmp, err := os.MkdirTemp("", "mascut-memes-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		rs, err := draft.FindMemes(strings.Join(pos, " "), tmp, out, min(*n, 6))
+		if err != nil {
+			return err
+		}
+		for i, r := range rs {
+			what := "GIF"
+			if r.Clear {
+				what = "sticker, transparent"
+			}
+			fmt.Printf("%c  %-28s %-22s %s\n", 'A'+i, r.Ref(), what, truncate(r.Title, 60))
+		}
+		fmt.Printf("\nlook at %s, then: mascut assets add <ref> --id <short-name>\nremove a GIF's background with: mascut assets cutout <id>\n", out)
 	case "logo", "clip", "shot", "cutout", "key":
 		if len(pos) < 1 {
 			return fmt.Errorf("usage: see `mascut assets`")

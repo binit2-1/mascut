@@ -331,6 +331,7 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 	var bestBeats []plan.Beat
 	for round := range 4 {
 		missing := d.assemble()
+		d.lib.Resolve(d.pl) // the check counts GIFs and cutouts by their files
 		issues := append(validate.Fireship(d.pl), errorsOf(validate.Check(d.pl, validate.Defaults()))...)
 		if bestBeats == nil || len(issues)+len(missing) < len(best) {
 			best, bestBeats = issues, append([]plan.Beat{}, d.pl.Beats...)
@@ -420,6 +421,8 @@ func (d *job) assemble() []string {
 			}
 			if n := d.byAsset(v.Asset); n != nil {
 				switch {
+				case n.clear() && v.Type != "logo":
+					v.Type, v.Trim = "cutout", nil
 				case n.How == "footage" || n.How == "meme":
 					if v.Type == "image" || v.Type == "footage" && n.How == "meme" {
 						v.Type = "clip"
@@ -428,8 +431,6 @@ func (d *job) assemble() []string {
 					v.Trim = nil // the clip was cut to fit when it was fetched
 				case v.Type == "footage" || v.Type == "clip":
 					v.Type = "image"
-				case v.Type == "image" && n.How == "cutout":
-					v.Type = "cutout"
 				}
 			}
 			return ok
@@ -455,7 +456,7 @@ func (d *job) assemble() []string {
 			if o.At > length-0.35 || !resolve(&o.Asset, o.Type+" overlay") {
 				continue
 			}
-			o.At = max(0, o.At)
+			o.At = d.snap(b, o.At) // on its word
 			// An overlay belongs to the shot it was made for.
 			for i, s := range kept {
 				if end := length; o.At >= s.At-0.05 && (i+1 == len(kept) || o.At < kept[i+1].At-0.05) {

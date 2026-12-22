@@ -44,6 +44,12 @@ func (l *Library) AddResult(r Result, o AddOptions) (Entry, error) {
 		File: rel, Kind: r.Kind, Source: r.Provider, SourceURL: r.PageURL,
 		License: r.License, Author: r.Author, Fetched: today(),
 	}}
+	if r.Clear {
+		if err := l.clearGIF(&e); err != nil {
+			return Entry{}, err
+		}
+		return e, l.Put(e)
+	}
 	if len(o.Trim) == 2 && (r.Kind == "video" || r.Kind == "gif") {
 		if err := l.trim(&e, o.Trim); err != nil {
 			return Entry{}, err
@@ -138,6 +144,23 @@ func (l *Library) ytdlp(e *Entry, raw string, trim []float64) error {
 	}
 	e.File, _ = filepath.Rel(l.Dir, matches[0])
 	e.Duration = probeDuration(matches[0])
+	return nil
+}
+
+// clearGIF turns a transparent GIF into a transparent WebM, which is smaller
+// and can be shown at any time.
+func (l *Library) clearGIF(e *Entry) error {
+	src := l.Path(*e)
+	dst := strings.TrimSuffix(src, filepath.Ext(src)) + ".webm"
+	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-t", "8", "-i", src, "-an",
+		"-vf", "format=rgba,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",
+		"-b:v", "0", "-crf", "26", "-auto-alt-ref", "0", "-row-mt", "1", dst)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("convert the GIF: %v: %s", err, out)
+	}
+	_ = os.Remove(src)
+	e.File, _ = filepath.Rel(l.Dir, dst)
+	e.Kind, e.Duration = "video", probeDuration(dst)
 	return nil
 }
 

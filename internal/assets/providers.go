@@ -2,6 +2,7 @@ package assets
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,7 @@ type Result struct {
 	Kind        string // image | gif | video
 	DownloadURL string
 	Size        int64  // bytes, when the provider says
+	Clear       bool   // moving picture with a transparent background
 	ThumbURL    string // a smaller copy for choosing between results
 	PageURL     string
 	Author      string
@@ -109,7 +111,7 @@ func (c *client) getJSON(path string, q url.Values, header map[string]string, v 
 	}
 	resp, err := polite(c.http, req)
 	if err != nil {
-		return err
+		return errors.New(redact(err.Error(), c.key)) // the address can hold the key
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
@@ -457,11 +459,15 @@ type gpGIF struct {
 	Title    string `json:"title"`
 	URL      string `json:"url"`
 	Username string `json:"username"`
+	Sticker  int    `json:"is_sticker"` // 1: transparent background
 	Images   struct {
 		Original struct {
 			MP4 string `json:"mp4"`
 			URL string `json:"url"`
 		} `json:"original"`
+		Small struct {
+			URL string `json:"url"`
+		} `json:"fixed_height"`
 	} `json:"images"`
 }
 
@@ -475,11 +481,15 @@ func (g gpGIF) result() Result {
 	if dl == "" {
 		dl, kind = g.Images.Original.URL, "gif"
 	}
+	thumb := ""
+	if g.Sticker == 1 { // only the GIF keeps the transparency
+		dl, thumb, kind = g.Images.Original.URL, g.Images.Small.URL, "gif"
+	}
 	author := g.Username
 	if author == "" {
 		author = "GIPHY"
 	}
-	return Result{Provider: "giphy", ID: g.ID, Title: g.Title, Kind: kind, DownloadURL: dl,
+	return Result{Provider: "giphy", ID: g.ID, Title: g.Title, Kind: kind, DownloadURL: dl, ThumbURL: thumb, Clear: g.Sticker == 1,
 		PageURL: g.URL, Author: author, License: GiphyLicense}
 }
 
@@ -489,7 +499,14 @@ func giphySearch(c *client, q, kind string, n int) ([]Result, error) {
 		path = "/v1/stickers/search"
 	}
 	var r struct{ Data []gpGIF }
-	err := c.getJSON(path, url.Values{"api_key": {c.key}, "q": {q}, "limit": {fmt.Sprint(n)}, "rating": {"pg-13"}}, nil, &r)
+	var err error
+	// Giphy finds nothing for a phrase with one word too many: drop the last.
+	for words := strings.Fields(q); len(words) > 0; words = words[:len(words)-1] {
+		err = c.getJSON(path, url.Values{"api_key": {c.key}, "q": {strings.Join(words, " ")}, "limit": {fmt.Sprint(n)}, "rating": {"pg-13"}}, nil, &r)
+		if err != nil || len(r.Data) > 0 || len(words) < 3 {
+			break
+		}
+	}
 	var out []Result
 	for _, g := range r.Data {
 		out = append(out, g.result())
