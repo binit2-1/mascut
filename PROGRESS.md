@@ -134,4 +134,5 @@
 - Missed target: the first drag through a freshly opened 10-minute project stalls once for about 1.4 s.
 - Exported frames match the version before this work (SSIM 0.999999, ten frames of the demo).
 - Done after that: the AI chat with live thinking, account status, normal fields instead of JSON, and Create from audio (Home, chat, `mascut create`).
+- Done after that: exact word timing, voice-led preview, collages, GIF stickers, moving cutouts, `mascut assets meme`, guides `collage.md` and `memes.md`.
 - Next: the one-minute test video, and feeding what it teaches back into the rules.

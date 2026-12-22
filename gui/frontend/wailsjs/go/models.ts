@@ -361,6 +361,8 @@ export namespace plan {
 	    scale?: number;
 	    asset?: string;
 	    enter?: string;
+	    exit?: string;
+	    move?: string;
 	    color?: string;
 	    size?: number;
 	    w?: number;
@@ -389,6 +391,8 @@ export namespace plan {
 	        this.scale = source["scale"];
 	        this.asset = source["asset"];
 	        this.enter = source["enter"];
+	        this.exit = source["exit"];
+	        this.move = source["move"];
 	        this.color = source["color"];
 	        this.size = source["size"];
 	        this.w = source["w"];

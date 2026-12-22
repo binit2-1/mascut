@@ -92,3 +92,9 @@ This file records every deviation from the brief, and every default I picked wit
 | 85 | 2026-12-22 | The first draft has its own strict check (`validate.Fireship`), separate from the normal warnings. | A hand-made video may break the style on purpose; a first draft may not. |
 | 86 | 2026-12-22 | Footage comes from Wikimedia Commons first, then YouTube. When YouTube refuses, Mascut stops asking and plans without it. | YouTube refused downloads on this date; working around that is not acceptable. |
 | 87 | 2026-12-22 | Requests to Wikimedia and Openverse go one at a time, with pauses, and wait when told to. | Several at once got "too busy" and HTTP 429. |
+| 88 | 2026-12-22 | Word times come from whisper's DTW mode, 0.14 s earlier than it reports. The usual times stay as a fallback. | On the test recording the usual times were up to 0.55 s early, so text came before the voice. DTW lands within about 0.06 s of the pauses in the sound. |
+| 89 | 2026-12-22 | In the preview the picture follows the voice, and waits up to 0.6 s for it to start. | It used to run ahead and pull the voice along, which made the voice late. The wall clock still carries on alone where audio cannot play. |
+| 90 | 2026-12-22 | Collages are an empty stage (`plain`) plus ordinary overlays, not a new kind of scene. | Every piece can then be dragged, timed and animated in the editor like any other. |
+| 91 | 2026-12-22 | Moving pictures without a background: Giphy's transparent stickers, or a GIF whose background Mascut removes, up to its first scene change. | The style lives on them. After a scene change the removal falls apart. |
+| 92 | 2026-12-22 | The strict check also counts background-free pictures (1 per 5 s), GIFs (1 per 10 s) and collages (1 per 12 s). | A draft of captions passed for a video because nothing asked for these. |
+| 93 | 2026-12-22 | A draft stops when the internet is gone, and can be resumed. | A dropped connection looked like "no pictures exist". |
