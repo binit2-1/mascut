@@ -20,7 +20,7 @@ import (
 // wordsPerSecond is how fast the house style talks: about 200 words a minute.
 func wordsPerSecond(language string) float64 {
 	if language == "hi" {
-		return 2.9
+		return 3.0 // measured on two readings: 2.98 and 3.16
 	}
 	return 3.3
 }
