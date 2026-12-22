@@ -10,8 +10,7 @@
   "audio": {
     "narration": "audio/narration.wav",
     "transcript": "audio/transcript.json",
-    "music": "",                  // optional asset id; ducked under the voice automatically
-    "autoSfx": true               // whoosh on effect transitions, pop on stickers (default true)
+    "music": ""                  // optional asset id; ducked under the voice automatically
   },
   "beats": [ /* below */ ],
   "assets": { /* provenance per asset id, filled by `mascut assets use` */ }
