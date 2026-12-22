@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -47,6 +50,7 @@ type Provider struct {
 // Providers lists the licensed sources, most permissive first.
 var Providers = []*Provider{
 	{Name: "openverse", Terms: "https://openverse.org/terms (per-item Creative Commons license)", search: openverseSearch, get: openverseGet, baseURL: "https://api.openverse.org"},
+	{Name: "wikipedia", Terms: "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia (per-file license)", search: wikipediaSearch, get: wikimediaFile, baseURL: "https://en.wikipedia.org"},
 	{Name: "wikimedia", Terms: "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia (per-file license)", search: wikimediaSearch, get: wikimediaGet, baseURL: "https://commons.wikimedia.org"},
 	{Name: "pexels", EnvKey: "PEXELS_API_KEY", Terms: "https://www.pexels.com/license/ (free use; credit appreciated; no selling unaltered copies)", search: pexelsSearch, get: pexelsGet, baseURL: "https://api.pexels.com"},
 	{Name: "pixabay", EnvKey: "PIXABAY_API_KEY", Terms: "https://pixabay.com/service/license-summary/ (free use; no selling unaltered copies)", search: pixabaySearch, get: pixabayGet, baseURL: "https://pixabay.com"},
@@ -69,7 +73,7 @@ func ProviderByName(name string) (*Provider, error) {
 			return &cp, nil
 		}
 	}
-	return nil, fmt.Errorf("unknown provider %q (openverse, wikimedia, pexels, pixabay, unsplash, giphy)", name)
+	return nil, fmt.Errorf("unknown provider %q (openverse, wikipedia, wikimedia, pexels, pixabay, unsplash, giphy)", name)
 }
 
 // Search runs a query. kind is "image", "gif" or "video" ("" = provider default).
@@ -110,6 +114,9 @@ func (c *client) getJSON(path string, q url.Values, header map[string]string, v 
 		req.Header.Set(k, val)
 	}
 	resp, err := polite(c.http, req)
+	if busy := (*Busy)(nil); errors.As(err, &busy) {
+		return busy
+	}
 	if err != nil {
 		return errors.New(redact(err.Error(), c.key)) // the address can hold the key
 	}
@@ -237,16 +244,87 @@ func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
 	if kind == "video" {
 		v.Set("gsrsearch", q+" filetype:video")
 	}
-	for try := 1; ; try++ {
-		var r wmResponse
-		if err := c.getJSON("/w/api.php", v, nil, &r); err != nil {
-			return nil, err
-		}
-		if r.Error == nil || try == 4 || !strings.Contains(r.Error.Info, "busy") {
-			return r.results()
-		}
-		time.Sleep(time.Duration(3*try) * time.Second)
+	if until := busyUntil.Load(); until != nil && time.Now().Before(*until) {
+		return nil, &Busy{"the search of Wikimedia Commons", *until}
 	}
+	var r wmResponse
+	if err := c.getJSON("/w/api.php", v, nil, &r); err != nil {
+		return nil, err
+	}
+	if r.Error != nil && strings.Contains(r.Error.Info, "busy") {
+		// This lasts for minutes, so waiting for it only holds everyone up.
+		t := time.Now().Add(time.Minute)
+		busyUntil.Store(&t)
+		return nil, &Busy{"the search of Wikimedia Commons", t}
+	}
+	return r.results()
+}
+
+// busyUntil is when Wikimedia's search is worth another try.
+var busyUntil atomic.Pointer[time.Time]
+
+// wikipediaSearch finds the pictures of the article a name belongs to: quick,
+// and nearly always the right person, company or product. It does not use the
+// search machines of Wikimedia Commons, which are often too busy.
+func wikipediaSearch(c *client, q, kind string, n int) ([]Result, error) {
+	if kind == "video" || kind == "gif" {
+		return nil, nil
+	}
+	var r struct {
+		Query struct {
+			Pages map[string]struct {
+				Title     string
+				Index     int
+				PageImage string `json:"pageimage"`
+				Thumbnail struct{ Source string }
+			}
+		}
+	}
+	if err := c.getJSON("/w/api.php", url.Values{"action": {"query"}, "format": {"json"}, "redirects": {"1"}, "generator": {"prefixsearch"},
+		"gpssearch": {q}, "gpslimit": {"3"}, "prop": {"pageimages"}, "piprop": {"name|thumbnail"}, "pithumbsize": {"500"}}, nil, &r); err != nil {
+		return nil, err
+	}
+	var out []Result
+	article, first := "", math.MaxInt
+	for _, p := range r.Query.Pages {
+		if p.Index < first {
+			article, first = p.Title, p.Index
+		}
+		if p.PageImage == "" || !strings.Contains(p.Thumbnail.Source, "/commons/") || strings.HasSuffix(strings.ToLower(p.PageImage), ".svg") {
+			continue // a logo, or a file that is not free to use
+		}
+		out = append(out, Result{Provider: "wikipedia", ID: "File:" + p.PageImage, Title: p.Title + ": " + strings.ReplaceAll(p.PageImage, "_", " "),
+			Kind: "image", ThumbURL: p.Thumbnail.Source, DownloadURL: p.Thumbnail.Source, PageURL: "https://commons.wikimedia.org/wiki/File:" + url.PathEscape(p.PageImage)})
+	}
+	if article == "" {
+		return nil, nil
+	}
+	v := wikimediaParams("500") // the other pictures in the article
+	v.Set("generator", "images")
+	v.Set("titles", article)
+	v.Set("gimlimit", "30")
+	var more wmResponse
+	if err := c.getJSON("/w/api.php", v, nil, &more); err != nil {
+		return out, nil
+	}
+	rest, _ := more.results()
+	for _, m := range rest {
+		same := slices.ContainsFunc(out, func(o Result) bool {
+			return strings.ReplaceAll(o.ID, "_", " ") == strings.ReplaceAll(m.ID, "_", " ")
+		})
+		if same || len(out) >= n || m.Kind != "image" || m.Size < 30_000 || strings.HasSuffix(strings.ToLower(m.ID), ".svg") || !strings.Contains(m.DownloadURL, "/commons/") {
+			continue
+		}
+		m.Provider = "wikipedia"
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// wikimediaFile fetches a file found through Wikipedia from Commons, with its
+// author and license.
+func wikimediaFile(c *client, id string) (Result, error) {
+	return wikimediaGet(&client{base: strings.Replace(c.base, "en.wikipedia", "commons.wikimedia", 1), http: c.http}, id)
 }
 
 func wikimediaGet(c *client, id string) (Result, error) {

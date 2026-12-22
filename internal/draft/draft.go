@@ -81,11 +81,8 @@ func (d *job) step(f string, a ...any) {
 	if d.pr != nil {
 		p := project.Drafting{Step: text}
 		d.placing.Lock()
-		for _, n := range d.needs {
-			p.Need++
-			if n.Asset != "" {
-				p.Have++
-			}
+		if d.board != nil {
+			p.Have, p.Need = d.count()
 		}
 		d.placing.Unlock()
 		project.SetDrafting(d.pr.Dir, &p)

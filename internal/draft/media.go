@@ -35,6 +35,8 @@ type need struct {
 	Asset string `json:"asset,omitempty"` // library id once fetched
 	Lost  bool   `json:"lost,omitempty"`  // nobody could find it
 	tried int
+	waits int       // times a busy source was waited for
+	until time.Time // look again then
 }
 
 type candidate struct {
@@ -82,6 +84,37 @@ func each[T any](items []T, limit int, fn func(T)) {
 const batchSize = 6
 
 func (d *job) batch(ctx context.Context, needs []*need) {
+	for range 6 { // the first search words, the alternatives, and waiting for a busy source
+		var open, waiting []*need
+		var until time.Time
+		for _, n := range needs {
+			switch {
+			case n.Asset != "" || n.Lost:
+			case time.Now().Before(n.until):
+				waiting = append(waiting, n)
+				if n.until.After(until) {
+					until = n.until
+				}
+			default:
+				open = append(open, n)
+			}
+		}
+		if len(open) == 0 && len(waiting) > 0 {
+			select {
+			case <-time.After(time.Until(until)):
+			case <-ctx.Done():
+			}
+			open = waiting
+		}
+		if len(open) == 0 || ctx.Err() != nil {
+			return
+		}
+		d.attempt(ctx, open)
+	}
+}
+
+// attempt looks for each picture once. Nobody waits for another batch.
+func (d *job) attempt(ctx context.Context, needs []*need) {
 	each(needs, 3, func(n *need) { n.got = ""; d.search(ctx, n) })
 	var judge, fetch []*need
 	for _, n := range needs {
@@ -112,14 +145,9 @@ func (d *job) batch(ctx context.Context, needs []*need) {
 			n.Lost = true
 		}
 	}
-	have := 0
-	for _, n := range d.needs {
-		if n.Asset != "" {
-			have++
-		}
-	}
+	have, all := d.count()
 	d.placing.Unlock() // step counts them too
-	d.step("%d of %d pictures are in the video", have, len(d.needs))
+	d.step("Found %d of %d photos, GIFs and clips", have, all)
 	d.placing.Lock()
 	if len(d.board.Beats) > 0 {
 		d.assemble()
@@ -132,7 +160,7 @@ func (d *job) batch(ctx context.Context, needs []*need) {
 // collect finds, judges and fetches every open need. Pictures nobody could
 // find are marked lost, so the storyboard can be changed.
 func (d *job) collect(ctx context.Context) error {
-	for range 3 { // the first search words, then the alternatives
+	{
 		var open []*need
 		for _, n := range d.needs {
 			if n.Asset == "" && !n.Lost && d.wanted(n) {
@@ -151,12 +179,26 @@ func (d *job) collect(ctx context.Context) error {
 			k := min(batchSize, len(open))
 			batches, open = append(batches, open[:k]), open[k:]
 		}
-		each(batches, 3, func(b []*need) { d.batch(ctx, b) })
+		each(batches, 4, func(b []*need) { d.batch(ctx, b) })
 	}
 	for _, n := range d.needs {
 		n.Lost = n.Lost || n.Asset == ""
 	}
 	return ctx.Err()
+}
+
+// count says how many of the pictures the storyboard uses have been found.
+func (d *job) count() (have, all int) {
+	for _, n := range d.needs {
+		if !d.wanted(n) {
+			continue
+		}
+		all++
+		if n.Asset != "" {
+			have++
+		}
+	}
+	return have, all
 }
 
 // wanted reports whether the storyboard still uses a picture.
@@ -186,11 +228,24 @@ func (d *job) search(ctx context.Context, n *need) {
 		q = t[n.tried]
 	}
 	n.tried++
+	var soon time.Time // when a source that was busy can be asked again
 	fail := func(err error) {
+		if busy := (*assets.Busy)(nil); errors.As(err, &busy) && time.Until(busy.Until) < 90*time.Second && (soon.IsZero() || busy.Until.Before(soon)) {
+			soon = busy.Until
+		}
 		if err != nil {
 			d.logf("%s (%s %q): %v", n.Key, n.How, q, err)
 		}
 	}
+	defer func() {
+		// Nothing was found only because everyone was busy: the same words
+		// again a little later, at most twice.
+		if len(n.found) == 0 && n.got == "" && !soon.IsZero() && n.waits < 2 {
+			n.waits++
+			n.tried--
+			n.until = soon.Add(time.Second)
+		}
+	}()
 	switch n.How {
 	case "logo":
 		e, err := d.lib.Logo(q, assets.AddOptions{ID: d.id(n)})
@@ -224,7 +279,7 @@ func (d *job) search(ctx context.Context, n *need) {
 		case "stock":
 			from = [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
 		default:
-			from = [][2]string{{"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
+			from = [][2]string{{"wikipedia", "image"}, {"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
 		}
 		for _, f := range from {
 			p, err := assets.ProviderByName(f[0])
@@ -234,19 +289,27 @@ func (d *job) search(ctx context.Context, n *need) {
 			}
 			rs, err := p.Search(q, f[1], 8)
 			fail(err)
+			var got []*candidate
 			for _, r := range rs {
-				if len(n.found) == 6 || ctx.Err() != nil {
-					break
+				if len(n.found)+len(got) < 6 && n.gif() == (r.Kind == "video" || r.Kind == "gif") {
+					file := filepath.Join(d.work, fmt.Sprintf("%s-%d-%s-%d%s", n.Key, n.tried, f[0], len(got), r.Ext()))
+					got = append(got, &candidate{title: r.Title, file: file, res: r})
 				}
-				if n.gif() != (r.Kind == "video" || r.Kind == "gif") {
-					continue
+			}
+			each(got, 3, func(c *candidate) {
+				err := ctx.Err()
+				if err == nil {
+					err = c.res.Download(c.file)
 				}
-				file := filepath.Join(d.work, fmt.Sprintf("%s-%d-%d%s", n.Key, n.tried, len(n.found), r.Ext()))
-				if err := r.Download(file); err != nil {
+				if err != nil {
 					fail(err)
-					continue
+					c.file = ""
 				}
-				n.found = append(n.found, candidate{title: r.Title, file: file, res: r})
+			})
+			for _, c := range got {
+				if c.file != "" {
+					n.found = append(n.found, *c)
+				}
 			}
 			if len(n.found) >= 3 {
 				break
@@ -500,5 +563,5 @@ func (d *job) logf(f string, a ...any) {
 	if d.log == nil {
 		d.log, _ = os.Create(d.pr.Path(".mascut", "draft.log"))
 	}
-	fmt.Fprintf(d.log, f+"\n", a...)
+	fmt.Fprintf(d.log, time.Now().Format("15:04:05 ")+f+"\n", a...)
 }

@@ -350,7 +350,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           </h1>
           {drafting ? (
             <span className="drafting" role="status">
-              Still being made: {drafting.have} of {drafting.need} pictures are in
+              Still being made. {drafting.step}…
             </span>
           ) : (
             <span className="muted">{ed.error ? "Not saved" : "Saved"}</span>

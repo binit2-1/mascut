@@ -107,3 +107,4 @@ This file records every deviation from the brief, and every default I picked wit
 | 100 | 2026-12-22 | A video that is still being made says so, and cannot be exported. | A half-made draft was exported and looked like the final result. |
 | 101 | 2026-12-22 | One house style (`internal/skill/guide.go`) starts every AI request, followed by the skill's guides. | The chat had no style guide, so a vague prompt gave a generic answer. |
 | 102 | 2026-12-22 | A video can start from one line: Mascut writes the script and reads it with Kokoro, on this computer. | Free and private. ElevenLabs costs money, espeak sounds like a robot. |
+| 103 | 2026-12-22 | Named people, companies and products are looked up on Wikipedia first. A source that says "wait" is left alone and asked again after that time, while the others carry on. | Every search queued behind Wikimedia and Openverse refusing us. Six test photos: 15.6 s, against more than 100 s before. |
