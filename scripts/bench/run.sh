@@ -4,42 +4,63 @@
 #
 #   scripts/bench/run.sh <project-dir> [cpu-percent, default 100 = one core]
 #
+# It is sealed off from your desktop: a hidden virtual screen, no sound, its
+# own D-Bus and runtime folder, at most 4 GB of memory, and it is stopped if it
+# opens more than MAX_FILES files. (On 2026-12-22 an early version shared the
+# session D-Bus; a project with 250 clips ran it out of file handles, which
+# took the whole desktop session down.)
+#
 # WARM=1 copies the generated video previews back into <project-dir>, so later
-# runs do not measure ffmpeg. Use it for the generated heavy project only.
-# The app may use at most 4 GB, so a bad build cannot slow down the computer.
-# Your own settings and project are not touched. It runs on a hidden virtual
-# screen (KWin) and without sound, so nothing shows up on your desktop.
+# runs do not measure ffmpeg. Use it for generated projects only.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-src=$(realpath "$1"); cpu=${2:-100}
-app=${MASCUT_APP:-gui/build/bin/mascut-gui}
-work=$(mktemp -d); cp -r "$src" "$work/project"; mkdir -p "$work/config/mascut"
+src=$(realpath "$1"); cpu=${2:-100}; max_files=${MAX_FILES:-1200}
+app=$(realpath "${MASCUT_APP:-gui/build/bin/mascut-gui}")
+work=$(mktemp -d); unit="mascut-bench-$$"
+mkdir -p "$work/config/mascut" "$work/run"; chmod 700 "$work/run"
+stop() {
+  systemctl --user stop "$unit.scope" "$unit-app.scope" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap stop EXIT
+mkdir "$work/project"
+# Leave out renders and history: the test does not need them.
+(cd "$src" && tar --exclude=./renders --exclude=./build --exclude=./.mascut/history -cf - .) | tar -xf - -C "$work/project"
 printf '{"theme":"studio-dark","lastProject":"%s","recent":["%s"]}' "$work/project" "$work/project" > "$work/config/mascut/gui.json"
-unit="mascut-bench-$$"
-# The hidden screen is outside the CPU limit, like a real desktop would be.
-screen="mascut-bench-$$"
-kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --width 1600 --height 900 --socket "$screen" >"$work/kwin.log" 2>&1 &
-kwin=$!
-trap 'kill $kwin 2>/dev/null; rm -rf "$work"' EXIT
-for _ in $(seq 1 50); do [ -S "$XDG_RUNTIME_DIR/$screen" ] && break; sleep 0.1; done
-[ -S "$XDG_RUNTIME_DIR/$screen" ] || { echo "hidden screen did not start"; tail -5 "$work/kwin.log"; exit 1; }
-systemd-run --user --scope --quiet --unit="$unit" -p CPUQuota="$cpu%" -p MemoryMax=4G -p MemorySwapMax=0 \
-  env -u DISPLAY XDG_CONFIG_HOME="$work/config" MASCUT_BENCH="$work/out.json" \
-  GST_PLUGIN_FEATURE_RANK="fakeaudiosink:MAX,pulsesink:NONE,pipewiresink:NONE,alsasink:NONE" \
-  WAYLAND_DISPLAY="$screen" GDK_BACKEND=wayland "$app" >"$work/log" 2>&1 &
-peak=0
-for _ in $(seq 1 90); do
-  sleep 1
+
+cat > "$work/inner.sh" <<IN
+export XDG_RUNTIME_DIR="$work/run"
+kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --width 1600 --height 900 --socket hidden >"$work/kwin.log" 2>&1 &
+for _ in \$(seq 1 50); do [ -S "$work/run/hidden" ] && break; sleep 0.1; done
+[ -S "$work/run/hidden" ] || { echo "bench: hidden screen did not start"; tail -5 "$work/kwin.log"; exit 1; }
+export WAYLAND_DISPLAY=hidden GDK_BACKEND=wayland XDG_CONFIG_HOME="$work/config" MASCUT_BENCH="$work/out.json" GTK_A11Y=none NO_AT_BRIDGE=1
+export GST_PLUGIN_FEATURE_RANK="fakeaudiosink:MAX,pulsesink:NONE,pipewiresink:NONE,alsasink:NONE"
+# Only the app gets the CPU limit; the screen is not part of a weak PC's app.
+env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \\
+  systemd-run --user --scope --quiet --unit="$unit-app" -p CPUQuota="$cpu%" -p MemoryMax=4G -p MemorySwapMax=0 -p TasksMax=1500 \\
+  env XDG_RUNTIME_DIR="$work/run" DBUS_SESSION_BUS_ADDRESS="\$DBUS_SESSION_BUS_ADDRESS" "$app"
+IN
+systemd-run --user --scope --quiet --unit="$unit" -p MemoryMax=2G \
+  env -u DISPLAY DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/run/none" prlimit --nofile=2048 \
+  dbus-run-session -- bash "$work/inner.sh" >"$work/log" 2>&1 &
+
+peak=0; files=0; idle=0; seen=
+for _ in $(seq 1 240); do
+  sleep 0.25
   [ -s "$work/out.json" ] && break
+  cg=/sys/fs/cgroup$(systemctl --user show "$unit-app.scope" -p ControlGroup --value 2>/dev/null)
+  if [ -f "$cg/cgroup.procs" ] && [ "$cg" != /sys/fs/cgroup ]; then
+    f=0; for p in $(cat "$cg/cgroup.procs" 2>/dev/null || true); do n=$(ls "/proc/$p/fd" 2>/dev/null | wc -l || true); f=$((f + n)); done
+    [ "$f" -gt "$files" ] && files=$f
+    m=$(cat "$cg/memory.current" 2>/dev/null || echo 0); [ "$m" -gt "$peak" ] && peak=$m
+    if [ "$f" -gt "$max_files" ]; then echo "STOPPED: $f open files (limit $max_files)"; exit 1; fi
+  fi
   now=$(grep -c '^bench:' "$work/log" || true)
-  if [ "$now" != "${seen:-}" ]; then seen=$now; idle=0; else idle=$((${idle:-0} + 1)); fi
-  [ "$idle" -ge 16 ] && break # stalled
-  m=$(systemctl --user show "$unit.scope" -p MemoryCurrent --value 2>/dev/null || echo 0)
-  [[ "$m" =~ ^[0-9]+$ ]] && [ "$m" -gt "$peak" ] && peak=$m
+  if [ "$now" != "$seen" ]; then seen=$now; idle=0; else idle=$((idle + 1)); fi
+  [ "$idle" -ge 60 ] && break # stalled for 15 s
 done
-[ -s "$work/out.json" ] || { echo "no result"; grep "^bench:" "$work/log" || tail -5 "$work/log"; systemctl --user stop "$unit.scope"; exit 1; }
+[ -s "$work/out.json" ] || { echo "no result"; grep -v libva "$work/log" | tail -12; exit 1; }
 if [ -n "${WARM:-}" ]; then mkdir -p "$src/.mascut"; cp -r "$work/project/.mascut/preview" "$src/.mascut/"; fi
-sleep 1; systemctl --user stop "$unit.scope" 2>/dev/null || true
-echo "peak memory: $((peak / 1048576)) MB, cpu limit: $cpu%"
-grep "^bench:" "$work/log" | tr "\n" " "; echo
+echo "peak memory: $((peak / 1048576)) MB, most open files: $files, cpu limit: $cpu%"
+grep "^bench: page error" "$work/log" | sort | uniq -c || true
 cat "$work/out.json"; echo

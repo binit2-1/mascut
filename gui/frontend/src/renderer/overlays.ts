@@ -16,6 +16,7 @@ function spot(L: Layout, o: Overlay, i: number): [number, number] {
   if (o.x && o.y) return [o.x, o.y];
   const v = vertical(L);
   const def: Record<string, [number, number]> = {
+    text: [50, 50],
     sticker: v ? [50, 17] : [50, 16],
     emoji: v ? [76, 20] : [86, 20],
     label: v ? [30, 17] : [18, 14],
@@ -77,6 +78,40 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
         html: wrap(`stk stk-${o.style ?? "red"}`, `<span>${esc(o.text ?? "")}</span>`),
         animate: (el, tl, at) => pop(el, tl, at, rot),
       };
+    case "text": {
+      const css = [
+        `font-size:${(o.size ?? 90) * L.scale}px`,
+        `font-weight:${o.weight ?? 800}`,
+        `color:${palette[o.color ?? "white"] ?? o.color}`,
+        `text-align:${o.align ?? "center"}`,
+        `width:${o.w ? `${(o.w / 100) * L.w}px` : "max-content"}`,
+        o.outline
+          ? `-webkit-text-stroke:${Math.max(2, (o.size ?? 90) * 0.12) * L.scale}px ${palette[o.outline] ?? o.outline}`
+          : "",
+        o.fill ? `background:${palette[o.fill] ?? o.fill};padding:0.12em 0.32em;border-radius:0.12em` : "",
+      ];
+      const enter = o.enter ?? "pop";
+      return {
+        html: wrap("txt", `<span style="${esc(css.filter(Boolean).join(";"))}">${esc(o.text ?? "")}</span>`),
+        animate(el, tl, at) {
+          if (enter === "pop") return pop(el, tl, at, rot);
+          tl.set(el, { rotation: rot }, at);
+          const from: Record<string, object> = {
+            left: { x: -L.w },
+            right: { x: L.w },
+            bottom: { y: L.h },
+            fade: { opacity: 0 },
+          };
+          if (from[enter])
+            tl.fromTo(
+              el,
+              from[enter],
+              { x: 0, y: 0, opacity: 1, duration: 0.3, ease: "power3.out", immediateRender: false },
+              at,
+            );
+        },
+      };
+    }
     case "label":
       return {
         html: wrap("stk stk-yellow", `<span>${esc(o.text ?? "")}</span>`),

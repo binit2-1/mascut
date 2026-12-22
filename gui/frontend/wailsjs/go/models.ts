@@ -309,20 +309,6 @@ export namespace plan {
 	        this.at = source["at"];
 	    }
 	}
-	export class Sfx {
-	    at: number;
-	    sound: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new Sfx(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.at = source["at"];
-	        this.sound = source["sound"];
-	    }
-	}
 	export class Overlay {
 	    typeface?: string;
 	    type: string;
@@ -339,6 +325,12 @@ export namespace plan {
 	    asset?: string;
 	    enter?: string;
 	    color?: string;
+	    size?: number;
+	    w?: number;
+	    weight?: number;
+	    align?: string;
+	    outline?: string;
+	    fill?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Overlay(source);
@@ -361,6 +353,12 @@ export namespace plan {
 	        this.asset = source["asset"];
 	        this.enter = source["enter"];
 	        this.color = source["color"];
+	        this.size = source["size"];
+	        this.w = source["w"];
+	        this.weight = source["weight"];
+	        this.align = source["align"];
+	        this.outline = source["outline"];
+	        this.fill = source["fill"];
 	    }
 	}
 	export class Visual {
@@ -393,6 +391,10 @@ export namespace plan {
 	    zoom?: string;
 	    zoomAt?: number;
 	    transition?: string;
+	    dx?: number;
+	    dy?: number;
+	    scale?: number;
+	    rot?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Visual(source);
@@ -429,6 +431,10 @@ export namespace plan {
 	        this.zoom = source["zoom"];
 	        this.zoomAt = source["zoomAt"];
 	        this.transition = source["transition"];
+	        this.dx = source["dx"];
+	        this.dy = source["dy"];
+	        this.scale = source["scale"];
+	        this.rot = source["rot"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -473,7 +479,6 @@ export namespace plan {
 	    t: number;
 	    visual?: Visual;
 	    overlay?: Overlay;
-	    sfx?: Sfx;
 	    field?: string;
 	    value?: number[];
 	
@@ -490,7 +495,6 @@ export namespace plan {
 	        this.t = source["t"];
 	        this.visual = this.convertValues(source["visual"], Visual);
 	        this.overlay = this.convertValues(source["overlay"], Overlay);
-	        this.sfx = this.convertValues(source["sfx"], Sfx);
 	        this.field = source["field"];
 	        this.value = source["value"];
 	    }
@@ -533,7 +537,6 @@ export namespace plan {
 	        this.for = source["for"];
 	    }
 	}
-	
 	
 	
 

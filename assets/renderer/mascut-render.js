@@ -1,5 +1,160 @@
 var MascutRender = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/renderer/clips.ts
+	var IDLE_VIDEOS = 3;
+	var STRIPS = 16;
+	var ClipPool = class {
+		idle = [];
+		strips = /* @__PURE__ */ new Map();
+		strip(url) {
+			let img = this.strips.get(url);
+			if (img) this.strips.delete(url);
+			else {
+				img = new Image();
+				img.decoding = "async";
+				img.crossOrigin = "anonymous";
+				img.src = url;
+			}
+			this.strips.set(url, img);
+			if (this.strips.size > STRIPS) {
+				const oldest = this.strips.keys().next().value;
+				if (oldest) this.strips.delete(oldest);
+			}
+			return img;
+		}
+		take(url) {
+			const i = this.idle.findIndex((v) => v.dataset.url === url);
+			if (i >= 0) return this.idle.splice(i, 1)[0];
+			const v = document.createElement("video");
+			v.playsInline = true;
+			v.muted = true;
+			v.preload = "auto";
+			v.dataset.url = url;
+			v.src = url;
+			return v;
+		}
+		give(v) {
+			v.pause();
+			v.remove();
+			this.idle.push(v);
+			while (this.idle.length > IDLE_VIDEOS) shut(this.idle.shift());
+		}
+		close() {
+			for (const v of this.idle) shut(v);
+			this.idle = [];
+			this.strips.clear();
+		}
+	};
+	function shut(v) {
+		if (!v) return;
+		v.pause();
+		v.removeAttribute("src");
+		v.load();
+	}
+	var Clip = class {
+		pool;
+		canvas;
+		url;
+		stripUrl;
+		media;
+		t0;
+		video = null;
+		unmuted = false;
+		from;
+		shown = -1;
+		swapped = false;
+		constructor(pool, canvas, url, stripUrl, media, t0) {
+			this.pool = pool;
+			this.canvas = canvas;
+			this.url = url;
+			this.stripUrl = stripUrl;
+			this.media = media;
+			this.t0 = t0;
+			this.from = Number(canvas.dataset.from ?? 0);
+			pool.strip(stripUrl);
+		}
+		at(t) {
+			const dur = this.media.strip?.dur ?? 0;
+			const want = this.from + Math.max(0, t - this.t0);
+			return this.media.loop && dur > 0 ? want % dur : Math.min(want, Math.max(0, dur - .05));
+		}
+		paint(want) {
+			const st = this.media.strip;
+			if (!st) return;
+			const n = Math.max(0, Math.min(st.count - 1, Math.floor(want * st.fps)));
+			if (n === this.shown) return;
+			const img = this.pool.strip(this.stripUrl);
+			if (!img.complete || img.naturalWidth === 0) {
+				this.canvas.dataset.wait = "";
+				img.addEventListener("load", () => !this.swapped && this.paint(want), { once: true });
+				return;
+			}
+			delete this.canvas.dataset.wait;
+			this.shown = n;
+			const sx = n % st.cols * st.w;
+			const sy = Math.floor(n / st.cols) * st.h;
+			this.canvas.getContext("2d")?.drawImage(img, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
+		}
+		swap(toVideo) {
+			if (toVideo === this.swapped || !this.video) return;
+			this.swapped = toVideo;
+			if (toVideo) {
+				this.video.className = this.canvas.className;
+				this.video.style.cssText = this.canvas.style.cssText;
+				this.canvas.replaceWith(this.video);
+			} else this.video.replaceWith(this.canvas);
+		}
+		scrub(t) {
+			this.video?.pause();
+			this.swap(false);
+			this.paint(this.at(t));
+		}
+		settle(t) {
+			const want = this.at(t);
+			const v = this.open();
+			const ready = () => {
+				if (this.video === v && Math.abs(v.currentTime - want) < .05 && v.readyState >= 2) this.swap(true);
+			};
+			if (v.readyState >= 1) {
+				if (Math.abs(v.currentTime - want) > .01) v.currentTime = want;
+				else ready();
+			} else v.addEventListener("loadedmetadata", () => v.currentTime = want, { once: true });
+			v.addEventListener("seeked", ready, { once: true });
+			v.addEventListener("loadeddata", ready, { once: true });
+		}
+		play(t) {
+			const v = this.open();
+			const want = this.at(t);
+			if (t < this.t0) return;
+			v.muted = !this.unmuted;
+			v.volume = .6;
+			if (!this.swapped) this.paint(want);
+			if (v.readyState < 1 || v.seeking) return;
+			if (Math.abs(v.currentTime - want) > .25) v.currentTime = want;
+			else if (v.readyState >= 2) this.swap(true);
+			if (v.paused) v.play().catch(() => {});
+		}
+		prepare() {
+			if (this.video) return;
+			const v = this.open();
+			const start = this.at(this.t0);
+			const go = () => {
+				if (v.paused && Math.abs(v.currentTime - start) > .01) v.currentTime = start;
+			};
+			if (v.readyState >= 1) go();
+			else v.addEventListener("loadedmetadata", go, { once: true });
+		}
+		open() {
+			this.video ??= this.pool.take(this.url);
+			return this.video;
+		}
+		release() {
+			if (!this.video) return;
+			this.swap(false);
+			this.pool.give(this.video);
+			this.video = null;
+		}
+	};
 	// src/renderer/css.ts
 	var kebab = (k) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 	function cssFor(scope, doc, L) {
@@ -19,6 +174,8 @@ ${r} * { margin: 0; padding: 0; box-sizing: border-box; }
 ${r} .shot, ${r} .ovl { position: absolute; inset: 0; visibility: hidden; }
 ${r} .ovl { pointer-events: none; }
 ${r} .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+${r} .place { position: absolute; inset: 0; transform-origin: 50% 50%; }
+${r} .txt span { display: block; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.12; font-family: var(--font-display); paint-order: stroke fill; }
 ${r} .full { position: absolute; inset: 0; overflow: hidden; }
 ${r} .fg { position: absolute; inset: 0; width: 100%; height: 100%; }
 ${r} .fit-cover { object-fit: cover; } ${r} .fit-contain { object-fit: contain; }
@@ -305,6 +462,16 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		cream: "#faf4de",
 		white: "#ffffff"
 	};
+	var MOVABLE = /* @__PURE__ */ new Set([
+		"title",
+		"kinetic",
+		"keyword",
+		"emoji",
+		"counter",
+		"logo",
+		"code"
+	]);
+	var placeStyle = (v) => `translate(${v.dx ?? 0}%, ${v.dy ?? 0}%) rotate(${v.rot ?? 0}deg) scale(${(v.scale ?? 100) / 100})`;
 	function shotScene(c, v) {
 		const inner = visualScene(c, v);
 		const media = [
@@ -317,7 +484,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const zoom = v.zoom ?? (media && v.type !== "clip" && v.type !== "screen" ? "push" : "none");
 		const fx = transitionFx(c, v.transition ?? "cut");
 		return {
-			html: `<div class="cam">${inner.html}</div>${fx.html}`,
+			html: `<div class="cam">${MOVABLE.has(v.type) ? `<div class="place" style="transform:${placeStyle(v)}">${inner.html}</div>` : inner.html}</div>${fx.html}`,
 			animate(q, tl, qa) {
 				inner.animate(q, tl, qa);
 				const cam = q(".cam");
@@ -605,6 +772,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const m = c.doc.media[id];
 		if (!m) return "";
 		const src = esc(c.url(m.url));
+		if (m.kind === "video" && m.strip) return `<canvas class="${cls}" width="${m.strip.w}" height="${m.strip.h}" data-clip="${esc(id)}" data-from="${from}"></canvas>`;
 		if (m.kind === "video") return `<video class="${cls}" src="${src}" playsinline muted preload="auto" data-from="${from}"${m.loop ? " data-loop" : ""}></video>`;
 		return `<img class="${cls}" src="${src}" alt="" />`;
 	}
@@ -878,6 +1046,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		if (o.x && o.y) return [o.x, o.y];
 		const v = vertical(L);
 		const [x, y] = {
+			text: [50, 50],
 			sticker: v ? [50, 17] : [50, 16],
 			emoji: v ? [76, 20] : [86, 20],
 			label: v ? [30, 17] : [18, 14],
@@ -931,6 +1100,39 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				html: wrap(`stk stk-${o.style ?? "red"}`, `<span>${esc(o.text ?? "")}</span>`),
 				animate: (el, tl, at) => pop(el, tl, at, rot)
 			};
+			case "text": {
+				const css = [
+					`font-size:${(o.size ?? 90) * L.scale}px`,
+					`font-weight:${o.weight ?? 800}`,
+					`color:${palette[o.color ?? "white"] ?? o.color}`,
+					`text-align:${o.align ?? "center"}`,
+					`width:${o.w ? `${o.w / 100 * L.w}px` : "max-content"}`,
+					o.outline ? `-webkit-text-stroke:${Math.max(2, (o.size ?? 90) * .12) * L.scale}px ${palette[o.outline] ?? o.outline}` : "",
+					o.fill ? `background:${palette[o.fill] ?? o.fill};padding:0.12em 0.32em;border-radius:0.12em` : ""
+				];
+				const enter = o.enter ?? "pop";
+				return {
+					html: wrap("txt", `<span style="${esc(css.filter(Boolean).join(";"))}">${esc(o.text ?? "")}</span>`),
+					animate(el, tl, at) {
+						if (enter === "pop") return pop(el, tl, at, rot);
+						tl.set(el, { rotation: rot }, at);
+						const from = {
+							left: { x: -L.w },
+							right: { x: L.w },
+							bottom: { y: L.h },
+							fade: { opacity: 0 }
+						};
+						if (from[enter]) tl.fromTo(el, from[enter], {
+							x: 0,
+							y: 0,
+							opacity: 1,
+							duration: .3,
+							ease: "power3.out",
+							immediateRender: false
+						}, at);
+					}
+				};
+			}
 			case "label": return {
 				html: wrap("stk stk-yellow", `<span>${esc(o.text ?? "")}</span>`),
 				animate: (el, tl, at) => pop(el, tl, at, -3)
@@ -1032,7 +1234,10 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	}
 	// src/renderer/index.ts
 	var mounts = 0;
-	function mount(host, doc, opts) {
+	var AHEAD = 3;
+	var BEHIND = 2;
+	function mount(host, first, opts) {
+		let doc = first;
 		const scope = `m${++mounts}`;
 		const L = layoutFor(doc.width, doc.height);
 		const url = (u) => /^(https?:|data:|blob:|\/)/.test(u) ? u : (opts.base ?? "") + u;
@@ -1041,6 +1246,11 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		style.textContent = cssFor(scope, doc, L);
 		const root = document.createElement("div");
 		root.dataset.mr = scope;
+		const layers = {
+			shot: document.createElement("div"),
+			ovl: document.createElement("div")
+		};
+		root.append(layers.shot, layers.ovl);
 		host.append(style, root);
 		const faces = [];
 		const seen = /* @__PURE__ */ new Set();
@@ -1055,113 +1265,244 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			faces.push(face);
 			if (!exporting) face.load().catch(() => opts.onError?.(`Could not load ${f.family}.`));
 		}
+		const pool = new ClipPool();
 		const applyFont = (el, id, selectors) => {
 			if (!id || !Object.hasOwn(doc.fonts, id)) return;
 			const family = JSON.stringify(doc.fonts[id].family);
 			if (selectors) for (const child of el.querySelectorAll(selectors)) child.style.fontFamily = family;
 			else el.style.fontFamily = family;
 		};
-		const views = [];
-		const shots = [];
-		const overlays = [];
-		const build = (cls, html, start, end, fill, t0) => {
+		const build = (layer, html, start, end, fill, t0) => {
 			const el = document.createElement("div");
-			el.className = cls;
+			el.className = layer;
 			el.style.visibility = "hidden";
 			el.innerHTML = html;
-			root.append(el);
+			layers[layer].append(el);
 			const view = {
 				el,
 				start,
 				end,
 				tl: gsap.timeline({ paused: true }),
-				videos: []
+				videos: [],
+				clips: []
 			};
 			fill(view);
+			for (const c of el.querySelectorAll("canvas[data-clip]")) {
+				const m = doc.media[c.dataset.clip ?? ""];
+				if (m?.strip) view.clips.push(new Clip(pool, c, url(m.url), url(m.strip.url), m, t0));
+			}
 			for (const v of el.querySelectorAll("video")) {
-				if (!exporting) {
-					v.preload = "metadata";
-					v.addEventListener("error", () => opts.onError?.("A preview clip could not play. Check the media file and codec."));
-				}
-				if ("loop" in v.dataset) v.loop = true;
-				view.videos.push({
+				const ref = {
 					el: v,
 					t0,
 					from: Number(v.dataset.from ?? 0),
-					loop: v.loop,
-					unmuted: false
-				});
+					loop: "loop" in v.dataset || v.loop,
+					unmuted: false,
+					want: null
+				};
+				v.loop = ref.loop;
+				if (!exporting) {
+					v.preload = "auto";
+					v.addEventListener("error", () => {
+						if (v.getAttribute("src")) opts.onError?.("A preview clip could not play. Check the media file and codec.");
+					});
+					const next = () => {
+						const want = ref.want;
+						ref.want = null;
+						if (want !== null && Math.abs(v.currentTime - want) > .02) chase(ref, want);
+					};
+					v.addEventListener("seeked", next);
+					v.addEventListener("loadedmetadata", next);
+				}
+				view.videos.push(ref);
 			}
-			views.push(view);
-			(cls === "shot" ? shots : overlays).push(view);
 			return view;
 		};
-		let seed = 1;
-		doc.beats.forEach((b) => {
-			const shots = [{
-				at: 0,
-				visual: b.visual
-			}, ...b.shots ?? []];
-			shots.forEach((sh, i) => {
-				const start = b.start + sh.at;
-				const end = i + 1 < shots.length ? b.start + shots[i + 1].at : b.end;
-				const scene = shotScene({
-					doc,
-					L,
-					url,
-					dur: end - start,
-					seed: seed++
-				}, sh.visual);
-				const main = build("shot", scene.html, start, end, (v) => {
-					v.el.dataset.beat = b.id;
-					v.el.dataset.ref = `${b.id}:shot:${i}`;
-					applyFont(v.el, sh.visual.typeface, ".title, .subtitle, .kinetic, .kw, .label, pre, .lang, .cnum, .clabel, .logoname");
-					scene.animate((sel) => v.el.querySelector(sel), v.tl, (sel) => [...v.el.querySelectorAll(sel)]);
-				}, start).videos.find((r) => r.el.classList.contains("fg"));
-				if (main) main.unmuted = sh.visual.muted === false;
-			});
-			const ovs = b.overlays ?? [];
-			if (ovs.length > 0) {
-				const scene = overlaysScene({
-					doc,
+		function chase(r, want) {
+			if (r.el.seeking || r.el.readyState === 0) r.want = want;
+			else {
+				r.want = null;
+				if (Math.abs(r.el.currentTime - want) > .01) r.el.currentTime = want;
+			}
+		}
+		function specsOf(d) {
+			const shots = [];
+			const overlays = [];
+			let seed = 1;
+			const files = (ids) => ids.map((id) => id ? d.media[id] : null);
+			for (const b of d.beats) {
+				const list = [{
+					at: 0,
+					visual: b.visual
+				}, ...b.shots ?? []];
+				list.forEach((sh, i) => {
+					const start = b.start + sh.at;
+					const end = i + 1 < list.length ? b.start + list[i + 1].at : b.end;
+					const ctx = {
+						doc: d,
+						L,
+						url,
+						dur: end - start,
+						seed: seed++
+					};
+					const v = sh.visual;
+					const avatars = (v.cards ?? []).map((c) => c.avatar);
+					shots.push({
+						key: JSON.stringify([
+							b.id,
+							i,
+							start,
+							end,
+							ctx.seed,
+							v,
+							files([
+								v.asset,
+								v.bg,
+								v.vs,
+								...avatars
+							])
+						]),
+						layer: "shot",
+						start,
+						end,
+						build: () => {
+							const scene = shotScene(ctx, v);
+							const view = build("shot", scene.html, start, end, (w) => {
+								w.el.dataset.beat = b.id;
+								w.el.dataset.ref = `${b.id}:shot:${i}`;
+								applyFont(w.el, v.typeface, ".title, .subtitle, .kinetic, .kw, .label, pre, .lang, .cnum, .clabel, .logoname");
+								scene.animate((sel) => w.el.querySelector(sel), w.tl, (sel) => [...w.el.querySelectorAll(sel)]);
+							}, start);
+							const main = view.videos.find((r) => r.el.classList.contains("fg"));
+							if (main) main.unmuted = v.muted === false;
+							const clip = view.clips.find((c) => c.canvas.classList.contains("fg"));
+							if (clip) clip.unmuted = v.muted === false;
+							return view;
+						}
+					});
+				});
+				const ovs = b.overlays ?? [];
+				if (ovs.length === 0) continue;
+				const ctx = {
+					doc: d,
 					L,
 					url,
 					dur: b.end - b.start,
 					seed: seed++
-				}, ovs, b.end - b.start);
-				const view = build("ovl", scene.html, b.start, b.end, (v) => scene.animate((sel) => v.el.querySelector(sel), v.tl, (sel) => [...v.el.querySelectorAll(sel)]), b.start);
-				for (const el of view.el.querySelectorAll("[data-ov]")) {
-					const index = Number(el.getAttribute("data-ov"));
-					el.setAttribute("data-ref", `${b.id}:overlay:${index}`);
-					if (el instanceof HTMLElement) applyFont(el, ovs[index]?.typeface, "span");
-				}
-				for (const r of view.videos) {
-					const i = Number(r.el.closest("[data-ov]")?.dataset.ov ?? 0);
-					r.t0 = b.start + (ovs[i]?.at ?? 0);
-				}
-			}
-		});
-		const capLines = [];
-		if (doc.captions) {
-			const band = document.createElement("div");
-			band.className = "band";
-			for (const ln of doc.captions.lines) {
-				const el = document.createElement("div");
-				el.className = "line";
-				applyFont(el, doc.captions.style.typeface);
-				el.style.visibility = "hidden";
-				el.innerHTML = ln.words.map((w) => `<span class="w">${esc(w.text)}</span>`).join(" ");
-				band.append(el);
-				capLines.push({
-					el,
-					start: ln.start,
-					end: ln.end,
-					words: [...el.querySelectorAll(".w")],
-					times: ln.words.map((w) => [w.start, w.end])
+				};
+				overlays.push({
+					key: JSON.stringify([
+						b.id,
+						b.start,
+						b.end,
+						ctx.seed,
+						ovs,
+						files(ovs.map((o) => o.asset))
+					]),
+					layer: "ovl",
+					start: b.start,
+					end: b.end,
+					build: () => {
+						const scene = overlaysScene(ctx, ovs, b.end - b.start);
+						const view = build("ovl", scene.html, b.start, b.end, (w) => scene.animate((sel) => w.el.querySelector(sel), w.tl, (sel) => [...w.el.querySelectorAll(sel)]), b.start);
+						for (const el of view.el.querySelectorAll("[data-ov]")) {
+							const index = Number(el.getAttribute("data-ov"));
+							el.setAttribute("data-ref", `${b.id}:overlay:${index}`);
+							if (el instanceof HTMLElement) applyFont(el, ovs[index]?.typeface, "span");
+						}
+						for (const r of view.videos) {
+							const i = Number(r.el.closest("[data-ov]")?.dataset.ov ?? 0);
+							r.t0 = b.start + (ovs[i]?.at ?? 0);
+						}
+						for (const c of view.clips) {
+							const i = Number(c.canvas.closest("[data-ov]")?.dataset.ov ?? 0);
+							c.t0 = b.start + (ovs[i]?.at ?? 0);
+						}
+						return view;
+					}
 				});
 			}
-			root.append(band);
+			return {
+				shots,
+				overlays
+			};
 		}
+		let { shots, overlays } = specsOf(doc);
+		const live = /* @__PURE__ */ new Set();
+		const viewOf = (s) => {
+			if (!s.view) {
+				s.view = s.build();
+				live.add(s);
+			}
+			return s.view;
+		};
+		const drop = (s) => {
+			live.delete(s);
+			const v = s.view;
+			s.view = void 0;
+			if (!v) return;
+			v.tl.kill();
+			for (const c of v.clips) c.release();
+			for (const r of v.videos) {
+				r.want = null;
+				r.el.pause();
+				r.el.removeAttribute("src");
+				r.el.load();
+			}
+			v.el.remove();
+		};
+		const near = (list, t) => {
+			const i = indexAt(list, t);
+			return list.slice(Math.max(0, i - BEHIND), i + 1 + AHEAD);
+		};
+		let tidy = 0;
+		const warm = () => {
+			tidy = 0;
+			const keep = [...near(shots, time), ...near(overlays, time)];
+			for (const s of [...live]) if (!keep.includes(s) && !activeSpecs.includes(s)) drop(s);
+			const next = keep.find((s) => !s.view);
+			if (next) {
+				viewOf(next);
+				tidy = window.setTimeout(warm, 16);
+			} else if (playing) {
+				const i = indexAt(shots, time) + 1;
+				for (const c of shots[i]?.view?.clips ?? []) c.prepare();
+			}
+		};
+		const later = (ms) => {
+			if (exporting) return;
+			clearTimeout(tidy);
+			tidy = window.setTimeout(warm, ms);
+		};
+		let band = null;
+		let capLines = [];
+		let lineEl = null;
+		let wordEls = [];
+		const setCaptions = () => {
+			band?.remove();
+			band = lineEl = null;
+			wordEls = [];
+			activeLine = void 0;
+			activeWord = -1;
+			capLines = doc.captions?.lines ?? [];
+			if (!doc.captions) return;
+			band = document.createElement("div");
+			band.className = "band";
+			root.append(band);
+		};
+		const showLine = (ln) => {
+			lineEl?.remove();
+			lineEl = null;
+			wordEls = [];
+			if (!ln || !band || !doc.captions) return;
+			lineEl = document.createElement("div");
+			lineEl.className = "line";
+			applyFont(lineEl, doc.captions.style.typeface);
+			lineEl.style.visibility = "visible";
+			lineEl.innerHTML = ln.words.map((w) => `<span class="w">${esc(w.text)}</span>`).join(" ");
+			band.append(lineEl);
+			wordEls = [...lineEl.querySelectorAll(".w")];
+		};
 		let narration = null;
 		if (!exporting && doc.narration) {
 			narration = new Audio(url(doc.narration));
@@ -1179,24 +1520,20 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			if (music && Number.isFinite(music.duration) && music.duration > 0) music.currentTime = t % music.duration;
 		};
 		music?.addEventListener("loadedmetadata", () => seekMusic(time));
-		const sfx = exporting ? [] : (doc.sfx ?? []).map((c) => {
-			const a = new Audio(url(c.url));
-			a.preload = "auto";
-			a.volume = doc.effectsGain ?? .45;
-			return {
-				at: c.at,
-				a
-			};
-		});
 		let time = 0;
 		let playing = false;
 		let raf = 0;
 		let clock0 = 0;
-		const last = doc.duration;
-		let activeViews = [];
+		let audioTimer = 0;
+		let restTimer = 0;
+		const rest = () => {
+			if (!playing) for (const s of activeSpecs) for (const c of s.view?.clips ?? []) c.settle(time);
+		};
+		let activeSpecs = [];
 		let activeLine;
 		let activeWord = -1;
-		function at(entries, t, includeEnd = false) {
+		setCaptions();
+		function indexAt(entries, t) {
 			let lo = 0;
 			let hi = entries.length;
 			while (lo < hi) {
@@ -1204,27 +1541,38 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				if (entries[mid].start <= t) lo = mid + 1;
 				else hi = mid;
 			}
-			const entry = entries[lo - 1];
+			return lo - 1;
+		}
+		function at(entries, t, includeEnd = false) {
+			const entry = entries[indexAt(entries, t)];
+			const last = doc.duration;
 			return entry && (t < entry.end || includeEnd && entry.end === last && t === last) ? entry : void 0;
 		}
 		function draw(t) {
-			if (playing) {
-				for (const c of sfx) if (c.at > time && c.at <= t) {
-					c.a.currentTime = 0;
-					c.a.play().catch(() => {});
-				}
-			}
 			time = t;
 			const waits = [];
-			const nextViews = [at(shots, t, true), at(overlays, t, true)].filter((v) => v !== void 0);
-			for (const v of activeViews) {
-				if (nextViews.includes(v)) continue;
-				v.el.style.visibility = "hidden";
-				for (const r of v.videos) if (!r.el.paused) r.el.pause();
+			const next = [at(shots, t, true), at(overlays, t, true)].filter((v) => v !== void 0);
+			const moved = next.length !== activeSpecs.length || next.some((s) => !activeSpecs.includes(s));
+			for (const s of activeSpecs) {
+				if (next.includes(s) || !s.view) continue;
+				s.view.el.style.visibility = "hidden";
+				for (const c of s.view.clips) c.release();
+				for (const r of s.view.videos) {
+					r.want = null;
+					if (!r.el.paused) r.el.pause();
+				}
 			}
-			for (const v of nextViews) {
-				if (!activeViews.includes(v)) v.el.style.visibility = "visible";
+			for (const s of next) {
+				const fresh = !s.view;
+				const v = viewOf(s);
+				if (fresh && exporting) {
+					waits.push(...v.videos.map((r) => loaded(r.el)));
+					waits.push(...[...v.el.querySelectorAll("img")].map((im) => im.decode().catch(() => {})));
+				}
+				if (fresh || !activeSpecs.includes(s)) v.el.style.visibility = "visible";
 				v.tl.seek(t - v.start, false);
+				for (const c of v.clips) if (playing) c.play(t);
+				else c.scrub(t);
 				for (const r of v.videos) {
 					if (t < r.t0) {
 						if (!r.el.paused) r.el.pause();
@@ -1232,36 +1580,40 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					}
 					let want = r.from + (t - r.t0);
 					if (r.loop && r.el.duration > 0) want %= r.el.duration;
-					if (exporting) waits.push(seekVideo(r.el, want));
+					if (exporting) waits.push(loaded(r.el).then(() => {
+						const d = r.el.duration;
+						return seekVideo(r.el, r.loop && d > 0 ? (r.from + (t - r.t0)) % d : want);
+					}));
 					else if (playing) {
 						r.el.muted = !r.unmuted;
 						r.el.volume = .6;
 						if (r.el.paused) {
-							r.el.currentTime = want;
+							chase(r, want);
 							r.el.play().catch(() => {});
-						} else if (!r.el.seeking && Math.abs(r.el.currentTime - want) > .2) r.el.currentTime = want;
+						} else if (!r.el.seeking && Math.abs(r.el.currentTime - want) > .2) chase(r, want);
 					} else {
 						if (!r.el.paused) r.el.pause();
-						if (Math.abs(r.el.currentTime - want) > .01) r.el.currentTime = want;
+						chase(r, want);
 					}
 				}
 			}
-			activeViews = nextViews;
+			activeSpecs = next;
+			if (moved) {
+				if (exporting) {
+					for (const s of [...live]) if (!next.includes(s)) drop(s);
+				} else later(playing ? 60 : 120);
+			}
 			if (doc.captions) {
 				const line = at(capLines, t);
-				const word = line?.times.findIndex(([start, end]) => t >= start && t < end) ?? -1;
+				const word = line?.words.findIndex((w) => t >= w.start && t < w.end) ?? -1;
 				const st = doc.captions.style;
 				if (line !== activeLine || word !== activeWord) {
-					const previous = activeLine?.words[activeWord];
-					if (previous) {
-						previous.style.color = st.fill;
-						previous.style.transform = "none";
+					if (line !== activeLine) showLine(line);
+					else if (wordEls[activeWord]) {
+						wordEls[activeWord].style.color = st.fill;
+						wordEls[activeWord].style.transform = "none";
 					}
-					if (line !== activeLine) {
-						if (activeLine) activeLine.el.style.visibility = "hidden";
-						if (line) line.el.style.visibility = "visible";
-					}
-					const current = line?.words[word];
+					const current = wordEls[word];
 					if (current) {
 						current.style.color = st.active;
 						current.style.transform = `scale(${st.activeScale})`;
@@ -1289,11 +1641,13 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		function pause() {
 			playing = false;
 			cancelAnimationFrame(raf);
+			clearTimeout(restTimer);
+			restTimer = window.setTimeout(rest, 60);
 			narration?.pause();
 			music?.pause();
-			for (const c of sfx) c.a.pause();
 			player.onPlaying?.(false);
-			for (const v of views) for (const r of v.videos) r.el.pause();
+			for (const s of live) for (const c of s.view?.clips ?? []) c.video?.pause();
+			for (const s of live) for (const r of s.view?.videos ?? []) r.el.pause();
 			draw(time);
 		}
 		const player = {
@@ -1309,17 +1663,58 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			async ready() {
 				await Promise.all(faces.map((f) => f.load().catch(() => {})));
 				await document.fonts.ready;
-				const imgs = [...root.querySelectorAll("img")].map((im) => im.decode().catch(() => {}));
-				const vids = views.flatMap((v) => v.videos.map((r) => loaded(r.el)));
-				await Promise.all([...imgs, ...vids]);
+				await Promise.all(draw(time));
+			},
+			update(next) {
+				const base = (d) => JSON.stringify([
+					d.width,
+					d.height,
+					d.colors,
+					d.fonts,
+					d.captions?.style,
+					d.narration,
+					d.music,
+					!!d.captions
+				]);
+				if (exporting || base(doc) !== base(next)) return false;
+				const lines = JSON.stringify(doc.captions?.lines) !== JSON.stringify(next.captions?.lines);
+				doc = next;
+				const fresh = specsOf(doc);
+				const byKey = new Map([...fresh.shots, ...fresh.overlays].map((s) => [s.layer + s.key, s]));
+				const wasActive = activeSpecs;
+				activeSpecs = [];
+				for (const s of [...live]) {
+					const same = byKey.get(s.layer + s.key);
+					if (same && s.view) {
+						same.view = s.view;
+						live.delete(s);
+						live.add(same);
+						if (wasActive.includes(s)) activeSpecs.push(same);
+					} else drop(s);
+				}
+				({shots, overlays} = fresh);
+				if (lines) setCaptions();
+				if (narration) narration.volume = doc.narrationGain ?? 1;
+				if (music) music.volume = doc.musicGain ?? .141254;
+				draw(Math.min(time, doc.duration));
+				later(60);
+				clearTimeout(restTimer);
+				restTimer = window.setTimeout(rest, 60);
+				return true;
 			},
 			async seek(t) {
 				t = Math.max(0, Math.min(t, doc.duration));
-				if (narration) narration.currentTime = t;
-				seekMusic(t);
 				clock0 = performance.now() - t * 1e3;
-				for (const c of sfx) c.a.pause();
-				time = t;
+				if (!exporting) {
+					clearTimeout(restTimer);
+					restTimer = window.setTimeout(rest, 140);
+					clearTimeout(audioTimer);
+					audioTimer = window.setTimeout(() => {
+						if (playing) return;
+						if (narration && Math.abs(narration.currentTime - time) > .1) narration.currentTime = time;
+						seekMusic(time);
+					}, 150);
+				}
 				const waits = draw(t);
 				if (exporting) {
 					await Promise.all(waits);
@@ -1371,13 +1766,16 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			destroy() {
 				playing = false;
 				cancelAnimationFrame(raf);
-				narration?.pause();
-				music?.pause();
-				for (const c of sfx) c.a.pause();
-				for (const v of views) {
-					v.tl.kill();
-					for (const r of v.videos) r.el.pause();
+				clearTimeout(tidy);
+				clearTimeout(audioTimer);
+				clearTimeout(restTimer);
+				for (const a of [narration, music]) {
+					a?.pause();
+					a?.removeAttribute("src");
+					a?.load();
 				}
+				for (const s of [...live]) drop(s);
+				pool.close();
 				for (const f of faces) document.fonts.delete(f);
 				root.remove();
 				style.remove();

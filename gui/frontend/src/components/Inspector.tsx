@@ -1,7 +1,7 @@
 // The inspector: the selected shot, overlay, sound or beat as a form. Every
 // change is one "set" edit on plan.json (and one undo step).
 
-import { Play, Scissors, Trash } from "@phosphor-icons/react";
+import { Scissors, Trash } from "@phosphor-icons/react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,7 +34,6 @@ const VISUALS = [
   "logo",
 ];
 const OVERLAYS = ["sticker", "label", "nametag", "arrow", "pointer", "image", "emoji"];
-const SOUNDS = ["whoosh", "pop", "glitch", "ding", "click", "boom", "riser", "scratch", "typing", "cash"];
 const STICKERS = ["red", "yellow", "stamp", "comic", "pixel", "starburst", "price", "white"];
 const COLORS = ["red", "yellow", "cyan", "green", "purple", "orange", "white", "cream"];
 
@@ -199,10 +198,6 @@ export default function Inspector({
       typeOptions = OVERLAYS;
       fields = [...(overlayFields[type] ?? []), ...overlayTiming];
       break;
-    case "sfx":
-      heading = `Sound in ${selection.beat}`;
-      fields = [{ k: "sound", label: "Sound", kind: "select", options: SOUNDS }];
-      break;
     case "beat":
       heading = `Beat ${selection.beat}`;
       fields = beatFields;
@@ -236,18 +231,6 @@ export default function Inspector({
             <Scissors size={14} />
           </Button>
         )}
-        {selection.kind === "sfx" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            title="Listen"
-            aria-label="Listen"
-            onClick={() => void new Audio(`/studio/assets/sfx/${String(obj.sound)}.wav`).play()}
-          >
-            <Play size={14} />
-          </Button>
-        )}
         {selection.kind !== "beat" && (
           <Button
             type="button"
@@ -268,7 +251,6 @@ export default function Inspector({
         )}
       </div>
       {item &&
-        item.track !== "sfx" &&
         (["start", "end"] as const).map((edge) => (
           <Row label={edge === "start" ? "Start frame" : "End frame"} key={edge}>
             <Input

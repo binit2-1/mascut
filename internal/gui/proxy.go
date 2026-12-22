@@ -13,9 +13,10 @@ import (
 )
 
 type previewCache struct {
-	mu   sync.Mutex
-	jobs map[string]bool
-	slot chan struct{}
+	mu      sync.Mutex
+	jobs    map[string]bool
+	waiting int
+	slot    chan struct{}
 }
 
 // proxy queues a bounded, short-GOP preview transcode. Exports never use it.
@@ -36,26 +37,13 @@ func (s *Service) proxy(projectDir, source string) (key, file string) {
 	if cached, err := os.Stat(file); err == nil && cached.Size() > 0 {
 		return key, file
 	}
-	q := &s.proxies
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.jobs == nil {
-		q.jobs = map[string]bool{}
-		q.slot = make(chan struct{}, 2)
-	}
-	if q.jobs[file] {
-		return "", ""
-	}
-	q.jobs[file] = true
-	go func(target string) {
-		q.slot <- struct{}{}
-		defer func() { <-q.slot }()
-		if makeProxy(source, target) == nil {
-			_ = exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-				"-i", target, "-frames:v", "1", "-vf", "scale=160:-2", target+".jpg").Run()
-			s.watch.notify(projectDir)
+	s.previewJob(projectDir, file, func() error {
+		if err := makeProxy(source, file); err != nil {
+			return err
 		}
-	}(file)
+		return exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+			"-i", file, "-frames:v", "1", "-vf", "scale=160:-2", file+".jpg").Run()
+	})
 	return "", ""
 }
 

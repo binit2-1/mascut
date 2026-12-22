@@ -835,10 +835,6 @@ textarea:not([data-slot]) {
 .tl-block::after {
   right: 0;
 }
-.tl-sfx::before,
-.tl-sfx::after {
-  display: none;
-}
 .tl-block[data-selected] {
   box-shadow:
     inset 0 0 0 2px var(--highlight),
@@ -880,10 +876,6 @@ textarea:not([data-slot]) {
 }
 .tl-overlays {
   background: #c2255c;
-}
-.tl-sfx {
-  background: #e8590c;
-  cursor: grab;
 }
 .tl-wave {
   position: absolute;

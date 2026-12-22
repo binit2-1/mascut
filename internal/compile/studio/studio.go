@@ -16,7 +16,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/wrenlyte/mascut"
@@ -35,7 +34,6 @@ const DocVersion = 2
 const FPS = 30
 
 const DefaultMusicGain = 0.141254
-const DefaultEffectsGain = 0.45
 
 // Input is everything the compiler needs. ProjectDir resolves relative paths.
 type Input struct {
@@ -65,53 +63,6 @@ type Doc struct {
 	Music         string            `json:"music,omitempty"`
 	NarrationGain float64           `json:"narrationGain"`
 	MusicGain     float64           `json:"musicGain"`
-	EffectsGain   float64           `json:"effectsGain"`
-	Sfx           []Cue             `json:"sfx"`
-}
-
-// Cue is a sound effect at an absolute time. URL is the bundled file in the
-// output; the exporter mixes the same sound by name.
-type Cue struct {
-	At    float64 `json:"at"`
-	Sound string  `json:"sound"`
-	URL   string  `json:"url"`
-}
-
-// Cues lists the plan's sound effects: the ones placed by hand plus, when
-// audio.autoSfx is on, a whoosh on every effect transition (a glitch sound
-// on glitch cuts) and a pop on every sticker, name tag and image overlay.
-// Sorted by time.
-func Cues(p *plan.Plan) []Cue {
-	var out []Cue
-	for _, b := range p.Beats {
-		for _, f := range b.Sfx {
-			out = append(out, Cue{At: b.Start + f.At, Sound: f.Sound})
-		}
-		if !p.Audio.SfxOn() {
-			continue
-		}
-		for _, sh := range b.Visuals() {
-			switch sh.Visual.Transition {
-			case "", "cut":
-			case "glitch":
-				out = append(out, Cue{At: b.Start + sh.At, Sound: "glitch"})
-			default:
-				out = append(out, Cue{At: b.Start + sh.At, Sound: "whoosh"})
-			}
-		}
-		for _, o := range b.Overlays {
-			switch o.Type {
-			case "sticker", "nametag", "image", "label", "emoji":
-				out = append(out, Cue{At: b.Start + o.At, Sound: "pop"})
-			}
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].At < out[j].At })
-	for i := range out {
-		out[i].At = float64(int(out[i].At*1000+0.5)) / 1000
-		out[i].URL = "assets/sfx/" + out[i].Sound + ".wav"
-	}
-	return out
 }
 
 // Font is a family and, when it ships with the video, the file URL.
@@ -152,6 +103,19 @@ type Media struct {
 	URL  string `json:"url"`
 	Kind string `json:"kind"`           // image | video
 	Loop bool   `json:"loop,omitempty"` // a converted GIF: repeats to fill its beat
+	// Strip is set only by the editor's preview: small frames for scrubbing.
+	Strip *Strip `json:"strip,omitempty"`
+}
+
+// Strip is one picture holding a clip's frames in a grid, left to right.
+type Strip struct {
+	URL   string  `json:"url"`
+	Cols  int     `json:"cols"`
+	Count int     `json:"count"`
+	FPS   float64 `json:"fps"`
+	W     int     `json:"w"` // one frame, in pixels
+	H     int     `json:"h"`
+	Dur   float64 `json:"dur"` // the clip's length in seconds
 }
 
 // Compile builds the render document and the files that go with it.
@@ -174,7 +138,6 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		Version: DocVersion, Title: p.Title, Width: w, Height: h, FPS: FPS,
 		NarrationGain: plan.Gain(p.Audio.NarrationGain, 1),
 		MusicGain:     plan.Gain(p.Audio.MusicGain, DefaultMusicGain),
-		EffectsGain:   plan.Gain(p.Audio.EffectsGain, DefaultEffectsGain),
 		Duration:      p.Duration(), Colors: map[string]string{}, Beats: p.Beats, Media: map[string]Media{},
 	}
 	for _, k := range theme.Required {
@@ -220,15 +183,6 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		}
 		doc.Music = "assets/music" + strings.ToLower(filepath.Ext(src))
 		out.Copies[doc.Music] = src
-	}
-	doc.Sfx = Cues(p)
-	for _, c := range doc.Sfx {
-		if _, done := out.Files[c.URL]; done {
-			continue
-		}
-		if err := addEmbedded(out, "assets/sfx/"+c.Sound+".wav", c.URL); err != nil {
-			return nil, nil, err
-		}
 	}
 	if p.Captions.Enabled && len(in.Words) > 0 {
 		cs, t := in.Caption, in.Theme

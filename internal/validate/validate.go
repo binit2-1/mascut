@@ -5,7 +5,6 @@ package validate
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
@@ -65,7 +64,7 @@ var moving = map[string]bool{"clip": true, "screen": true, "footage": true, "cou
 // building visuals may hold the screen longer because something keeps arriving.
 var building = map[string]bool{"diagram": true, "counter": true, "cards": true, "code": true}
 
-var overlayTypes = map[string]bool{"sticker": true, "nametag": true, "arrow": true, "pointer": true,
+var overlayTypes = map[string]bool{"text": true, "sticker": true, "nametag": true, "arrow": true, "pointer": true,
 	"image": true, "emoji": true, "label": true}
 
 var transitions = map[string]bool{"": true, "cut": true, "glitch": true, "bulge": true, "wipe": true, "smear": true, "flash": true}
@@ -240,7 +239,7 @@ func checkVisual(add func(Level, string, string, ...any), id string, v plan.Visu
 func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Beat) {
 	for _, o := range b.Overlays {
 		if !overlayTypes[o.Type] {
-			add(Error, id, "unknown overlay type %q (sticker, nametag, arrow, pointer, image, emoji, label)", o.Type)
+			add(Error, id, "unknown overlay type %q (text, sticker, nametag, arrow, pointer, image, emoji, label)", o.Type)
 			continue
 		}
 		switch o.Type {
@@ -252,18 +251,13 @@ func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Be
 			if o.TX == 0 && o.TY == 0 {
 				add(Error, id, "arrow overlay needs a head position (tx, ty)")
 			}
-		case "sticker", "nametag", "label", "emoji":
+		case "text", "sticker", "nametag", "label", "emoji":
 			if o.Text == "" {
 				add(Error, id, "%s overlay needs text", o.Type)
 			}
 		}
 		if d := b.End - b.Start; d > 0 && o.At >= d {
 			add(Warning, id, "%s overlay at %.2fs never shows (the beat lasts %.2fs)", o.Type, o.At, d)
-		}
-	}
-	for _, f := range b.Sfx {
-		if !slices.Contains(plan.SfxSounds, f.Sound) {
-			add(Error, id, "unknown sound %q (%s)", f.Sound, strings.Join(plan.SfxSounds, ", "))
 		}
 	}
 }

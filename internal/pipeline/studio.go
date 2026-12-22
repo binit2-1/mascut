@@ -133,41 +133,12 @@ func renderStudio(ctx context.Context, pr *project.Project, pl *plan.Plan, final
 		job.Narration = pr.Abs(pl.Audio.Narration)
 	}
 	job.Clips = clipAudio(out, doc, pl)
-	sfx, err := sfxAudio(out, doc)
-	if err != nil {
-		return err
-	}
-	job.Clips = append(job.Clips, sfx...)
 	if m := pl.Audio.Music; m != "" {
 		if job.Music, err = assetFile(pr, pl, m); err != nil {
 			return fmt.Errorf("music: %w", err)
 		}
 	}
 	return run.ExportContext(ctx, job)
-}
-
-// sfxAudio writes the bundled sounds the document uses to the cache (ffmpeg
-// needs files) and places each cue on the timeline.
-func sfxAudio(out *compile.Output, doc *studio.Doc) ([]run.AudioClip, error) {
-	dir, _ := os.UserCacheDir()
-	dir = filepath.Join(dir, "mascut", "sfx")
-	var clips []run.AudioClip
-	for _, c := range doc.Sfx {
-		data := out.Files[c.URL]
-		file := filepath.Join(dir, c.Sound+".wav")
-		if st, err := os.Stat(file); err != nil || st.Size() != int64(len(data)) {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return nil, err
-			}
-			if err := os.WriteFile(file, data, 0o644); err != nil {
-				return nil, err
-			}
-		}
-		if doc.EffectsGain > 0 {
-			clips = append(clips, run.AudioClip{File: file, At: c.At, Len: 2, Volume: doc.EffectsGain})
-		}
-	}
-	return clips, nil
 }
 
 // clipAudio lists the unmuted clips whose audio goes into the mix.

@@ -9,7 +9,7 @@ export interface Word {
 
 export interface Overlay {
   typeface?: string;
-  type: "sticker" | "nametag" | "arrow" | "pointer" | "image" | "emoji" | "label";
+  type: "text" | "sticker" | "nametag" | "arrow" | "pointer" | "image" | "emoji" | "label";
   text?: string;
   at?: number;
   dur?: number;
@@ -23,6 +23,13 @@ export interface Overlay {
   asset?: string;
   enter?: string;
   color?: string;
+  // Free text: px on a 1080-wide frame, wrap width in % of the frame.
+  size?: number;
+  w?: number;
+  weight?: number;
+  align?: string;
+  outline?: string;
+  fill?: string;
 }
 
 export interface Card {
@@ -87,6 +94,11 @@ export interface Visual {
   zoom?: string;
   zoomAt?: number;
   transition?: string;
+  // Offset from the centre (% of the frame), size (%) and rotation of a text shot.
+  dx?: number;
+  dy?: number;
+  scale?: number;
+  rot?: number;
 }
 
 export interface Shot {
@@ -103,7 +115,6 @@ export interface Beat {
   visual: Visual;
   shots?: Shot[];
   overlays?: Overlay[];
-  sfx?: { at: number; sound: string }[];
 }
 
 export interface CaptionStyle {
@@ -123,6 +134,8 @@ export interface Media {
   url: string;
   kind: "image" | "video";
   loop?: boolean;
+  // Preview only: a picture with the clip's frames in a grid, for scrubbing.
+  strip?: { url: string; cols: number; count: number; fps: number; w: number; h: number; dur: number };
 }
 
 export interface Doc {
@@ -142,13 +155,11 @@ export interface Doc {
   music?: string;
   narrationGain?: number;
   musicGain?: number;
-  effectsGain?: number;
-  sfx?: { at: number; sound: string; url: string }[];
 }
 
 export interface MountOptions {
   // export: every seek waits for media and paint; audio is left to ffmpeg.
-  // preview: real-time playback with narration, unmuted clips and sound effects.
+  // preview: real-time playback with narration, and unmuted clips.
   mode: "export" | "preview";
   // Prefix for the document's relative URLs (e.g. "/studio/").
   base?: string;
@@ -161,6 +172,9 @@ export interface Player {
   readonly playing: boolean;
   // Resolves when fonts, images and video metadata are loaded.
   ready(): Promise<void>;
+  // Show a changed document, rebuilding only the scenes that differ. False
+  // means the change is too broad (size, theme, fonts, sound): mount again.
+  update(doc: Doc): boolean;
   // Draw time t. In export mode the promise resolves after media has seeked
   // and the frame has painted.
   seek(t: number): Promise<void>;

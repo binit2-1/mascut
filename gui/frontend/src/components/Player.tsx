@@ -14,7 +14,6 @@ import {
   SquaresFour,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText } from "../lib/api";
 import { type EditInput, lookup, type PPlan, type Ref, refKey } from "../lib/editor";
@@ -129,7 +128,20 @@ export default function Player({
   const [editing, setEditing] = useState<{ ref: Ref; field: string; value: string; box: Rect } | null>(null);
   const [mounted, setMounted] = useState(0);
   const L = layoutFor(doc.width, doc.height);
+  const latest = useRef(doc);
+  latest.current = doc;
+  // Bumped when a change is too broad to patch into the running preview.
+  const [build, setBuild] = useState(0);
 
+  // An edit patches the preview in place; only scenes that changed rebuild.
+  useEffect(() => {
+    const p = player.current;
+    if (!p) return;
+    if (p.update(doc)) setMounted((n) => n + 1);
+    else setBuild((n) => n + 1);
+  }, [doc]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: build asks for a fresh mount
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -139,7 +151,8 @@ export default function Player({
     void Promise.all([loadGsap(), loadMediaBase()])
       .then(async ([, base]) => {
         if (gone) return;
-        const pl = mount(el, doc, { mode: "preview", base, onError: setPreviewError });
+        const shown = latest.current;
+        const pl = mount(el, shown, { mode: "preview", base, onError: setPreviewError });
         p = pl;
         player.current = pl;
         pl.onTime = (t) => playhead.set(t);
@@ -149,7 +162,8 @@ export default function Player({
         };
         await pl.seek(playhead.time);
         if (gone) return;
-        if (wantsPlayback.current && playhead.time < doc.duration) pl.play();
+        if (latest.current !== shown && !pl.update(latest.current)) return setBuild((n) => n + 1);
+        if (wantsPlayback.current && playhead.time < latest.current.duration) pl.play();
         else {
           wantsPlayback.current = false;
           onPlaying(false);
@@ -169,7 +183,7 @@ export default function Player({
       p?.destroy();
       player.current = null;
     };
-  }, [doc, onPlaying, playhead]);
+  }, [build, onPlaying, playhead]);
 
   const seek = (time: number) => {
     pendingSeek.current = time;
@@ -203,8 +217,7 @@ export default function Player({
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const p = player.current;
-      const r =
-        selection && selection.kind !== "beat" && selection.kind !== "sfx" ? p?.box(refKey(selection)) : null;
+      const r = selection && selection.kind !== "beat" ? p?.box(refKey(selection)) : null;
       setSelBox(r ? rel(r) : null);
     });
     return () => cancelAnimationFrame(id);
@@ -575,7 +588,6 @@ export function MonitorControls({
           {tc(duration, fps)}
         </span>
       </div>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; arrow keys move the playhead */}
       <div
         ref={bar}
         className="mc-scrub"

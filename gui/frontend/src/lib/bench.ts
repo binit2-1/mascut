@@ -30,6 +30,11 @@ function stats(xs: number[]) {
 }
 
 const root = () => document.querySelector<HTMLElement>("[data-mr]");
+// Strips still waiting for their picture count as a late picture too.
+const waiting = () =>
+  [...(root()?.querySelectorAll("canvas[data-wait]") ?? [])].some(
+    (c) => getComputedStyle(c).visibility === "visible",
+  );
 const visibleVideos = () =>
   [...(root()?.querySelectorAll("video") ?? [])].filter(
     (v) => getComputedStyle(v).visibility === "visible" && v.getAttribute("src"),
@@ -73,7 +78,7 @@ async function scrub(seconds: number, sweeps: number) {
     const now = await frame();
     gaps.push(now - last);
     last = now;
-    if (visibleVideos().some((v) => v.seeking || v.readyState < 2)) {
+    if (waiting() || visibleVideos().some((v) => v.seeking || v.readyState < 2)) {
       behind++;
       since ||= now;
     } else if (since) {
@@ -84,7 +89,9 @@ async function scrub(seconds: number, sweeps: number) {
   if (since) stuck.push(last - since);
   const release = performance.now();
   point(ruler, "pointerup", view.left + 40, y);
-  await until(() => visibleVideos().every((v) => !v.seeking && v.readyState >= 2), 10000).catch(() => 0);
+  await until(() => !waiting() && visibleVideos().every((v) => !v.seeking && v.readyState >= 2), 10000).catch(
+    () => 0,
+  );
   const settle = performance.now() - release;
   const total = gaps.reduce((s, g) => s + g, 0);
   return {
@@ -109,7 +116,10 @@ async function jumps(n: number) {
     point(ruler, "pointerup", x, view.top + 8);
     await frame();
     await frame();
-    await until(() => visibleVideos().every((v) => !v.seeking && v.readyState >= 2), 5000).catch(() => 0);
+    await until(
+      () => !waiting() && visibleVideos().every((v) => !v.seeking && v.readyState >= 2),
+      5000,
+    ).catch(() => 0);
     out.push(performance.now() - t0);
     await sleep(80);
   }
@@ -128,6 +138,11 @@ async function edits(n: number) {
   point(first, "pointerdown", r.left + r.width / 2, r.top + 5);
   point(first, "pointerup", r.left + r.width / 2, r.top + 5);
   await until(block);
+  // Park the playhead on the item, so the preview has something to change.
+  const ruler = document.querySelector(".tl-ruler") as HTMLElement;
+  point(ruler, "pointerdown", r.left + r.width / 2, ruler.getBoundingClientRect().top + 8);
+  point(ruler, "pointerup", r.left + r.width / 2, ruler.getBoundingClientRect().top + 8);
+  await sleep(600);
   for (let i = 0; i < n; i++) {
     void Api.BenchStage(`edit ${i + 1}`);
     const before = block()?.style.left;
@@ -145,7 +160,10 @@ async function edits(n: number) {
     timeline.push(performance.now() - t0);
     await until(() => (root() && root() !== oldRoot) || changed, 15000);
     await frame();
-    await until(() => visibleVideos().every((v) => !v.seeking && v.readyState >= 2), 5000).catch(() => 0);
+    await until(
+      () => !waiting() && visibleVideos().every((v) => !v.seeking && v.readyState >= 2),
+      5000,
+    ).catch(() => 0);
     preview.push(performance.now() - t0);
     mo.disconnect();
     await sleep(500);

@@ -85,16 +85,15 @@ func TestEditShots(t *testing.T) {
 	}
 }
 
-func TestEditOverlaysAndSounds(t *testing.T) {
+func TestEditOverlays(t *testing.T) {
 	p := editFixture()
 	r := mustApply(t, p, Edit{Op: "move", Ref: Ref{"b1", "overlay", 0}, Start: 6})
 	if r != (Ref{"b2", "overlay", 0}) {
 		t.Fatalf("ref after move: %+v", r)
 	}
 	mustApply(t, p, Edit{Op: "trim", Ref: r, Start: 5, End: 8})
-	mustApply(t, p, Edit{Op: "move", Ref: Ref{"b1", "sfx", 0}, Start: 4.25})
-	mustApply(t, p, Edit{Op: "insert", Start: 1, Sfx: &Sfx{Sound: "whoosh"}})
-	want := "b1[0-4] title@0 footage@2 ♪whoosh@1 | b2[4-8] code@4 +wow@5/0 ♪pop@4.25"
+	// The old plan's sound stays where it was: kept in the file, never edited.
+	want := "b1[0-4] title@0 footage@2 ♪pop@0.5 | b2[4-8] code@4 +wow@5/0"
 	if got := shape(p); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
 	}
@@ -139,7 +138,7 @@ func TestRefsItemsAndBatches(t *testing.T) {
 	for _, it := range p.Items() {
 		got = append(got, fmt.Sprintf("%s@%g-%g", it.Ref, it.Start, it.End))
 	}
-	want := "b1:shot:0@0-2 b1:shot:1@2-4 b1:overlay:0@1-2 b1:sfx:0@0.5-0.5 b2:shot:0@4-8"
+	want := "b1:shot:0@0-2 b1:shot:1@2-4 b1:overlay:0@1-2 b2:shot:0@4-8"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("items\n got %s\nwant %s", strings.Join(got, " "), want)
 	}

@@ -30,18 +30,17 @@ func init() {
 
 const editHelp = `usage: mascut edit <op> ... [--dir D]
 
-Refs name a beat (b03) or an item in it: b03:shot:1, b03:overlay:0, b03:sfx:2.
+Refs name a beat (b03) or an item in it: b03:shot:1, b03:overlay:0.
 Get them from ` + "`mascut timeline`" + `. Times are seconds from the start of the video.
 
   move   <ref> --to T                 move an item so it starts at T
   trim   <ref> [--start T] [--end T]  change where an item starts or ends
   split  --at T                       cut the shot under T in two
   delete <ref> [ref ...]              remove items (a beat's only shot stays)
-  insert shot|overlay|sfx --at T [--end T] key=value ...
+  insert shot|overlay --at T [--end T] key=value ...
                                       add an item, e.g.
                                       insert overlay --at 3.2 type=sticker text="one owner" style=red
                                       insert shot --at 5 --end 6.4 type=image asset=ferris
-                                      insert sfx --at 2 sound=whoosh
   set    <ref> key=value ...          change fields; values are JSON when they parse
                                       (y=20, highlight=[2,3], muted=false), text otherwise;
                                       key=null removes the field
@@ -155,7 +154,7 @@ func cmdEdit(args []string) error {
 		}
 	case "insert":
 		if len(rest) == 0 {
-			return errors.New("insert needs shot, overlay or sfx")
+			return errors.New("insert needs shot or overlay")
 		}
 		t, err := need(*at, "at")
 		if err != nil {
@@ -174,11 +173,8 @@ func cmdEdit(args []string) error {
 		case "overlay":
 			e.Overlay = &plan.Overlay{}
 			err = strictJSON(raw, e.Overlay)
-		case "sfx":
-			e.Sfx = &plan.Sfx{}
-			err = strictJSON(raw, e.Sfx)
 		default:
-			return errors.New("insert needs shot, overlay or sfx")
+			return errors.New("insert needs shot or overlay")
 		}
 		if err != nil {
 			return fmt.Errorf("insert %s: %w", rest[0], err)
@@ -332,7 +328,7 @@ func cmdTimeline(args []string) error {
 	if *at >= 0 {
 		var keep []plan.Item
 		for _, it := range items {
-			if *at >= it.Start && (*at < it.End || it.Kind == "sfx" && *at-it.Start < 0.5) {
+			if *at >= it.Start && (*at < it.End) {
 				keep = append(keep, it)
 			}
 		}
@@ -380,9 +376,6 @@ func cmdTimeline(args []string) error {
 				label = label[:47] + "…"
 			}
 			span := fmt.Sprintf("%6.2f–%-6.2f", it.Start, it.End)
-			if it.Kind == "sfx" {
-				span = fmt.Sprintf("%6.2f       ", it.Start)
-			}
 			fmt.Printf("  %-16s %s %-8s %q\n", it.Ref, span, it.Type, label)
 		}
 	}

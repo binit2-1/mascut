@@ -91,9 +91,8 @@ func TestShotsOverlaysAndStills(t *testing.T) {
 	}
 	b.Shots = []plan.Shot{{At: 2, Visual: plan.Visual{Type: "kinetic", Text: "WOW", Transition: "glitch"}}}
 	b.Overlays = []plan.Overlay{{Type: "sticker", Text: "lol", At: 1}, {Type: "arrow", At: 3}, {Type: "nope"}}
-	b.Sfx = []plan.Sfx{{At: 1, Sound: "pop"}, {At: 2, Sound: "airhorn"}}
 	is = Check(p, Defaults())
-	for _, want := range []string{"needs a head position", `unknown overlay type "nope"`, `unknown sound "airhorn"`} {
+	for _, want := range []string{"needs a head position", `unknown overlay type "nope"`} {
 		if !has(is, Error, want) {
 			t.Errorf("missing error %q in %v", want, is)
 		}

@@ -143,6 +143,19 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string
 	}
 	for id, media := range doc.Media {
 		source := out.Copies[media.URL]
+		if media.Kind == "image" {
+			if key, file := s.photo(pr.Dir, source); file != "" {
+				media.URL = "assets/photo/" + key
+				out.Copies[media.URL] = file
+				doc.Media[id] = media
+			}
+			continue
+		}
+		if st, file := s.strip(pr.Dir, source); st != nil {
+			media.Strip = st
+			out.Copies[st.URL] = file
+			doc.Media[id] = media
+		}
 		// GIF-derived MP4s need their original frame timing. Apply proxies only
 		// to source footage and keep the original for every export.
 		if media.Kind != "video" || media.Loop {

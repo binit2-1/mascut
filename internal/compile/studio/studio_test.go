@@ -3,7 +3,6 @@ package studio
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -66,15 +65,11 @@ func TestCompile(t *testing.T) {
 			t.Errorf("asset %q from a shot or overlay was not collected", id)
 		}
 	}
-	var cues []string
-	for _, c := range doc.Sfx {
-		cues = append(cues, fmt.Sprintf("%s@%g", c.Sound, c.At))
-		if _, ok := out.Files[c.URL]; !ok {
-			t.Errorf("sound %s not shipped", c.URL)
+	// Sound effects from older plans are ignored: nothing ships, nothing plays.
+	for name := range out.Files {
+		if strings.Contains(name, "sfx") {
+			t.Errorf("sound effect shipped: %s", name)
 		}
-	}
-	if got := strings.Join(cues, " "); got != "boom@3.1 pop@3.2 pop@3.4 glitch@3.5" {
-		t.Errorf("cues: %s", got)
 	}
 	if f := doc.Fonts["pixel"]; f.Family != "Press Start 2P" || out.Files[f.URL] == nil {
 		t.Errorf("pixel font: %+v", f)

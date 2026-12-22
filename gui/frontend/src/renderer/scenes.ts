@@ -51,13 +51,23 @@ export const palette: Record<string, string> = {
   white: "#ffffff",
 };
 
+// Text shots can be moved, scaled and turned as a whole. The wrapper keeps
+// that apart from the animations on the elements inside.
+export const MOVABLE = new Set(["title", "kinetic", "keyword", "emoji", "counter", "logo", "code"]);
+export const placeStyle = (v: { dx?: number; dy?: number; scale?: number; rot?: number }) =>
+  `translate(${v.dx ?? 0}%, ${v.dy ?? 0}%) rotate(${v.rot ?? 0}deg) scale(${(v.scale ?? 100) / 100})`;
+
 export function shotScene(c: Ctx, v: Visual): Scene {
   const inner = visualScene(c, v);
   const media = ["image", "footage", "clip", "screen", "cutout"].includes(v.type);
   const zoom = v.zoom ?? (media && v.type !== "clip" && v.type !== "screen" ? "push" : "none");
   const fx = transitionFx(c, v.transition ?? "cut");
   return {
-    html: `<div class="cam">${inner.html}</div>${fx.html}`,
+    html: `<div class="cam">${
+      MOVABLE.has(v.type)
+        ? `<div class="place" style="transform:${placeStyle(v)}">${inner.html}</div>`
+        : inner.html
+    }</div>${fx.html}`,
     animate(q, tl, qa) {
       inner.animate(q, tl, qa);
       const cam = q(".cam");
@@ -324,6 +334,9 @@ export function mediaTag(c: Ctx, id: string, cls: string, from = 0): string {
   const m = c.doc.media[id];
   if (!m) return "";
   const src = esc(c.url(m.url));
+  if (m.kind === "video" && m.strip) {
+    return `<canvas class="${cls}" width="${m.strip.w}" height="${m.strip.h}" data-clip="${esc(id)}" data-from="${from}"></canvas>`;
+  }
   if (m.kind === "video")
     return `<video class="${cls}" src="${src}" playsinline muted preload="auto" data-from="${from}"${
       m.loop ? " data-loop" : ""

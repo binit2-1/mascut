@@ -65,7 +65,7 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   const [binW, setBinW] = useSize("bin", 330, 180, 640);
   const [sideW, setSideW] = useSize("side", 330, 240, 600);
   const [tlH, setTlH] = useSize("timeline2", 390, 160, 700);
-  const [hidden, setHidden] = useState<Hidden>({ overlays: false, sfx: false, voice: false });
+  const [hidden, setHidden] = useState<Hidden>({ overlays: false, voice: false });
 
   const dir = project?.dir ?? "";
   const items = useMemo(() => (ed.plan ? itemsOf(ed.plan) : []), [ed.plan]);
@@ -74,11 +74,10 @@ export default function EditorView({ project, formats, onChanged }: Props) {
   // Hidden or muted tracks change only what the preview shows and plays.
   const shown = useMemo((): Doc | null => {
     const d = ed.doc;
-    if (!d || (!hidden.overlays && !hidden.sfx && !hidden.voice)) return d;
+    if (!d || (!hidden.overlays && !hidden.voice)) return d;
     return {
       ...d,
       beats: hidden.overlays ? d.beats.map((b) => ({ ...b, overlays: [] })) : d.beats,
-      sfx: hidden.sfx ? [] : d.sfx,
       narration: hidden.voice ? undefined : d.narration,
     } as Doc;
   }, [ed.doc, hidden]);
@@ -355,16 +354,6 @@ export default function EditorView({ project, formats, onChanged }: Props) {
           >
             <Sticker size={16} /> Sticker
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!ed.doc}
-            title="Add a sound effect at the playhead"
-            onClick={() => apply({ op: "insert", start: playhead.time, sfx: { at: 0, sound: "whoosh" } })}
-          >
-            <MusicNote size={16} /> Sound
-          </Button>
           <Separator orientation="vertical" className="bar-sep" />
           <Button
             type="button"
@@ -592,7 +581,6 @@ export default function EditorView({ project, formats, onChanged }: Props) {
                   [
                     ["Narration", "narrationGain", 1],
                     ["Music", "musicGain", 0.14],
-                    ["Effects", "effectsGain", 0.45],
                   ] as const
                 ).map(([label, field, fallback]) => (
                   <Label key={field} htmlFor={`mixer-${field}`}>

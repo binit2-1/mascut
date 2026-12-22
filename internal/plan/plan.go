@@ -65,8 +65,9 @@ type Audio struct {
 	Music         string   `json:"music,omitempty"`      // optional background music asset id, ducked under the voice
 	NarrationGain *float64 `json:"narrationGain,omitempty"`
 	MusicGain     *float64 `json:"musicGain,omitempty"`
-	EffectsGain   *float64 `json:"effectsGain,omitempty"`
-	AutoSfx       *bool    `json:"autoSfx,omitempty"` // whoosh on effect cuts, pop on stickers; nil = on
+	// Sound effects were removed on 2026-12-22. These stay so older plans open.
+	EffectsGain *float64 `json:"effectsGain,omitempty"`
+	AutoSfx     *bool    `json:"autoSfx,omitempty"`
 }
 
 // Gain returns the saved linear gain, or the historical default.
@@ -77,9 +78,6 @@ func Gain(value *float64, fallback float64) float64 {
 	return max(0, min(1, *value))
 }
 
-// SfxOn reports whether automatic sound effects are on (the default).
-func (a Audio) SfxOn() bool { return a.AutoSfx == nil || *a.AutoSfx }
-
 type Beat struct {
 	ID         string    `json:"id"`
 	Text       string    `json:"text"`             // what the narrator says in this beat
@@ -89,7 +87,7 @@ type Beat struct {
 	Visual     Visual    `json:"visual"`           // what is on screen first
 	Shots      []Shot    `json:"shots,omitempty"`  // more cuts inside the beat
 	Overlays   []Overlay `json:"overlays,omitempty"`
-	Sfx        []Sfx     `json:"sfx,omitempty"`
+	Sfx        []Sfx     `json:"sfx,omitempty"`        // no longer played; kept so older plans open
 	Commentary bool      `json:"commentary,omitempty"` // narrator comments over a third-party clip
 	Notes      string    `json:"notes,omitempty"`      // free text for the human/agent, ignored by render
 }
@@ -100,14 +98,11 @@ type Shot struct {
 	Visual Visual  `json:"visual"`
 }
 
-// Sfx is a sound effect At seconds into the beat (see SfxSounds).
+// Sfx is a sound effect from an older plan. Mascut no longer plays them.
 type Sfx struct {
 	At    float64 `json:"at"`
 	Sound string  `json:"sound"`
 }
-
-// SfxSounds are the bundled sound effects.
-var SfxSounds = []string{"whoosh", "pop", "glitch", "ding", "click", "boom", "riser", "scratch", "typing", "cash"}
 
 // Visuals returns every visual of the beat with its start time (seconds
 // into the beat), in order: the main visual, then the shots.
@@ -200,6 +195,12 @@ type Visual struct {
 	Zoom       string         `json:"zoom,omitempty"`   // push | punch | out | none
 	ZoomAt     float64        `json:"zoomAt,omitempty"` // seconds into the shot, for punch
 	Transition string         `json:"transition,omitempty"`
+	// Where text shots sit: an offset from the centre in % of the frame, a
+	// size in % (100 = normal) and a rotation in degrees.
+	DX    float64 `json:"dx,omitempty"`
+	DY    float64 `json:"dy,omitempty"`
+	Scale float64 `json:"scale,omitempty"`
+	Rot   float64 `json:"rot,omitempty"`
 }
 
 // Assets lists every asset id the visual uses.
@@ -236,7 +237,7 @@ func (b Beat) Assets() []string {
 // frame (the element's centre); 0 means "the type's default place".
 type Overlay struct {
 	Typeface string  `json:"typeface,omitempty"`
-	Type     string  `json:"type"` // sticker | nametag | arrow | pointer | image | emoji | label
+	Type     string  `json:"type"` // text | sticker | nametag | arrow | pointer | image | emoji | label
 	Text     string  `json:"text,omitempty"`
 	At       float64 `json:"at,omitempty"`  // seconds into the beat
 	Dur      float64 `json:"dur,omitempty"` // seconds; 0 = until the beat ends
@@ -250,6 +251,14 @@ type Overlay struct {
 	Asset    string  `json:"asset,omitempty"`
 	Enter    string  `json:"enter,omitempty"`
 	Color    string  `json:"color,omitempty"`
+	// Free text (type "text"): size in px on a 1080-wide frame, wrap width in %
+	// of the frame (0 = one line per typed line), and its look.
+	Size    float64 `json:"size,omitempty"`
+	W       float64 `json:"w,omitempty"`
+	Weight  int     `json:"weight,omitempty"`
+	Align   string  `json:"align,omitempty"`   // left | center | right
+	Outline string  `json:"outline,omitempty"` // colour of the letter outline
+	Fill    string  `json:"fill,omitempty"`    // colour of the box behind the text
 }
 
 // Asset records where a third-party file came from. Seconds used is derived

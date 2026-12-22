@@ -1,4 +1,4 @@
-// The timeline: beats (sentences), shots, overlays, sound effects and the
+// The timeline: beats (sentences), shots, overlays and the
 // narration waveform, in absolute seconds, with Premiere's tools and keys:
 // V select, C razor, S snapping, Alt-drag duplicates, Shift-click adds to
 // the selection, = / - / \ zoom, M marker. Drag a block to move it, its
@@ -33,7 +33,7 @@ import { copyOf, type EditInput, type Item, type PPlan, type Ref, refKey, sameRe
 import { type Playhead, tc } from "../lib/playhead";
 import { mediaDragType, mediaEdit } from "./MediaBin";
 
-export type Hidden = { overlays: boolean; sfx: boolean; voice: boolean };
+export type Hidden = { overlays: boolean; voice: boolean };
 
 type Props = {
   plan: PPlan;
@@ -120,7 +120,6 @@ export default function Timeline(p: Props) {
     { id: "overlays", code: "V2", label: "Overlays", h: Math.max(ROW + 6, lanes * LANE + 8) },
     { id: "shots", code: "V1", label: "Shots", h: ROW + 12 },
     { id: "voice", code: "A1", label: "Voice", h: 52 },
-    { id: "sfx", code: "A2", label: "Sounds", h: ROW + 6 },
   ];
   const top: Record<string, number> = {};
   let y = 22; // ruler
@@ -188,10 +187,8 @@ export default function Timeline(p: Props) {
     }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     let mode: Mode = "move";
-    if (item.track !== "sfx") {
-      if (e.clientX - r.left < EDGE) mode = "start";
-      else if (r.right - e.clientX < EDGE) mode = "end";
-    }
+    if (e.clientX - r.left < EDGE) mode = "start";
+    else if (r.right - e.clientX < EDGE) mode = "end";
     capture(e);
     setDrag({ item, mode, x0: e.clientX, moved: false, start: item.start, end: item.end, copy: false });
   };
@@ -297,7 +294,7 @@ export default function Timeline(p: Props) {
         out.push([
           "Duplicate after",
           () => {
-            const c = copyOf(p.plan, it, it.track === "sfx" ? it.start + 0.5 : it.end);
+            const c = copyOf(p.plan, it, it.end);
             if (c) p.onEdit(c);
           },
         ]);
@@ -488,8 +485,7 @@ export default function Timeline(p: Props) {
         <div className="tl-body">
           <div className="tl-heads" style={{ height }}>
             {tracks.map((t) => {
-              const key =
-                t.id === "overlays" ? "overlays" : t.id === "sfx" ? "sfx" : t.id === "voice" ? "voice" : null;
+              const key = t.id === "overlays" ? "overlays" : t.id === "voice" ? "voice" : null;
               const off = key ? p.hidden[key] : false;
               return (
                 <div
@@ -642,11 +638,7 @@ export default function Timeline(p: Props) {
                     className={`tl-block tl-${it.track} t-${it.type}`}
                     data-selected={p.selected.some((r) => sameRef(r, it.ref)) || undefined}
                     data-primary={sameRef(p.selection, it.ref) || undefined}
-                    data-hidden={
-                      (it.track === "overlays" && p.hidden.overlays) ||
-                      (it.track === "sfx" && p.hidden.sfx) ||
-                      undefined
-                    }
+                    data-hidden={(it.track === "overlays" && p.hidden.overlays) || undefined}
                     onContextMenu={(e) => openMenu(e, it)}
                     style={blockStyle(it)}
                     title={`${it.type}: ${it.label}`}

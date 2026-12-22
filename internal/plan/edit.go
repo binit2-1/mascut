@@ -19,7 +19,7 @@ import (
 // Ref names one item: a shot, overlay or sound in a beat, or the beat itself.
 type Ref struct {
 	Beat  string `json:"beat"`
-	Kind  string `json:"kind"` // shot | overlay | sfx | beat
+	Kind  string `json:"kind"` // shot | overlay | beat
 	Index int    `json:"index"`
 }
 
@@ -29,7 +29,7 @@ type Ref struct {
 //	trim     Ref, Start, End          change an item's start and/or end
 //	split    T                        cut the shot under T in two
 //	delete   Ref
-//	insert   Start, End, Visual | Overlay | Sfx
+//	insert   Start, End, Visual | Overlay
 //	set      Ref, Field, Value        set one JSON field (null removes it);
 //	                                  with no Field, Value is an object of fields
 //	edge     Ref (beat), Start        move the boundary at the beat's start; locks both beats
@@ -43,7 +43,6 @@ type Edit struct {
 	T       float64         `json:"t"`
 	Visual  *Visual         `json:"visual,omitempty"`
 	Overlay *Overlay        `json:"overlay,omitempty"`
-	Sfx     *Sfx            `json:"sfx,omitempty"`
 	Field   string          `json:"field,omitempty"`
 	Value   json.RawMessage `json:"value,omitempty"`
 }
@@ -102,7 +101,7 @@ func (r Ref) String() string {
 	return fmt.Sprintf("%s:%s:%d", r.Beat, r.Kind, r.Index)
 }
 
-// ParseRef reads "b03", "b03:shot:2", "b03:overlay:0" or "b03:sfx:1".
+// ParseRef reads "b03", "b03:shot:2", or "b03:overlay:0".
 func ParseRef(s string) (Ref, error) {
 	parts := strings.Split(strings.TrimSpace(s), ":")
 	switch len(parts) {
@@ -113,9 +112,9 @@ func ParseRef(s string) (Ref, error) {
 		return Ref{Beat: parts[0], Kind: "beat"}, nil
 	case 3:
 		switch parts[1] {
-		case "shot", "overlay", "sfx":
+		case "shot", "overlay":
 		default:
-			return Ref{}, fmt.Errorf("ref %q: kind must be shot, overlay or sfx", s)
+			return Ref{}, fmt.Errorf("ref %q: kind must be shot or overlay", s)
 		}
 		i, err := strconv.Atoi(parts[2])
 		if err != nil || i < 0 {
@@ -137,7 +136,7 @@ type Item struct {
 	Asset string  `json:"asset,omitempty"`
 }
 
-// Items lists every shot, overlay and sound effect in time order per kind,
+// Items lists every shot and overlay in time order per kind,
 // the same blocks the editor's timeline shows.
 func (p *Plan) Items() []Item {
 	var out []Item
@@ -160,10 +159,6 @@ func (p *Plan) Items() []Item {
 			}
 			out = append(out, Item{Ref: Ref{b.ID, "overlay", i}.String(), Kind: "overlay", Type: o.Type,
 				Start: round3(start), End: round3(end), Label: o.Text, Asset: o.Asset})
-		}
-		for i, x := range b.Sfx {
-			out = append(out, Item{Ref: Ref{b.ID, "sfx", i}.String(), Kind: "sfx", Type: "sfx",
-				Start: round3(b.Start + x.At), End: round3(b.Start + x.At), Label: x.Sound})
 		}
 	}
 	return out
@@ -245,8 +240,6 @@ func (p *Plan) mix(e Edit) error {
 		gain = &p.Audio.NarrationGain
 	case "musicGain":
 		gain = &p.Audio.MusicGain
-	case "effectsGain":
-		gain = &p.Audio.EffectsGain
 	default:
 		return fmt.Errorf("unknown audio control %q", e.Field)
 	}
@@ -413,14 +406,6 @@ func (p *Plan) move(r Ref, start float64) (Ref, error) {
 		b.Overlays = append(b.Overlays[:r.Index], b.Overlays[r.Index+1:]...)
 		ti, _ := p.beatAt(start)
 		return p.putOverlay(ti, start, o), nil
-	case "sfx":
-		if r.Index < 0 || r.Index >= len(b.Sfx) {
-			return r, fmt.Errorf("no sound %d in %s", r.Index, b.ID)
-		}
-		s := b.Sfx[r.Index]
-		b.Sfx = append(b.Sfx[:r.Index], b.Sfx[r.Index+1:]...)
-		ti, _ := p.beatAt(start)
-		return p.putSfx(ti, start, s), nil
 	}
 	return r, fmt.Errorf("can't move a %s", r.Kind)
 }
@@ -440,19 +425,6 @@ func (p *Plan) putOverlay(bi int, start float64, o Overlay) Ref {
 		}
 	}
 	return Ref{b.ID, "overlay", 0}
-}
-
-func (p *Plan) putSfx(bi int, start float64, s Sfx) Ref {
-	b := &p.Beats[bi]
-	s.At = round3(clamp(start, b.Start, b.End) - b.Start)
-	b.Sfx = append(b.Sfx, s)
-	sort.SliceStable(b.Sfx, func(i, j int) bool { return b.Sfx[i].At < b.Sfx[j].At })
-	for i := range b.Sfx {
-		if b.Sfx[i] == s {
-			return Ref{b.ID, "sfx", i}
-		}
-	}
-	return Ref{b.ID, "sfx", 0}
 }
 
 func (p *Plan) trim(r Ref, start, end float64) (Ref, error) {
@@ -563,11 +535,6 @@ func (p *Plan) remove(r Ref) error {
 			return fmt.Errorf("no overlay %d in %s", r.Index, b.ID)
 		}
 		b.Overlays = append(b.Overlays[:r.Index], b.Overlays[r.Index+1:]...)
-	case "sfx":
-		if r.Index < 0 || r.Index >= len(b.Sfx) {
-			return fmt.Errorf("no sound %d in %s", r.Index, b.ID)
-		}
-		b.Sfx = append(b.Sfx[:r.Index], b.Sfx[r.Index+1:]...)
 	default:
 		return fmt.Errorf("can't delete a %s here", r.Kind)
 	}
@@ -593,10 +560,8 @@ func (p *Plan) insert(e Edit) (Ref, error) {
 			o.Dur = e.End - e.Start
 		}
 		return p.putOverlay(bi, e.Start, o), nil
-	case e.Sfx != nil:
-		return p.putSfx(bi, e.Start, *e.Sfx), nil
 	}
-	return Ref{}, fmt.Errorf("insert needs a visual, overlay or sound")
+	return Ref{}, fmt.Errorf("insert needs a visual or an overlay")
 }
 
 // edge moves the boundary between beat id and the beat before it to t, and
@@ -711,10 +676,6 @@ func (p *Plan) set(r Ref, field string, value json.RawMessage) error {
 		if r.Index < len(b.Overlays) {
 			target = &b.Overlays[r.Index]
 		}
-	case "sfx":
-		if r.Index < len(b.Sfx) {
-			target = &b.Sfx[r.Index]
-		}
 	}
 	if target == nil {
 		return fmt.Errorf("no %s %d in %s", r.Kind, r.Index, b.ID)
@@ -756,12 +717,6 @@ func (p *Plan) set(r Ref, field string, value json.RawMessage) error {
 			return fieldErr(field, err)
 		}
 		*t = no
-	case *Sfx:
-		var ns Sfx
-		if err := strictDecode(raw, &ns); err != nil {
-			return fieldErr(field, err)
-		}
-		*t = ns
 	}
 	return nil
 }
