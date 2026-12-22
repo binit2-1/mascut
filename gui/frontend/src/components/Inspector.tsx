@@ -2,21 +2,16 @@
 // change is one "set" edit on plan.json (and one undo step).
 
 import { Scissors, TextAlignCenter, TextAlignLeft, TextAlignRight, Trash } from "@phosphor-icons/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
+import { typeNames } from "../lib/describe";
 import { type EditInput, type Item, lookup, type PPlan, type Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import { palette } from "../renderer/scenes";
+import { type Field, FieldInput, Row } from "./Fields";
 import FontPicker from "./FontPicker";
-
-type Field =
-  | { k: string; label: string; kind: "text" | "area" | "number" | "bool" | "json" | "asset" }
-  | { k: string; label: string; kind: "select"; options: string[] };
 
 const VISUALS = [
   "title",
@@ -53,6 +48,99 @@ const media: Field[] = [
   { k: "fit", label: "Fit", kind: "select", options: ["", "cover", "contain"] },
 ];
 
+const at: Field = { k: "at", label: "Appears at (s)", kind: "number" };
+const cardList: Field = {
+  k: "cards",
+  label: "Cards",
+  kind: "list",
+  one: "Card",
+  name: (c) => String(c.title || c.text || c.name || ""),
+  blank: (list) => ({ style: "headline", title: "New card", at: list.length * 0.8 }),
+  fields: (c) => [
+    {
+      k: "style",
+      label: "Looks like",
+      kind: "select",
+      options: ["headline", "tweet", "doc"],
+      names: { headline: "News headline", tweet: "Post", doc: "Document" },
+    },
+    ...((c.style === "tweet"
+      ? [
+          { k: "name", label: "Name", kind: "text" },
+          { k: "handle", label: "Handle", kind: "text" },
+          { k: "avatar", label: "Photo", kind: "asset" },
+          { k: "text", label: "Post", kind: "area" },
+          { k: "stats", label: "Show likes and reposts", kind: "bool" },
+        ]
+      : [
+          ...(c.style === "headline" ? [{ k: "outlet", label: "Newspaper", kind: "text" }] : []),
+          { k: "title", label: "Title", kind: "area" },
+          { k: "text", label: "Text", kind: "area" },
+        ]) as Field[]),
+    { k: "mark", label: "Highlighted words (one per line)", kind: "phrases" },
+    at,
+  ],
+};
+const boxList: Field = {
+  k: "items",
+  label: "Boxes",
+  kind: "list",
+  one: "Box",
+  name: (b) => String(b.text || b.id || ""),
+  blank: (list) => {
+    const ids = new Set(list.map((b) => b.id));
+    let n = list.length + 1;
+    while (ids.has(`box${n}`)) n++;
+    return {
+      id: `box${n}`,
+      kind: "box",
+      text: "New box",
+      x: 50,
+      y: 50,
+      w: 20,
+      h: 20,
+      color: "cyan",
+      at: list.length,
+    };
+  },
+  fields: () => [
+    { k: "text", label: "Text", kind: "text" },
+    {
+      k: "kind",
+      label: "Shape",
+      kind: "select",
+      options: ["box", "grid", "label"],
+      names: { box: "Box", grid: "Grid of cells", label: "Only text" },
+    },
+    { k: "color", label: "Colour", kind: "select", options: COLORS },
+    { k: "x", label: "Across (%)", kind: "number" },
+    { k: "y", label: "Down (%)", kind: "number" },
+    { k: "w", label: "Width (%)", kind: "number" },
+    { k: "h", label: "Height (%)", kind: "number" },
+    at,
+  ],
+};
+// Arrows join boxes, so their choices are the boxes there are.
+function arrowList(boxes: { id?: string; text?: string }[]): Field {
+  const options = boxes.map((b) => b.id ?? "").filter(Boolean);
+  const names = Object.fromEntries(boxes.map((b) => [b.id ?? "", b.text || b.id || ""]));
+  return {
+    k: "arrows",
+    label: "Arrows",
+    kind: "list",
+    one: "Arrow",
+    name: (a) => `${names[String(a.from)] ?? a.from} → ${names[String(a.to)] ?? a.to}`,
+    blank: (list) =>
+      options.length < 2 ? null : { from: options.at(-2), to: options.at(-1), at: list.length + 1 },
+    fields: () => [
+      { k: "from", label: "From", kind: "select", options, names },
+      { k: "to", label: "To", kind: "select", options, names },
+      { k: "color", label: "Colour", kind: "select", options: COLORS },
+      at,
+    ],
+  };
+}
+
 const visualFields: Record<string, Field[]> = {
   title: [
     { k: "text", label: "Title", kind: "text" },
@@ -73,32 +161,28 @@ const visualFields: Record<string, Field[]> = {
   code: [
     { k: "code", label: "Code", kind: "area" },
     { k: "lang", label: "Language", kind: "text" },
-    { k: "highlight", label: "Highlight lines", kind: "json" },
+    { k: "highlight", label: "Highlight lines (2, 4-6)", kind: "lines" },
     { k: "reveal", label: "Reveal", kind: "select", options: ["", "lines", "all"] },
   ],
   image: media,
   footage: [
     ...media,
-    { k: "trim", label: "Trim [from, to]", kind: "json" },
+    { k: "trim", label: "Part used", kind: "trim" },
     { k: "muted", label: "Muted", kind: "bool" },
   ],
   clip: [
     ...media,
-    { k: "trim", label: "Trim [from, to]", kind: "json" },
+    { k: "trim", label: "Part used", kind: "trim" },
     { k: "muted", label: "Muted", kind: "bool" },
   ],
-  screen: [...media, { k: "trim", label: "Trim [from, to]", kind: "json" }],
+  screen: [...media, { k: "trim", label: "Part used", kind: "trim" }],
   cutout: [
     { k: "asset", label: "Cutout", kind: "asset" },
     { k: "bg", label: "Background", kind: "asset" },
     { k: "enter", label: "Enters from", kind: "select", options: ["bottom", "left", "right", "pop"] },
   ],
-  cards: [{ k: "cards", label: "Cards", kind: "json" }],
-  diagram: [
-    { k: "title", label: "Title", kind: "text" },
-    { k: "items", label: "Boxes", kind: "json" },
-    { k: "arrows", label: "Arrows", kind: "json" },
-  ],
+  cards: [cardList],
+  diagram: [{ k: "title", label: "Title", kind: "text" }, boxList],
   counter: [
     { k: "from", label: "From", kind: "number" },
     { k: "to", label: "To", kind: "number" },
@@ -175,6 +259,11 @@ const beatFields: Field[] = [
   { k: "notes", label: "Notes", kind: "area" },
 ];
 
+const titled = (type: string) => {
+  const name = typeNames[type] ?? type;
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
 type Props = {
   plan: PPlan;
   selection: Ref | null;
@@ -212,23 +301,23 @@ export default function Inspector({
   const isText = selection.kind === "overlay" && type === "text";
   switch (selection.kind) {
     case "shot":
-      heading = `Shot ${selection.index + 1} in ${selection.beat}`;
+      heading = titled(type);
       typeOptions = VISUALS;
       fields = visualFields[type] ?? [];
+      if (type === "diagram") fields = [...fields, arrowList((obj.items as { id?: string }[]) ?? [])];
       if (TEXT_SHOTS.includes(type)) fields = [...fields, { k: "scale", label: "Size (%)", kind: "number" }];
       more = motion;
       break;
     case "overlay":
-      heading = `Overlay in ${selection.beat}`;
+      heading = titled(type);
       typeOptions = OVERLAYS;
-      if (isText) heading = "Text";
       fields = (overlayFields[type] ?? []).filter((f) => !place.includes(f));
       more = isText
         ? [...textMore, ...overlayTiming]
         : [...(overlayFields[type] ?? []).filter((f) => place.includes(f)), ...overlayTiming];
       break;
     case "beat":
-      heading = `Beat ${selection.beat}`;
+      heading = "Sentence";
       fields = beatFields;
       break;
     case "marker":
@@ -483,135 +572,4 @@ function Colour({
       <input ref={picker} type="color" aria-label="Pick a colour" defaultValue={hex || "#000000"} />
     </span>
   );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <Label className="insp-row">
-      <span>{label}</span>
-      {children}
-    </Label>
-  );
-}
-
-// FieldInput keeps a local draft and commits on blur / Enter (text) or on
-// change (select, checkbox), so typing does not flood plan.json with saves.
-function FieldInput({
-  f,
-  value,
-  assets,
-  onSet,
-}: {
-  f: Field;
-  value: unknown;
-  assets: string[];
-  onSet: (v: unknown) => void;
-}) {
-  const shown =
-    f.kind === "json"
-      ? value === undefined
-        ? ""
-        : JSON.stringify(value)
-      : value === undefined || value === null
-        ? ""
-        : String(value);
-  const [draft, setDraft] = useState(shown);
-  const [bad, setBad] = useState(false);
-  useEffect(() => setDraft(shown), [shown]);
-
-  const commit = () => {
-    if (draft === shown) return;
-    if (f.kind === "number") {
-      onSet(draft.trim() === "" ? null : Number(draft));
-      return;
-    }
-    if (f.kind === "json") {
-      if (draft.trim() === "") return onSet(null);
-      try {
-        onSet(JSON.parse(draft));
-        setBad(false);
-      } catch {
-        setBad(true);
-      }
-      return;
-    }
-    onSet(draft === "" ? null : draft);
-  };
-  const keys = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && f.kind !== "area" && f.kind !== "json") (e.target as HTMLElement).blur();
-    if (e.key === "Escape") setDraft(shown);
-  };
-
-  const id = useId();
-  switch (f.kind) {
-    case "bool":
-      return (
-        <Label className="insp-row insp-check" htmlFor={id}>
-          <Checkbox
-            id={id}
-            checked={value === true}
-            aria-label={f.label}
-            onCheckedChange={(checked) => onSet(checked ? true : null)}
-          />
-          <span>{f.label}</span>
-        </Label>
-      );
-    case "select":
-      return (
-        <Row label={f.label}>
-          <NativeSelect value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
-            {!f.options.includes(shown) && (
-              <NativeSelectOption value={shown}>{shown || "(default)"}</NativeSelectOption>
-            )}
-            {f.options.map((o) => (
-              <NativeSelectOption key={o} value={o}>
-                {o || "(default)"}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Row>
-      );
-    case "asset":
-      return (
-        <Row label={f.label}>
-          <NativeSelect value={shown} onChange={(e) => onSet(e.target.value === "" ? null : e.target.value)}>
-            <NativeSelectOption value="">(none)</NativeSelectOption>
-            {!assets.includes(shown) && shown && (
-              <NativeSelectOption value={shown}>{shown} (missing)</NativeSelectOption>
-            )}
-            {assets.map((a) => (
-              <NativeSelectOption key={a}>{a}</NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Row>
-      );
-    case "area":
-    case "json":
-      return (
-        <Row label={f.label}>
-          <Textarea
-            className={bad ? "bad" : undefined}
-            rows={f.kind === "json" ? 4 : 3}
-            spellCheck={f.kind !== "json"}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={keys}
-          />
-        </Row>
-      );
-    default:
-      return (
-        <Row label={f.label}>
-          <Input
-            type={f.kind === "number" ? "number" : "text"}
-            step="any"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={keys}
-          />
-        </Row>
-      );
-  }
 }

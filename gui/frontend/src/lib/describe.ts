@@ -2,7 +2,7 @@
 import type { plan } from "./api";
 import type { PPlan } from "./editor";
 
-const names: Record<string, string> = {
+export const typeNames: Record<string, string> = {
   kinetic: "big text",
   keyword: "keyword",
   title: "title",
@@ -27,7 +27,7 @@ const names: Record<string, string> = {
 
 const quote = (s?: string) => (s ? ` “${s.length > 40 ? `${s.slice(0, 39)}…` : s}”` : "");
 const thing = (v?: { type?: string; text?: string; asset?: string }) =>
-  `${names[v?.type ?? ""] ?? "item"}${quote(v?.text || v?.asset)}`;
+  `${typeNames[v?.type ?? ""] ?? "item"}${quote(v?.text || v?.asset)}`;
 
 /** The item an edit is about, looked up in the plan as it is now. */
 function target(p: PPlan | null, e: plan.Edit): string {
