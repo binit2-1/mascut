@@ -21,7 +21,10 @@ ${r} { ${vars}
   --font-condensed: ${fam("condensed", "Impact, sans-serif")}; --font-comic: ${fam("comic", "Impact, sans-serif")};
   --font-comic2: ${fam("comic2", "Impact, sans-serif")}; --font-pixel: ${fam("pixel", "monospace")};
   position: relative; overflow: hidden; width: ${L.w}px; height: ${L.h}px; color: var(--fg); font-family: var(--font-body);
-  background: radial-gradient(ellipse at 50% 30%, var(--surface) 0%, var(--bg) 62%); }
+  --stage: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 2px, transparent 2px ${px(90)}),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 2px, transparent 2px ${px(90)}),
+    radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--accent2) 30%, var(--surface)) 0%, color-mix(in srgb, var(--accent2) 9%, var(--bg)) 78%);
+  background: var(--stage); }
 ${r} * { margin: 0; padding: 0; box-sizing: border-box; }
 ${r} .shot, ${r} .ovl { position: absolute; inset: 0; visibility: hidden; }
 ${r} .ovl { pointer-events: none; }
@@ -72,12 +75,12 @@ ${r} .dtitle { font-family: Georgia, serif; font-size: ${px(48)}; border-bottom:
 ${r} .dtext { font-size: ${px(40)}; line-height: 1.5; }
 ${r} .mark { background-image: linear-gradient(rgba(255, 212, 0, 0.85), rgba(255, 212, 0, 0.85)); background-repeat: no-repeat; background-size: 0% 100%; padding: 0 0.08em; }
 ${r} .tweet .mark { background-image: linear-gradient(rgba(255, 212, 0, 0.42), rgba(255, 212, 0, 0.42)); }
-${r} .diagram { background: var(--bg); }
+${r} .diagram { background: var(--stage); }
 ${r} .dtitlebar { position: absolute; left: 0; right: 0; top: 7%; text-align: center; font-family: var(--font-pixel); font-size: ${px(40)}; color: var(--danger); }
 ${r} .ditem { position: absolute; }
 ${r} .dbox { border: ${px(5)} solid var(--c); }
 ${r} .dcap { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: ${px(12)}; text-align: center; font-family: var(--font-pixel); font-size: ${px(30)}; color: var(--c); white-space: nowrap; }
-${r} .dlabel { font-family: var(--font-pixel); font-size: ${px(32)}; color: var(--c); white-space: nowrap; }
+${r} .dlabel { font-family: var(--font-pixel); font-size: ${px(42)}; color: var(--c); white-space: nowrap; }
 ${r} .dgrid { position: absolute; inset: 10%; display: grid; grid-template-columns: repeat(6, 1fr); gap: ${px(4)}; }
 ${r} .dgrid i { display: block; }
 ${r} .darrows { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

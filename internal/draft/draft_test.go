@@ -159,3 +159,19 @@ func TestIdeaSeconds(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenStage(t *testing.T) {
+	b := plan.Beat{Start: 10, End: 16, Visual: plan.Visual{Type: "plain"},
+		Shots: []plan.Shot{{At: 2, Visual: plan.Visual{Type: "image", Asset: "a"}}, {At: 4, Visual: plan.Visual{Type: "plain"}}},
+		Overlays: []plan.Overlay{
+			{Type: "image", Asset: "b", At: 0.4, Dur: 1.6, Enter: "drop"},
+			{Type: "image", Asset: "c", At: 4.5, Dur: 1.5, Enter: "left"},
+		}}
+	openStage(&b)
+	if o := b.Overlays[0]; o.At != 0 || o.Dur != 2 || o.Enter != "none" {
+		t.Errorf("the first picture has to be there at once: %+v", o)
+	}
+	if b.Shots[1].At != 4.5 || b.Overlays[1].Enter != "none" {
+		t.Errorf("the cut has to wait for its picture: %+v %+v", b.Shots[1], b.Overlays[1])
+	}
+}

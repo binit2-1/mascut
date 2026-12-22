@@ -133,9 +133,56 @@ func (d *job) shotList() string {
 	return s.String()
 }
 
+// openStage makes sure an empty stage is never seen: the cut to it waits for
+// its first picture, and that picture is simply there when the cut comes.
+func openStage(b *plan.Beat) {
+	vs := b.Visuals()
+	for j := range vs {
+		v := &b.Visual
+		if j > 0 {
+			v = &b.Shots[j-1].Visual
+		}
+		if v.Type != "plain" {
+			continue
+		}
+		end := b.End - b.Start
+		if j+1 < len(vs) {
+			end = vs[j+1].At
+		}
+		first := -1
+		for k, o := range b.Overlays {
+			if o.Type == "image" && o.At >= vs[j].At-0.05 && o.At < end && (first < 0 || o.At < b.Overlays[first].At) {
+				first = k
+			}
+		}
+		if first < 0 {
+			continue
+		}
+		o := &b.Overlays[first]
+		if wait := o.At - vs[j].At; wait > 0.05 {
+			// Text that comes before the picture keeps its word, so the
+			// picture comes to it; otherwise the cut waits.
+			early := j == 0
+			for _, t := range b.Overlays {
+				early = early || t.Type != "image" && t.At >= vs[j].At-0.05 && t.At < o.At
+			}
+			if early {
+				o.Dur = round(o.Dur + wait)
+				o.At = vs[j].At
+			} else {
+				b.Shots[j-1].At = o.At
+			}
+		}
+		o.Enter = "none"
+	}
+}
+
 // fill covers a shot that ended up with nothing on it: the picture before or
 // after it carries on. An empty stage or a written-out sentence never stays.
 func (d *job) fill() {
+	for i := range d.pl.Beats {
+		openStage(&d.pl.Beats[i])
+	}
 	type at struct{ v *plan.Visual }
 	var all []at
 	var empty []bool

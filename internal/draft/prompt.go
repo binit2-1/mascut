@@ -107,7 +107,7 @@ func judgePrompt(needs []*need) string {
 	}
 	return fmt.Sprintf(`Each image shows choices for one picture in a video. Pick the best choice for each, or reject all of them.
 %s
-Reject ("pick":"") when none clearly shows what is wanted: wrong person or product, a different meaning, unreadable, mostly text, a big watermark, or a shot made by the YouTube channel Fireship. For a photo of a person, trust the file name for who it is, and prefer a clear, large face. For a cutout, only one whole subject that stands clearly apart from its background: never a landscape, a crowd or a building with something small in it. For footage, avoid title cards, black frames, subtitles and presenters talking to the camera, unless that person is the one wanted.
+Reject ("pick":"") when none clearly shows what is wanted: wrong person or product, a different meaning, unreadable, mostly text, a big watermark, the mark of an AI video maker in any corner (Veo, Sora, Kling, Runway), a stock site's mark, or a shot made by the YouTube channel Fireship. For a photo of a person, trust the file name for who it is, and prefer a clear, large face. For a cutout, only one whole subject that stands clearly apart from its background: never a landscape, a crowd or a building with something small in it. For footage, avoid title cards, black frames, subtitles and presenters talking to the camera, unless that person is the one wanted.
 If the choice you pick has words written in it, say where: "words":"bottom" or "words":"top". Otherwise "words":"none".
 Answer with only JSON: {"picks":{"<key>":{"pick":"A","at":0,"words":"","why":"few words"}}}`, b.String())
 }
@@ -117,7 +117,7 @@ func revisePrompt(o Options, b *board, times, media string, issues []string, loo
 	task := "The checker rejected the draft. Fix every problem below, and change nothing else."
 	if look {
 		task = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
-Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, two shots that look alike in a row, a joke that falls flat. Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character. If all is good, return {"beats":[],"media":[]}.`
+Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, a watermark, two shots that look alike in a row, a joke that falls flat. Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character. If all is good, return {"beats":[],"media":[]}.`
 	}
 	list := ""
 	if len(issues) > 0 {
