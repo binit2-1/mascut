@@ -1050,3 +1050,24 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* Everything here is repainted as the playhead moves. On one slow core,
+   rounded clipping and inner shadows took the editor from 56 to 34 fps, so
+   the timeline has square corners and plain borders. */
+.studio > .tl-wrap > .tl {
+  border-radius: 0;
+}
+.tl .tl-block,
+.tl .tl-beat {
+  box-sizing: border-box;
+  border: 1px solid rgb(0 0 0 / 0.35);
+  border-radius: 0;
+  box-shadow: none;
+}
+.tl .tl-block[data-selected],
+.tl .tl-beat[aria-pressed="true"] {
+  border: 2px solid #fff;
+  box-shadow: none;
+}
+.tl .tl-block[data-tiny]:not([data-selected]) {
+  border-width: 0;
+}

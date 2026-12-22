@@ -182,9 +182,15 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string
 		key := sha256.Sum256([]byte(id))
 		url := fmt.Sprintf("assets/bin/%x%s", key[:12], ext)
 		switch ext {
-		case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif":
+		case ".svg", ".gif":
 			out.Copies[url] = src
 			thumbs[id] = url
+		case ".png", ".jpg", ".jpeg", ".webp":
+			if key, file := s.thumb(pr.Dir, src); file != "" {
+				url := "assets/bin/" + key + ".png"
+				out.Copies[url] = file
+				thumbs[id] = url
+			} // until it is ready the panel shows an icon
 		case ".mp4", ".mov", ".webm", ".m4v", ".mkv":
 			if _, file := s.proxy(pr.Dir, src); file != "" {
 				if _, err := os.Stat(file + ".jpg"); err == nil {

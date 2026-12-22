@@ -129,6 +129,28 @@ func (s *Service) backdrop(projectDir, source string) (key, file string) {
 	return "", ""
 }
 
+// thumb returns a small picture for the media panel, or "" while it is made.
+// Showing the originals there would decode every photo at full size.
+func (s *Service) thumb(projectDir, source string) (key, file string) {
+	switch strings.ToLower(filepath.Ext(source)) {
+	case ".jpg", ".jpeg", ".png", ".webp":
+	default:
+		return "", ""
+	}
+	key, ok := previewKey("thumb", source)
+	if !ok {
+		return "", ""
+	}
+	target := filepath.Join(projectDir, ".mascut", "preview", key+".thumb.png")
+	if st, err := os.Stat(target); err == nil && st.Size() > 0 {
+		return key, target
+	}
+	s.previewJob(jobPhoto, projectDir, target, func() error {
+		return ffmpegTo(target, "-i", source, "-frames:v", "1", "-vf", "scale='min(240,iw)':-1")
+	})
+	return "", ""
+}
+
 // previewJob makes one derived file in the background and tells the editor
 // when the last file of its kind is there: one refresh per batch, not per file.
 func (s *Service) previewJob(kind int, projectDir, file string, work func() error) {

@@ -24,21 +24,22 @@ func TestPreviewFilesAreMade(t *testing.T) {
 		}
 	}
 	s := &Service{}
-	ready := func() (strip, small, blur, proxy bool) {
+	ready := func() (strip, small, blur, thumb, proxy bool) {
 		st, _ := s.strip(dir, clip)
 		_, p := s.photo(dir, photo)
 		_, v := s.proxy(dir, clip)
 		_, b := s.backdrop(dir, photo)
-		return st != nil, p != "", b != "", v != ""
+		_, m := s.thumb(dir, photo)
+		return st != nil, p != "", b != "", m != "", v != ""
 	}
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		strip, small, blur, proxy := ready()
-		if strip && small && blur && proxy {
+		strip, small, blur, thumb, proxy := ready()
+		if strip && small && blur && thumb && proxy {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("not made: strip %v, photo %v, backdrop %v, proxy %v", strip, small, blur, proxy)
+			t.Fatalf("not made: strip %v, photo %v, backdrop %v, thumb %v, proxy %v", strip, small, blur, thumb, proxy)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
