@@ -1,0 +1,206 @@
+// Package agent asks a coding agent installed on this computer (Claude Code or
+// Codex) one question and streams what it is doing while it works. The agent
+// gets no access to files or commands: Mascut does the work itself.
+package agent
+
+import (
+	"bufio"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+// Event is something worth showing while the agent works.
+type Event struct {
+	Kind string `json:"kind"` // step | thinking | text | search
+	Text string `json:"text"` // thinking and text arrive in pieces, to be joined
+}
+
+// Request is one question.
+type Request struct {
+	Engine string // claude | codex
+	Prompt string
+	Images []string // PNG or JPEG files to look at
+	Web    bool     // may search the web (Claude only)
+	Effort string   // "", low, medium, high
+}
+
+// Ask runs the agent and returns its final answer. on may be nil.
+func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
+	if on == nil {
+		on = func(Event) {}
+	}
+	// An empty working folder keeps the project's own agent instructions out.
+	work, err := os.MkdirTemp("", "mascut-agent-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(work)
+	cmd, err := command(ctx, r)
+	if err != nil {
+		return "", err
+	}
+	cmd.Dir = work
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", err
+	}
+	if err := cmd.Start(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return "", fmt.Errorf("%s is not installed on this computer", name(r.Engine))
+		}
+		return "", fmt.Errorf("start %s: %w", name(r.Engine), err)
+	}
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 64<<10), 16<<20)
+	var answer, problem string
+	for scanner.Scan() {
+		var e event
+		if json.Unmarshal(scanner.Bytes(), &e) != nil {
+			continue
+		}
+		switch {
+		case e.Type == "result":
+			answer = e.Result
+			if e.IsError {
+				problem = e.Result
+			}
+		case e.Type == "stream_event" && e.Event.Delta.Thinking != "":
+			on(Event{"thinking", e.Event.Delta.Thinking})
+		case e.Type == "stream_event" && e.Event.Delta.Text != "":
+			on(Event{"text", e.Event.Delta.Text})
+		case e.Type == "assistant":
+			for _, c := range e.Message.Content {
+				if c.Type == "tool_use" && c.Input.Query != "" {
+					on(Event{"search", c.Input.Query})
+				}
+			}
+		case e.Type == "item.completed" && e.Item.Type == "reasoning":
+			on(Event{"thinking", strings.Trim(e.Item.Text, "* \n") + "\n\n"})
+		case e.Type == "item.completed" && e.Item.Type == "agent_message":
+			answer = e.Item.Text
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return "", err
+	}
+	runErr := cmd.Wait()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if problem != "" && len(problem) < 300 {
+		return "", fmt.Errorf("%s: %s", name(r.Engine), problem)
+	}
+	if runErr != nil || problem != "" {
+		return "", fmt.Errorf("%s could not answer. Check that it is installed and signed in", name(r.Engine))
+	}
+	if strings.TrimSpace(answer) == "" {
+		return "", errors.New("the AI sent an empty answer. Try again")
+	}
+	return strings.TrimSpace(answer), nil
+}
+
+// JSON finds the JSON object in an answer, with or without a code fence.
+func JSON(answer string) (string, bool) {
+	from, to := strings.Index(answer, "{"), strings.LastIndex(answer, "}")
+	if from < 0 || to < from {
+		return "", false
+	}
+	return answer[from : to+1], true
+}
+
+type event struct {
+	Type    string `json:"type"`
+	Result  string `json:"result"`
+	IsError bool   `json:"is_error"`
+	Event   struct {
+		Delta struct {
+			Text     string `json:"text"`
+			Thinking string `json:"thinking"`
+		} `json:"delta"`
+	} `json:"event"`
+	Message struct {
+		Content []struct {
+			Type  string `json:"type"`
+			Input struct {
+				Query string `json:"query"`
+			} `json:"input"`
+		} `json:"content"`
+	} `json:"message"`
+	Item struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	} `json:"item"`
+}
+
+func name(engine string) string {
+	if engine == "codex" {
+		return "Codex"
+	}
+	return "Claude"
+}
+
+func command(ctx context.Context, r Request) (*exec.Cmd, error) {
+	var cmd *exec.Cmd
+	stdin := r.Prompt
+	switch r.Engine {
+	case "codex":
+		args := []string{"exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "-c", "model_reasoning_summary=auto"}
+		if r.Effort != "" {
+			args = append(args, "-c", "model_reasoning_effort="+r.Effort)
+		}
+		for _, f := range r.Images {
+			args = append(args, "--image", f)
+		}
+		cmd = exec.CommandContext(ctx, "codex", append(args, "-")...)
+	case "claude":
+		tools := ""
+		if r.Web {
+			tools = "WebSearch"
+		}
+		args := []string{"-p", "--restricted", "--tools", tools, "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
+			"--settings", `{"showThinkingSummaries":true}`, "--verbose", "--include-partial-messages", "--output-format", "stream-json"}
+		if r.Web {
+			args = append(args, "--allowedTools", tools)
+		}
+		if r.Effort != "" {
+			args = append(args, "--effort", r.Effort)
+		}
+		if len(r.Images) > 0 {
+			content := []map[string]any{}
+			for _, f := range r.Images {
+				data, err := os.ReadFile(f)
+				if err != nil {
+					return nil, err
+				}
+				kind := "image/png"
+				if e := strings.ToLower(filepath.Ext(f)); e == ".jpg" || e == ".jpeg" {
+					kind = "image/jpeg"
+				}
+				content = append(content,
+					map[string]any{"type": "text", "text": "Image: " + filepath.Base(f)},
+					map[string]any{"type": "image", "source": map[string]string{"type": "base64", "media_type": kind, "data": base64.StdEncoding.EncodeToString(data)}})
+			}
+			content = append(content, map[string]any{"type": "text", "text": r.Prompt})
+			body, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+			if err != nil {
+				return nil, err
+			}
+			stdin = string(body) + "\n"
+			args = append(args, "--input-format", "stream-json")
+		}
+		cmd = exec.CommandContext(ctx, "claude", args...)
+	default:
+		return nil, errors.New("choose Claude or Codex")
+	}
+	cmd.Stdin = strings.NewReader(stdin)
+	return cmd, nil
+}

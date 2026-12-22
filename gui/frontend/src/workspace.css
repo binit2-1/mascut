@@ -924,18 +924,93 @@
   float: left;
   margin: 3px 7px 0 0;
 }
-.chat-thinking {
+.chat-ai > p:empty {
+  display: none;
+}
+.cot {
+  margin-bottom: 10px;
+  color: var(--fg-muted);
+  white-space: normal;
+}
+.cot-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 4px;
-  color: var(--fg-muted);
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
 }
-.chat-thinking i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
+.cot-head:hover {
+  color: var(--fg);
+}
+.cot-head time {
+  font-variant-numeric: tabular-nums;
+}
+.cot-head svg {
+  transition: transform var(--speed);
+}
+.cot-head[data-panel-open] svg {
+  transform: rotate(180deg);
+}
+.cot-head[data-running] > span {
+  background:
+    linear-gradient(to right, var(--fg-muted) 30%, var(--fg) 50%, var(--fg-muted) 70%) 0 0 / 200% auto;
+  background-clip: text;
+  color: transparent;
+  animation: cot-shimmer 2.4s linear infinite;
+}
+@keyframes cot-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.cot-panel {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition: height 160ms ease-out;
+}
+.cot-panel[data-starting-style],
+.cot-panel[data-ending-style] {
+  height: 0;
+}
+.cot ol {
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.cot li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cot li:last-child {
+  padding-bottom: 2px;
+}
+.cot li:not(:last-child)::before {
+  position: absolute;
+  top: 21px;
+  bottom: -1px;
+  left: 7px;
+  width: 1px;
+  background: var(--panel-line);
+  content: "";
+}
+.cot li svg {
+  justify-self: center;
+  margin-top: 3px;
+}
+.cot .cot-next svg {
+  margin-top: 6px;
+  color: var(--accent);
   animation: chat-pulse 1.2s ease-in-out infinite;
 }
 @keyframes chat-pulse {
@@ -944,8 +1019,15 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chat-thinking i {
+  .cot-head[data-running] > span,
+  .cot-next svg {
     animation: none;
+  }
+  .cot-head[data-running] > span {
+    color: inherit;
+  }
+  .cot-panel {
+    transition: none;
   }
 }
 .chat-changes {
@@ -1018,6 +1100,16 @@
 }
 .chat-box:focus-within {
   border-color: var(--fg-muted);
+}
+.chat-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 10px 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
 }
 .chat-context {
   margin: 0 6px 4px;

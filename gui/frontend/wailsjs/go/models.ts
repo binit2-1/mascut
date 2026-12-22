@@ -1,3 +1,26 @@
+export namespace agent {
+	
+	export class Account {
+	    engine: string;
+	    installed: boolean;
+	    signedIn: boolean;
+	    plan: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Account(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.engine = source["engine"];
+	        this.installed = source["installed"];
+	        this.signedIn = source["signedIn"];
+	        this.plan = source["plan"];
+	    }
+	}
+
+}
+
 export namespace gui {
 	
 	export class AgentProposal {

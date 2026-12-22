@@ -1,16 +1,14 @@
 package gui
 
 import (
-	"bufio"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
 )
@@ -29,9 +27,12 @@ type AgentTurn struct {
 
 // Propose starts a local coding agent with project context and returns a reviewed
 // edit batch. The provider receives the plan and the user's prompt.
-func (s *Service) Propose(ctx context.Context, dir, engine, request string, at float64, selected []plan.Ref, attachFrame bool, history []AgentTurn) (AgentProposal, error) {
+func (s *Service) Propose(ctx context.Context, dir, engine, request string, at float64, selected []plan.Ref, attachFrame bool, history []AgentTurn, on func(agent.Event)) (AgentProposal, error) {
 	if strings.TrimSpace(request) == "" {
 		return AgentProposal{}, fmt.Errorf("enter an editing request")
+	}
+	if on == nil {
+		on = func(agent.Event) {}
 	}
 	pr, p, err := openPlan(dir)
 	if err != nil {
@@ -41,22 +42,20 @@ func (s *Service) Propose(ctx context.Context, dir, engine, request string, at f
 	if err != nil {
 		return AgentProposal{}, err
 	}
-	// A temporary working folder keeps the project's agent instructions and tools
-	// out of an in-editor proposal session. The plan is supplied as context.
-	work, err := os.MkdirTemp("", "mascut-agent-")
-	if err != nil {
-		return AgentProposal{}, err
-	}
-	defer os.RemoveAll(work)
-	if engine != "codex" && engine != "claude" {
-		return AgentProposal{}, fmt.Errorf("choose Codex or Claude Code")
-	}
-	var frame string
+	on(agent.Event{Kind: "step", Text: fmt.Sprintf("Read the video: %d sentences, %.0f seconds", len(p.Beats), p.Duration())})
+	var images []string
 	if attachFrame {
-		frame = filepath.Join(work, "playhead.png")
+		work, err := os.MkdirTemp("", "mascut-frame-")
+		if err != nil {
+			return AgentProposal{}, err
+		}
+		defer os.RemoveAll(work)
+		frame := filepath.Join(work, "playhead.png")
 		if err := pipeline.StillsContext(ctx, pr, p, []float64{at}, []string{frame}); err != nil {
 			return AgentProposal{}, fmt.Errorf("capture the playhead: %w", err)
 		}
+		images = []string{frame}
+		on(agent.Event{Kind: "step", Text: fmt.Sprintf("Looked at the frame at %.1f seconds", at)})
 	}
 	refs, err := json.Marshal(selected)
 	if err != nil {
@@ -91,64 +90,13 @@ User request: %s
 Project plan:
 %s
 `, at, refs, chat, request, data)
-	cmd, err := proposalCommand(ctx, engine, prompt, frame)
+	answer, err := agent.Ask(ctx, agent.Request{Engine: engine, Prompt: prompt, Images: images}, on)
 	if err != nil {
 		return AgentProposal{}, err
 	}
-	cmd.Dir = work
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return AgentProposal{}, err
-	}
-	if err := cmd.Start(); err != nil {
-		return AgentProposal{}, fmt.Errorf("start %s: %w", engine, err)
-	}
-	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 64<<10), 4<<20)
-	var answer string
-	failed := false
-	for scanner.Scan() {
-		var event struct {
-			Type    string `json:"type"`
-			Result  string `json:"result"`
-			IsError bool   `json:"is_error"`
-			Item    struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
-			} `json:"item"`
-		}
-		if json.Unmarshal(scanner.Bytes(), &event) != nil {
-			continue
-		}
-		switch {
-		case event.Type == "result":
-			answer, failed = event.Result, event.IsError
-		case event.Type == "item.completed" && event.Item.Type == "agent_message":
-			answer = event.Item.Text
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-		return AgentProposal{}, err
-	}
-	runErr := cmd.Wait()
-	if err := ctx.Err(); err != nil {
-		return AgentProposal{}, err
-	}
-	if runErr != nil || failed {
-		return AgentProposal{}, fmt.Errorf("%s could not answer. Check that it is installed and signed in", engine)
-	}
-	trimmed := strings.TrimSpace(answer)
-	if strings.HasPrefix(trimmed, "```") {
-		_, trimmed, _ = strings.Cut(trimmed, "\n")
-		trimmed = strings.TrimSpace(strings.TrimSuffix(trimmed, "```"))
-	}
-	if trimmed == "" {
-		return AgentProposal{}, fmt.Errorf("the AI sent an empty answer. Try again")
-	}
-	if !strings.Contains(trimmed, "{") { // a plain reply, with nothing to change
-		return AgentProposal{Summary: trimmed, Revision: planRevision(data)}, nil
+	trimmed, ok := agent.JSON(answer)
+	if !ok { // a plain reply, with nothing to change
+		return AgentProposal{Summary: answer, Revision: planRevision(data)}, nil
 	}
 	var result AgentProposal
 	decoder := json.NewDecoder(strings.NewReader(trimmed))
@@ -167,38 +115,12 @@ Project plan:
 			return AgentProposal{}, fmt.Errorf("the proposed video could not build: %w", err)
 		}
 	}
+	if n := len(result.Edits); n > 0 {
+		on(agent.Event{Kind: "step", Text: "Checked that the changes fit the video"})
+	}
 	result.Revision = planRevision(data)
 	return result, nil
 }
 
-func proposalCommand(ctx context.Context, engine, prompt, frame string) (*exec.Cmd, error) {
-	var cmd *exec.Cmd
-	if engine == "codex" {
-		args := []string{"exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"}
-		if frame != "" {
-			args = append(args, "--image", frame)
-		}
-		cmd = exec.CommandContext(ctx, "codex", append(args, "-")...)
-	} else {
-		args := []string{"-p", "--restricted", "--tools", "", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`, "--verbose", "--output-format", "stream-json"}
-		if frame != "" {
-			image, err := os.ReadFile(frame)
-			if err != nil {
-				return nil, err
-			}
-			document := map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": []map[string]any{
-				{"type": "text", "text": prompt},
-				{"type": "image", "source": map[string]string{"type": "base64", "media_type": "image/png", "data": base64.StdEncoding.EncodeToString(image)}},
-			}}}
-			body, err := json.Marshal(document)
-			if err != nil {
-				return nil, err
-			}
-			prompt = string(body) + "\n"
-			args = append(args, "--input-format", "stream-json")
-		}
-		cmd = exec.CommandContext(ctx, "claude", args...)
-	}
-	cmd.Stdin = strings.NewReader(prompt)
-	return cmd, nil
-}
+// AgentAccounts says which agents on this computer are signed in.
+func (s *Service) AgentAccounts(ctx context.Context) []agent.Account { return agent.Accounts(ctx) }

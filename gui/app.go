@@ -9,6 +9,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/theme"
@@ -75,7 +76,17 @@ func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []p
 		a.agentCancel = nil
 		a.agentMu.Unlock()
 	}()
-	return a.svc.Propose(ctx, dir, engine, request, at, selected, attachFrame, history)
+	return a.svc.Propose(ctx, dir, engine, request, at, selected, attachFrame, history, func(e agent.Event) {
+		runtime.EventsEmit(a.ctx, "agent:event", e)
+	})
+}
+
+// AgentAccounts and SignInAgent use the sign-in Claude Code and Codex already
+// have on this computer. Mascut stores nothing about it.
+func (a *App) AgentAccounts() []agent.Account { return a.svc.AgentAccounts(a.ctx) }
+func (a *App) SignInAgent(engine string) ([]agent.Account, error) {
+	err := agent.SignIn(a.ctx, engine)
+	return a.svc.AgentAccounts(a.ctx), err
 }
 
 func (a *App) StopAgent() {

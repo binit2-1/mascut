@@ -21,10 +21,12 @@ import {
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Api, errorText, type gui, type plan } from "../lib/api";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { Api, type agent, errorText, type gui, type plan } from "../lib/api";
 import { describeEdit } from "../lib/describe";
 import type { PPlan, Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
+import { addStep, ChainOfThought, type Step } from "./ChainOfThought";
 
 type Props = {
   dir: string;
@@ -41,6 +43,10 @@ type Message = {
   role: "user" | "assistant";
   text: string;
   failed?: boolean;
+  running?: boolean;
+  steps?: Step[];
+  startedAt?: number;
+  seconds?: number;
   proposal?: gui.AgentProposal;
   changes?: { text: string; at?: number }[];
   applied?: boolean;
@@ -82,29 +88,37 @@ function UserMessage() {
   );
 }
 
-function Thinking() {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <p className="chat-thinking" role="status">
-      <i /> Working on it{seconds > 4 ? ` · ${seconds}s` : "…"}
-    </p>
-  );
+// The reply comes as JSON with the message first, so its words can be shown
+// while the rest is still being written.
+function partialReply(raw: string): string {
+  if (!raw.trimStart().startsWith("{") && !raw.includes("```")) return raw;
+  const m = /"summary"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(raw);
+  if (!m) return "";
+  try {
+    return JSON.parse(`"${m[1]}"`);
+  } catch {
+    return "";
+  }
 }
 
 function AssistantMessage() {
   const id = useAuiState((s) => s.message.id);
   const { messages, revision, applying, apply, onSeek } = useChat();
   const m = messages.find((x) => x.id === id);
-  if (!m) return <Thinking />;
+  if (!m) return null;
   const stale = !!m.proposal && !m.applied && m.proposal.revision !== revision;
   return (
     <MessagePrimitive.Root className="chat-ai" data-failed={m.failed || undefined}>
+      {m.steps && (
+        <ChainOfThought
+          steps={m.steps}
+          running={!!m.running}
+          startedAt={m.startedAt ?? 0}
+          seconds={m.seconds}
+        />
+      )}
       {m.failed && <Warning size={16} weight="fill" />}
-      <MessagePrimitive.Parts />
+      {m.text && <MessagePrimitive.Parts />}
       {!!m.changes?.length && (
         <div className="chat-changes">
           <ul>
@@ -142,6 +156,27 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
   const active = useRef(false);
+  const [accounts, setAccounts] = useState<agent.Account[]>([]);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState("");
+  useEffect(() => {
+    Api.AgentAccounts()
+      .then((list) => setAccounts(list ?? []))
+      .catch(() => {});
+  }, []);
+  const account = accounts.find((a) => a.engine === engine);
+  const engineName = engine === "codex" ? "Codex" : "Claude";
+  const signIn = async () => {
+    setSigningIn(true);
+    setSignInError("");
+    try {
+      setAccounts((await Api.SignInAgent(engine)) ?? []);
+    } catch (err) {
+      setSignInError(errorText(err));
+    } finally {
+      setSigningIn(false);
+    }
+  };
   useEffect(() => {
     chats.set(dir, messages);
   }, [dir, messages]);
@@ -152,14 +187,31 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
     [],
   );
 
-  const say = (m: Omit<Message, "id">) => setMessages((list) => [...list, { ...m, id: crypto.randomUUID() }]);
+  const patch = (id: string, change: (m: Message) => Partial<Message>) =>
+    setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...change(m) } : m)));
 
   const ask = async (text: string, prompt = text) => {
     if (!text.trim() || active.current) return;
     active.current = true;
     const history = messages.filter((m) => !m.failed).map(({ role, text }) => ({ role, text }));
-    say({ role: "user", text });
+    const id = crypto.randomUUID();
+    const startedAt = Date.now();
+    setMessages((list) => [
+      ...list,
+      { id: crypto.randomUUID(), role: "user", text },
+      { id, role: "assistant", text: "", running: true, steps: [], startedAt },
+    ]);
     setBusy(true);
+    let raw = "";
+    const off = EventsOn("agent:event", (e: { kind: string; text: string }) => {
+      if (e.kind === "text") {
+        raw += e.text;
+        const reply = partialReply(raw);
+        patch(id, () => ({ text: reply }));
+      } else patch(id, (m) => ({ steps: addStep(m.steps ?? [], e) }));
+    });
+    const finish = (m: Partial<Message>) =>
+      patch(id, () => ({ ...m, running: false, seconds: Math.round((Date.now() - startedAt) / 1000) }));
     try {
       const proposal = await Api.ProposeEdits(
         dir,
@@ -171,8 +223,7 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
         history,
       );
       const edits = proposal.edits ?? [];
-      say({
-        role: "assistant",
+      finish({
         text: proposal.summary || (edits.length ? "Here is what I would change." : "Nothing to change."),
         proposal: edits.length ? proposal : undefined,
         changes: edits.map((e) => describeEdit(p, e)),
@@ -180,8 +231,9 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
     } catch (err) {
       const message = errorText(err);
       const stopped = /context canceled|killed/.test(message);
-      say({ role: "assistant", text: stopped ? "Stopped." : message, failed: !stopped });
+      finish({ text: stopped ? "Stopped." : message, failed: !stopped });
     } finally {
+      off();
       active.current = false;
       setBusy(false);
     }
@@ -194,7 +246,10 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
       onSaved(await Api.ApplyAtRevision(dir, m.proposal.revision, m.proposal.edits));
       setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, applied: true } : x)));
     } catch (err) {
-      say({ role: "assistant", text: errorText(err), failed: true });
+      setMessages((list) => [
+        ...list,
+        { id: crypto.randomUUID(), role: "assistant", text: errorText(err), failed: true },
+      ]);
     } finally {
       setApplying(false);
     }
@@ -238,6 +293,24 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
               <ArrowDown size={16} />
             </ThreadPrimitive.ScrollToBottom>
           </ThreadPrimitive.Viewport>
+          {account && !account.signedIn && (
+            <div className="chat-account" role="status">
+              {account.installed ? (
+                <>
+                  <span>
+                    {signingIn
+                      ? "Finish signing in in your browser…"
+                      : signInError || `Sign in to ${engineName} to use the plan you already have.`}
+                  </span>
+                  <Button type="button" size="sm" disabled={signingIn} onClick={() => void signIn()}>
+                    Sign in
+                  </Button>
+                </>
+              ) : (
+                <span>{engineName} is not installed on this computer.</span>
+              )}
+            </div>
+          )}
           <ComposerPrimitive.Root className="chat-box">
             {selected.length > 0 && (
               <p className="chat-context">
@@ -257,14 +330,22 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
                 size="sm"
                 value={engine}
                 aria-label="Which AI to use"
+                title={account?.signedIn ? `Uses the ${engineName} account on this computer` : undefined}
                 disabled={busy}
                 onChange={(e) => {
                   setEngine(e.target.value);
                   localStorage.setItem("agent-engine", e.target.value);
                 }}
               >
-                <NativeSelectOption value="claude">Claude</NativeSelectOption>
-                <NativeSelectOption value="codex">Codex</NativeSelectOption>
+                {(["claude", "codex"] as const).map((id) => {
+                  const a = accounts.find((x) => x.engine === id);
+                  const plan = a?.plan ? ` ${a.plan[0].toUpperCase()}${a.plan.slice(1)}` : "";
+                  return (
+                    <NativeSelectOption key={id} value={id}>
+                      {id === "codex" ? "Codex" : `Claude${plan}`}
+                    </NativeSelectOption>
+                  );
+                })}
               </NativeSelect>
               <Button
                 type="button"

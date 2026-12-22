@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/run"
 )
@@ -29,14 +30,39 @@ window.go={main:{App:new Proxy({},{get:(_,name)=>async(...a)=>{
   if(!r.ok) throw new Error(await r.text());
   return r.json();
 }})}};
-window.runtime=new Proxy({},{get:()=>()=>()=>{}});
-window.__errors=[];addEventListener("error",e=>__errors.push(e.message));
+window.__on={};new EventSource("/events").onmessage=m=>{const e=JSON.parse(m.data);(__on[e.name]??[]).forEach(f=>f(e.data))};
+window.runtime=new Proxy({},{get:(_,k)=>k==="EventsOnMultiple"?(n,f)=>{(__on[n]??=[]).push(f);return()=>{__on[n]=__on[n].filter(x=>x!==f)}}:()=>()=>{}});
+window.__errors=[];
+// The browser sends this notice when a size settles one frame late. Nothing is wrong.
+addEventListener("error",e=>{if(!e.message.startsWith("ResizeObserver loop"))__errors.push(e.message)});
 addEventListener("unhandledrejection",e=>__errors.push(String(e.reason)));
 </script>`
 
 func check(err error) {
 	if err != nil {
 		panic(err)
+	}
+}
+
+// Live events for the page, as Wails would send them.
+var events = make(chan string, 100)
+
+func emit(name string, data any) {
+	b, err := json.Marshal(map[string]any{"name": name, "data": data})
+	check(err)
+	events <- string(b)
+}
+
+func stream(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case e := <-events:
+			fmt.Fprintf(w, "data: %s\n\n", e)
+			w.(http.Flusher).Flush()
+		}
 	}
 }
 
@@ -55,6 +81,10 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 			for i := range m.Type().NumIn() {
 				if m.Type().In(i) == reflect.TypeFor[context.Context]() {
 					in, raw = append(in, reflect.ValueOf(r.Context())), append([]json.RawMessage{nil}, raw...)
+					continue
+				}
+				if m.Type().In(i) == reflect.TypeFor[func(agent.Event)]() {
+					in = append(in, reflect.ValueOf(func(e agent.Event) { emit("agent:event", e) }))
 					continue
 				}
 				v := reflect.New(m.Type().In(i))
@@ -170,11 +200,16 @@ func main() {
 	// A pretend agent, so the check never sends anything to a real one.
 	bin := filepath.Join(work, "bin")
 	check(os.MkdirAll(bin, 0o755))
-	const agent = `#!/bin/sh
-cat >/dev/null; sleep 1
+	const program = `#!/bin/sh
+if [ "$1" = auth ]; then echo '{"loggedIn":true,"subscriptionType":"pro"}'; exit; fi
+cat >/dev/null
+say() { printf '%s\n' '{"type":"stream_event","event":{"delta":{"thinking":"'"$1"'"}}}'; sleep 0.6; }
+say 'The first shot holds for a second with nothing new on it, so the opening feels slow.\n\n'
+say 'A red sticker at 0.2 seconds gives the eye something to land on without cutting the clip.\n\n'
 printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red sticker on the opening.\",\"edits\":[{\"op\":\"insert\",\"start\":0.2,\"end\":1,\"overlay\":{\"type\":\"sticker\",\"text\":\"NEW\",\"style\":\"red\"}}]}"}'
 `
-	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(agent), 0o755))
+	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(program), 0o755))
+	check(os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexit 1\n"), 0o755)) // signed out
 	check(os.Setenv("PATH", bin+":"+os.Getenv("PATH")))
 
 	svc := gui.New()
@@ -184,6 +219,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	mux := http.NewServeMux()
 	mux.Handle("/studio/", svc.Handler())
 	mux.HandleFunc("/rpc/", rpc(svc))
+	mux.HandleFunc("/events", stream)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.FileServer(http.Dir(dist)).ServeHTTP(w, r)
@@ -232,11 +268,20 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.write("Make the opening punchier")
 	time.Sleep(200 * time.Millisecond)
 	u.click(`document.querySelector(".chat-send")`)
+	time.Sleep(700 * time.Millisecond)
 	u.shot("chat-working")
 	u.click(button("Apply change"))
 	time.Sleep(600 * time.Millisecond)
 	u.expect("the chat's change is in the video", strings.Contains(plan(), `"NEW"`))
 	u.shot("chat-applied")
+	u.click(`document.querySelector(".cot-head")`)
+	u.expect("its thinking can be opened again", strings.Contains(u.js(`document.querySelector(".cot").innerText`), "red sticker"))
+	u.shot("chat-thinking")
+
+	u.js(`(()=>{const s=document.querySelector(".chat-tools select");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"codex");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
+	time.Sleep(200 * time.Millisecond)
+	u.expect("a signed-out AI offers to sign in", u.js(`!!document.querySelector(".chat-account button")`) == "true")
+	u.shot("chat-signed-out")
 
 	// Add text, type, and click away.
 	shots := u.js(`document.querySelectorAll(".tl-shots").length`)
