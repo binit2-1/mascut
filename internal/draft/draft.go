@@ -236,7 +236,12 @@ func (d *job) listen() error {
 	if d.pl.Beats = Beats(words, round(total)); len(d.pl.Beats) == 0 {
 		return errors.New("no speech was found in this file")
 	}
-	return d.pr.Save(d.pl) // from here on the project is usable
+	// From here on the project can be opened: an empty stage and the voice,
+	// until the pictures are in.
+	for i := range d.pl.Beats {
+		d.pl.Beats[i].Visual.Type = "plain"
+	}
+	return d.pr.Save(d.pl)
 }
 
 // The storyboard is kept in the project, so a stopped draft can carry on.
