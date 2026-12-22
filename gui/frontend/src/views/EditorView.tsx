@@ -30,7 +30,7 @@ import Player, { type Transport } from "../components/Player";
 import SetupPanel from "../components/SetupPanel";
 import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
-import { Api, errorText, type gui, type plan } from "../lib/api";
+import { Api, errorText, type gui, type plan, type project as projectModels } from "../lib/api";
 import {
   copyOf,
   deletesFor,
@@ -59,19 +59,32 @@ const PANELS = [
 
 type Props = {
   onBack: () => void;
-  onFromAudio: () => void;
+  onCreateVideo: (idea?: string) => void;
   project: gui.ProjectInfo | null;
   formats: plan.FormatSpec[];
   onChanged: () => void;
 };
 
-export default function EditorView({ project, formats, onChanged, onBack, onFromAudio }: Props) {
+export default function EditorView({ project, formats, onChanged, onBack, onCreateVideo }: Props) {
   const ed = useEditor(project?.dir ?? null);
   const [playhead] = useState(() => new Playhead());
   const [playing, setPlaying] = useState(false);
   const transport = useRef<Transport | null>(null);
   const [voice, setVoice] = useState<gui.Voice | null>(null);
   const [exporting, setExporting] = useState<{ done: number; total: number } | null>(null);
+  // Another process may still be filling this video with pictures.
+  const [drafting, setDrafting] = useState<projectModels.Drafting | null>(null);
+  const openDir = project?.dir ?? "";
+  useEffect(() => {
+    if (!openDir) return;
+    const check = () =>
+      Api.Drafting(openDir)
+        .then((d) => setDrafting(d ?? null))
+        .catch(() => {});
+    void check();
+    const timer = setInterval(check, 2000);
+    return () => clearInterval(timer);
+  }, [openDir]);
   const [quality, setQuality] = useState("final");
   const [importing, setImporting] = useState(false);
   const importingRef = useRef(false);
@@ -335,7 +348,13 @@ export default function EditorView({ project, formats, onChanged, onBack, onFrom
           <h1 className="title" title={project.title}>
             {project.title}
           </h1>
-          <span className="muted">{ed.error ? "Not saved" : "Saved"}</span>
+          {drafting ? (
+            <span className="drafting" role="status">
+              Still being made: {drafting.have} of {drafting.need} pictures are in
+            </span>
+          ) : (
+            <span className="muted">{ed.error ? "Not saved" : "Saved"}</span>
+          )}
         </div>
         {exporting ? (
           <div className="export-progress">
@@ -520,7 +539,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onFrom
                   revision={revision ?? ""}
                   onSaved={accept}
                   onSeek={seek}
-                  onFromAudio={onFromAudio}
+                  onCreateVideo={onCreateVideo}
                 />
               </TabsContent>
             </Tabs>

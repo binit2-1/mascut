@@ -4,6 +4,7 @@ import {agent} from '../models';
 import {plan} from '../models';
 import {gui} from '../models';
 import {theme} from '../models';
+import {project} from '../models';
 import {transcript} from '../models';
 
 export function AgentAccounts():Promise<Array<agent.Account>>;
@@ -28,9 +29,13 @@ export function ClearSaveFolder():Promise<gui.Settings>;
 
 export function CreateFromAudio(arg1:string,arg2:string,arg3:string):Promise<gui.ProjectInfo>;
 
+export function CreateFromIdea(arg1:string,arg2:number,arg3:string,arg4:string):Promise<gui.ProjectInfo>;
+
 export function CreateProject(arg1:string,arg2:string):Promise<gui.ProjectInfo>;
 
 export function CreateProjectAt(arg1:string,arg2:string,arg3:string):Promise<gui.ProjectInfo>;
+
+export function Drafting(arg1:string):Promise<project.Drafting>;
 
 export function Export(arg1:string):Promise<string>;
 

@@ -38,7 +38,7 @@ type Props = {
   revision: string;
   onSaved: (res: gui.EditResult) => void;
   onSeek: (time: number) => void;
-  onFromAudio: () => void;
+  onCreateVideo: (idea?: string) => void;
 };
 
 type Message = {
@@ -160,7 +160,7 @@ export default function AgentPanel({
   revision,
   onSaved,
   onSeek,
-  onFromAudio,
+  onCreateVideo,
 }: Props) {
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [attachFrame, setAttachFrame] = useState(false);
@@ -204,10 +204,12 @@ export default function AgentPanel({
 
   const ask = async (text: string, prompt = text) => {
     if (!text.trim() || active.current) return;
-    // "Here is an audio, create a video out of this"
+    // "Here is an audio, create a video out of this", "create a video on Go in
+    // 30 sec": a new video is a job of its own, always in the house style.
+    const recording = /\b(audio|recording|voice ?over|podcast)\b/i.test(text);
     if (
-      /\b(audio|recording|voice ?over|podcast)\b/i.test(text) &&
-      /\b(create|make|turn|build|generate)\b.*\bvideo\b/i.test(text)
+      /\b(create|make|turn|build|generate)\b.*\bvideo\b/i.test(text) &&
+      (recording || /\bvideo\s+(on|about|of|explaining|for)\b/i.test(text))
     ) {
       setMessages((list) => [
         ...list,
@@ -215,10 +217,12 @@ export default function AgentPanel({
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          text: "Choose the recording and I'll make the whole first draft as a new project.",
+          text: recording
+            ? "Choose the recording and I'll make the whole first draft as a new project."
+            : "I'll make that as a new project. Check the length and shape, then press Create video.",
         },
       ]);
-      onFromAudio();
+      onCreateVideo(recording ? "" : text);
       return;
     }
     active.current = true;
@@ -310,8 +314,8 @@ export default function AgentPanel({
             {messages.length === 0 && (
               <div className="chat-welcome">
                 <h3>What should we change?</h3>
-                <button type="button" onClick={onFromAudio}>
-                  <Waveform size={16} /> Create a video from a recording
+                <button type="button" onClick={() => onCreateVideo()}>
+                  <Waveform size={16} /> Create a new video
                 </button>
                 {ideas.map(({ title, icon: Icon, prompt }) => (
                   <button key={title} type="button" onClick={() => void ask(title, prompt)}>
@@ -383,9 +387,9 @@ export default function AgentPanel({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Create a video from a recording"
-                title="Create a video from a recording"
-                onClick={onFromAudio}
+                aria-label="Create a new video"
+                title="Create a new video"
+                onClick={() => onCreateVideo()}
               >
                 <Paperclip />
               </Button>

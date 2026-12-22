@@ -46,12 +46,20 @@ export function CreateFromAudio(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateFromAudio'](arg1, arg2, arg3);
 }
 
+export function CreateFromIdea(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['CreateFromIdea'](arg1, arg2, arg3, arg4);
+}
+
 export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
 
 export function CreateProjectAt(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateProjectAt'](arg1, arg2, arg3);
+}
+
+export function Drafting(arg1) {
+  return window['go']['main']['App']['Drafting'](arg1);
 }
 
 export function Export(arg1) {

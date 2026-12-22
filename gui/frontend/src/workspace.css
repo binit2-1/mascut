@@ -833,6 +833,10 @@
   justify-self: start;
   font-size: 13.5px;
 }
+.editor-title .drafting {
+  color: var(--accent);
+  font-size: 12px;
+}
 .editor-title .muted {
   font-size: 12px;
 }

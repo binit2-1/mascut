@@ -1,6 +1,6 @@
 // One place that talks to the Go side, so views stay simple.
 export * as Api from "../../wailsjs/go/main/App";
-export { agent, gui, plan, theme, transcript, validate } from "../../wailsjs/go/models";
+export { agent, gui, plan, project, theme, transcript, validate } from "../../wailsjs/go/models";
 
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);

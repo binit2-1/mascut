@@ -262,6 +262,9 @@ func (s *Service) ExportContext(ctx context.Context, dir, out, quality string, p
 	if err != nil {
 		return "", err
 	}
+	if d := project.DraftingOf(dir); d != nil {
+		return "", fmt.Errorf("this video is still being made (%d of %d pictures are in). Export it when it is done, or pictures will be missing", d.Have, d.Need)
+	}
 	var errs []string
 	for _, is := range pipeline.Validate(pl, false, true) {
 		if is.Level == validate.Error {

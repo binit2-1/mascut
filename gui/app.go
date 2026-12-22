@@ -12,6 +12,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
@@ -91,6 +92,21 @@ func (a *App) CreateFromAudio(file, format, engine string) (gui.ProjectInfo, err
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
 }
+
+// CreateFromIdea is the same from a line of text instead of a recording.
+func (a *App) CreateFromIdea(idea string, seconds float64, format, engine string) (gui.ProjectInfo, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.ProjectInfo{}, err
+	}
+	defer done()
+	return a.svc.CreateFromIdea(ctx, idea, seconds, format, engine, func(e agent.Event) {
+		runtime.EventsEmit(a.ctx, "create:event", e)
+	})
+}
+
+// Drafting is the progress of a video that is still being made, or nil.
+func (a *App) Drafting(dir string) *project.Drafting { return a.svc.Drafting(dir) }
 
 // startAgent lets one AI job run at a time.
 func (a *App) startAgent() (context.Context, func(), error) {

@@ -366,8 +366,8 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	time.Sleep(500 * time.Millisecond)
 	u.expect("← Projects goes back", u.js(`!!document.querySelector(".home")`) == "true")
 	u.shot("projects")
-	u.click(button("Choose recording"))
-	u.expect("Create from audio opens", u.js(`!!document.querySelector(".create[open]")`) == "true")
+	u.click(button("Create"))
+	u.expect("Create a video opens", u.js(`!!document.querySelector(".create[open]")`) == "true")
 	u.shot("create")
 	if e := u.js(`JSON.stringify(__errors)`); e != "[]" {
 		u.expect("no page errors: "+e, false)

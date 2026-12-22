@@ -33,7 +33,7 @@ type Props = {
   onSettings: (s: gui.Settings) => void;
   onOpen: (p: gui.ProjectInfo) => void;
   onNavigate: (t: Tab) => void;
-  onFromAudio: () => void;
+  onCreateVideo: (idea?: string) => void;
 };
 
 const aspect: Record<string, string> = {
@@ -281,7 +281,7 @@ export default function ProjectsView({
   onSettings,
   onOpen,
   onNavigate,
-  onFromAudio,
+  onCreateVideo,
 }: Props) {
   const [recent, setRecent] = useState<gui.ProjectInfo[]>([]);
   const [section, setSection] = useState<"home" | "recent">("home");
@@ -411,11 +411,11 @@ export default function ProjectsView({
             <h2>Quick Start</h2>
             <div className="home-quick-tile">
               <span>
-                <strong>Create from audio</strong>
-                <small>Give it a recording. AI finds the pictures and makes the whole first draft</small>
+                <strong>Create a video</strong>
+                <small>Say what it is about, or give it a recording. AI makes the whole first draft</small>
               </span>
-              <Button type="button" className="pill" onClick={onFromAudio}>
-                <Waveform weight="bold" /> Choose recording
+              <Button type="button" className="pill" onClick={() => onCreateVideo()}>
+                <Waveform weight="bold" /> Create
               </Button>
             </div>
             <div className="home-quick-tile">

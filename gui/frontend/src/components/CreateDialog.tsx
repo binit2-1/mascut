@@ -1,5 +1,5 @@
-// "Here is an audio, create a video out of this": choose a recording and a
-// shape, then watch the first draft being made.
+// Say what the video is about, or choose a recording, then watch the first
+// draft being made.
 import { FileAudio, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,13 @@ const shapes: Record<string, string> = {
 
 export default function CreateDialog({
   open,
+  idea: asked,
   formats,
   onClose,
   onCreated,
 }: {
   open: boolean;
+  idea: string;
   formats: plan.FormatSpec[];
   onClose: () => void;
   onCreated: (p: gui.ProjectInfo) => void;
@@ -29,6 +31,8 @@ export default function CreateDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const [file, setFile] = useState("");
+  const [idea, setIdea] = useState("");
+  const [seconds, setSeconds] = useState(0);
   const [format, setFormat] = useState("landscape");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
@@ -41,13 +45,18 @@ export default function CreateDialog({
     const d = dialog.current;
     if (!d) return;
     if (open && !d.open) {
+      if (asked) {
+        setIdea(asked);
+        setSeconds(0);
+        setFile("");
+      }
       d.showModal();
       Api.AgentAccounts()
         .then((a) => setAccounts(a ?? []))
         .catch(() => {});
     }
     if (!open && d.open) d.close();
-  }, [open]);
+  }, [open, asked]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow the newest step
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
@@ -69,8 +78,13 @@ export default function CreateDialog({
     setStartedAt(Date.now());
     const off = EventsOn("create:event", (e: Step) => setSteps((s) => addStep(s, e)));
     try {
-      onCreated(await Api.CreateFromAudio(file, format, engine));
+      onCreated(
+        file
+          ? await Api.CreateFromAudio(file, format, engine)
+          : await Api.CreateFromIdea(idea.trim(), seconds, format, engine),
+      );
       setFile("");
+      setIdea("");
     } catch (e) {
       const message = errorText(e);
       setError(/context canceled|killed/.test(message) ? "Stopped." : message);
@@ -89,7 +103,7 @@ export default function CreateDialog({
       onCancel={(e) => running && e.preventDefault()}
     >
       <header className="np-head">
-        <h2 id="create-title">Create from audio</h2>
+        <h2 id="create-title">Create a video</h2>
         {!running && (
           <Button type="button" variant="ghost" size="icon-xs" aria-label="Close" onClick={onClose}>
             <X />
@@ -99,16 +113,44 @@ export default function CreateDialog({
       <div className="create-body">
         {running ? (
           <div className="create-log" ref={log}>
-            <p>This takes a few minutes for each minute of audio. The project opens when it is ready.</p>
+            <p>Every minute of video takes a good while to make. The project opens when it is ready.</p>
             <ChainOfThought steps={steps} running startedAt={startedAt} />
           </div>
         ) : (
           <>
+            {!file && (
+              <div className="create-idea">
+                <textarea
+                  rows={3}
+                  value={idea}
+                  aria-label="What is the video about?"
+                  placeholder="What is the video about? For example: why Google made Go, in 30 seconds"
+                  onChange={(e) => setIdea(e.target.value)}
+                />
+                <NativeSelect
+                  size="sm"
+                  value={String(seconds)}
+                  aria-label="Length"
+                  onChange={(e) => setSeconds(Number(e.target.value))}
+                >
+                  <NativeSelectOption value="0">Length from the text</NativeSelectOption>
+                  <NativeSelectOption value="15">15 seconds</NativeSelectOption>
+                  <NativeSelectOption value="30">30 seconds</NativeSelectOption>
+                  <NativeSelectOption value="60">1 minute</NativeSelectOption>
+                  <NativeSelectOption value="120">2 minutes</NativeSelectOption>
+                </NativeSelect>
+              </div>
+            )}
             <button type="button" className="create-file" data-chosen={!!file || undefined} onClick={pick}>
-              <FileAudio size={30} weight="light" />
-              <strong>{file ? file.split("/").at(-1) : "Choose a recording"}</strong>
+              <FileAudio size={22} weight="light" />
+              <strong>{file ? file.split("/").at(-1) : "Or use your own recording"}</strong>
               <small>{file ? "Click to choose another" : "Any audio or video file with the voice"}</small>
             </button>
+            {file && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setFile("")}>
+                Use a text instead
+              </Button>
+            )}
             <fieldset className="create-shapes">
               <legend>Shape</legend>
               {["landscape", "vertical", "portrait", "square"]
@@ -143,7 +185,7 @@ export default function CreateDialog({
               <small>
                 {account && !account.signedIn
                   ? "Not signed in yet. Sign in from the AI tab of any project."
-                  : "The words of your recording go to it. Pictures are searched for online."}
+                  : "Your words go to it. Pictures are searched for online."}
               </small>
             </div>
           </>
@@ -163,7 +205,7 @@ export default function CreateDialog({
           <Button
             type="button"
             className="pill"
-            disabled={!file || (account && !account.signedIn)}
+            disabled={(!file && !idea.trim()) || (account && !account.signedIn)}
             onClick={() => void create()}
           >
             Create video

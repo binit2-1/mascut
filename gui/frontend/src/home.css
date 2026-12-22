@@ -600,11 +600,31 @@ button.home-status-block:hover strong {
   gap: 18px;
   padding: 18px 20px;
 }
+.create-idea {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.create-idea textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel-raised);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  resize: none;
+}
+.create-idea textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
 .create-file {
   display: grid;
   justify-items: center;
   gap: 4px;
-  padding: 26px 16px;
+  padding: 14px 16px;
   border: 1px dashed var(--border);
   border-radius: 14px;
   background: none;

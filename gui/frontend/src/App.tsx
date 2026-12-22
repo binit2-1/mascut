@@ -70,10 +70,15 @@ export default function App() {
     Api.Settings().then(setSettings);
   };
 
-  const fromAudio = useCallback(() => setCreating(true), []);
+  const [idea, setIdea] = useState("");
+  const create = useCallback((text = "") => {
+    setIdea(text);
+    setCreating(true);
+  }, []);
   const dialog = (
     <CreateDialog
       open={creating}
+      idea={idea}
       formats={formats}
       onClose={() => setCreating(false)}
       onCreated={(p) => {
@@ -96,7 +101,7 @@ export default function App() {
             onSettings={setSettings}
             onOpen={open}
             onNavigate={setTab}
-            onFromAudio={fromAudio}
+            onCreateVideo={create}
           />
         )}
       </div>
@@ -116,7 +121,7 @@ export default function App() {
             formats={formats}
             onChanged={reload}
             onBack={() => setTab("projects")}
-            onFromAudio={fromAudio}
+            onCreateVideo={create}
           />
         </main>
       </div>

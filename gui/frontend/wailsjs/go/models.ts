@@ -583,6 +583,29 @@ export namespace plan {
 
 }
 
+export namespace project {
+	
+	export class Drafting {
+	    pid: number;
+	    step: string;
+	    have: number;
+	    need: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Drafting(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pid = source["pid"];
+	        this.step = source["step"];
+	        this.have = source["have"];
+	        this.need = source["need"];
+	    }
+	}
+
+}
+
 export namespace theme {
 	
 	export class CaptionStyle {

@@ -11,6 +11,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/skill"
 )
 
 type AgentProposal struct {
@@ -68,7 +69,8 @@ func (s *Service) Propose(ctx context.Context, dir, engine, request string, at f
 	if err != nil {
 		return AgentProposal{}, err
 	}
-	prompt := fmt.Sprintf(`You are proposing edits for a narration-first short explainer in Mascut.
+	prompt := fmt.Sprintf(`%s
+You are proposing edits for a video in Mascut.
 Return only JSON in this shape: {"summary":"your chat reply","edits":[...]}.
 The summary is shown as your chat message: one to three plain, friendly sentences, no ids, no JSON.
 If the user only asks a question, answer it in the summary and leave edits empty.
@@ -83,13 +85,13 @@ Supported examples:
 {"op":"move","ref":{"beat":"b01","kind":"overlay","index":0},"start":2}
 {"op":"trim","ref":{"beat":"b01","kind":"shot","index":1},"start":2,"end":3}
 {"op":"mark","t":1,"value":"Review this shot"}
-For a first draft, aim for a strong first shot and concise, frequent cuts. Use existing asset ids only.
+Every change must fit the style above, also when the request is vague ("make it better"): then find what breaks the style and fix that. Use existing asset ids only.
 Playhead: %.3fs. Selected items: %s.
 Earlier chat (oldest first): %s
 User request: %s
 Project plan:
 %s
-`, at, refs, chat, request, data)
+`, skill.Guide(dir, "shots", "collage", "plan-schema"), at, refs, chat, request, data)
 	answer, err := agent.Ask(ctx, agent.Request{Engine: engine, Prompt: prompt, Images: images}, on)
 	if err != nil {
 		return AgentProposal{}, err
