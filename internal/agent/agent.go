@@ -19,7 +19,7 @@ import (
 
 // Event is something worth showing while the agent works.
 type Event struct {
-	Kind string `json:"kind"` // step | thinking | text | search
+	Kind string `json:"kind"` // step | thinking | text | search; while a video is made also project | script | plan | ask
 	Text string `json:"text"` // thinking and text arrive in pieces, to be joined
 }
 
@@ -30,7 +30,36 @@ type Request struct {
 	Images []string // PNG or JPEG files to look at
 	Web    bool     // may search the web (Claude only)
 	Effort string   // "", low, medium, high
+	Tier   string   // "" for the engine's own default model, Fast for simple checks
 }
+
+// Fast is the tier for simple, frequent checks (choosing between pictures,
+// fixing a list of style problems): a cheaper model does them as well.
+const Fast = "fast"
+
+// Model is the model a request runs on, or "" for the agent's own default.
+// MASCUT_CLAUDE_MODEL, MASCUT_CLAUDE_FAST_MODEL, MASCUT_CODEX_MODEL and
+// MASCUT_CODEX_FAST_MODEL override it; Claude's fast tier is Sonnet unless set.
+// Codex has no built-in fast model: its model names change too often.
+func Model(engine, tier string) string {
+	key := "MASCUT_CLAUDE"
+	if engine == "codex" {
+		key = "MASCUT_CODEX"
+	}
+	if tier == Fast {
+		if m := os.Getenv(key + "_FAST_MODEL"); m != "" {
+			return m
+		}
+		if engine != "codex" {
+			return "sonnet"
+		}
+	}
+	return os.Getenv(key + "_MODEL")
+}
+
+// system replaces Claude Code's own system prompt, which is written for coding
+// and adds about 2,400 tokens to every call. The prompts carry all instructions.
+const system = "You help make short explainer videos. You have no files or commands. Answer with exactly what the request asks for, in the format it asks for."
 
 // Ask runs the agent and returns its final answer. on may be nil.
 func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
@@ -158,6 +187,9 @@ func command(ctx context.Context, r Request) (*exec.Cmd, error) {
 		if r.Effort != "" {
 			args = append(args, "-c", "model_reasoning_effort="+r.Effort)
 		}
+		if m := Model(r.Engine, r.Tier); m != "" {
+			args = append(args, "--model", m)
+		}
 		for _, f := range r.Images {
 			args = append(args, "--image", f)
 		}
@@ -168,12 +200,16 @@ func command(ctx context.Context, r Request) (*exec.Cmd, error) {
 			tools = "WebSearch"
 		}
 		args := []string{"-p", "--restricted", "--tools", tools, "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
+			"--system-prompt", system,
 			"--settings", `{"showThinkingSummaries":true}`, "--verbose", "--include-partial-messages", "--output-format", "stream-json"}
 		if r.Web {
 			args = append(args, "--allowedTools", tools)
 		}
 		if r.Effort != "" {
 			args = append(args, "--effort", r.Effort)
+		}
+		if m := Model(r.Engine, r.Tier); m != "" {
+			args = append(args, "--model", m)
 		}
 		if len(r.Images) > 0 {
 			content := []map[string]any{}

@@ -50,3 +50,33 @@ func TestAccounts(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestModelPerTier(t *testing.T) {
+	for _, k := range []string{"MASCUT_CLAUDE_MODEL", "MASCUT_CLAUDE_FAST_MODEL", "MASCUT_CODEX_MODEL", "MASCUT_CODEX_FAST_MODEL"} {
+		t.Setenv(k, "")
+	}
+	args := func(r Request) string {
+		cmd, err := command(context.Background(), r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(cmd.Args, " ")
+	}
+	if a := args(Request{Engine: "claude"}); strings.Contains(a, "--model") || !strings.Contains(a, "--system-prompt") {
+		t.Fatalf("default tier should keep Claude's own model and replace its system prompt: %s", a)
+	}
+	if a := args(Request{Engine: "claude", Tier: Fast}); !strings.Contains(a, "--model sonnet") {
+		t.Fatalf("fast tier: %s", a)
+	}
+	if a := args(Request{Engine: "codex", Tier: Fast}); strings.Contains(a, "--model") {
+		t.Fatalf("codex has no built-in fast model: %s", a)
+	}
+	t.Setenv("MASCUT_CLAUDE_FAST_MODEL", "haiku")
+	t.Setenv("MASCUT_CODEX_MODEL", "some-model")
+	if a := args(Request{Engine: "claude", Tier: Fast}); !strings.Contains(a, "--model haiku") {
+		t.Fatalf("override: %s", a)
+	}
+	if a := args(Request{Engine: "codex"}); !strings.HasSuffix(a, "--model some-model -") {
+		t.Fatalf("codex override: %s", a)
+	}
+}
