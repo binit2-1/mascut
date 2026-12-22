@@ -398,44 +398,6 @@ func (l *Library) Shot(page, selector string, o AddOptions) (Entry, error) {
 
 // ---- Cutouts and chroma key ------------------------------------------------
 
-// Cutout removes the background of an image or video already in the library
-// (a person, product or meme character) with a local AI model: rembg when it
-// is installed, otherwise HyperFrames' remover. Images become transparent
-// PNGs, videos transparent VP9 WebMs.
-func (l *Library) Cutout(srcID string, o AddOptions) (Entry, error) {
-	src, ok := l.Get(srcID)
-	if !ok {
-		return Entry{}, fmt.Errorf("no asset %q in the library", srcID)
-	}
-	in := l.Path(src)
-	ext := ".png"
-	if src.Kind == "video" || src.Kind == "gif" {
-		ext = ".webm"
-	}
-	id := firstNonEmpty(o.ID, l.MakeID(srcID+"-cutout"))
-	rel := filepath.Join("files", id+ext)
-	out := filepath.Join(l.Dir, rel)
-	var err error
-	if hex, ok := flatBackdrop(in); ok && ext == ".png" {
-		// Cartoons, logos and product shots on a flat colour: the AI models are
-		// trained on people and eat them, so key the backdrop out instead.
-		err = run.FFmpeg("-i", in, "-vf", "colorkey="+hex+":0.12:0.06,format=rgba", "-frames:v", "1", out)
-	} else if _, lerr := exec.LookPath("rembg"); lerr == nil && ext == ".png" {
-		var msg []byte
-		msg, err = exec.Command("rembg", "i", in, out).CombinedOutput()
-		if err != nil {
-			err = fmt.Errorf("rembg: %v: %s", err, lastLines(msg))
-		}
-	} else {
-		abs, _ := filepath.Abs(out)
-		err = run.Hyperframes(filepath.Dir(in), "remove-background", in, "-o", abs, "--quality", "best")
-	}
-	if err != nil {
-		return Entry{}, err
-	}
-	return l.derived(src, id, rel, "cutout", o.Tags)
-}
-
 // Key makes a green-screen (or any solid backdrop) image or video
 // transparent. color is "auto" (sampled from the top-left corner), "green",
 // "blue" or a hex value.
