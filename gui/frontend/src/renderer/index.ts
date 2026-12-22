@@ -61,6 +61,9 @@ interface CapLine {
 // stay ready around the current one.
 const AHEAD = 3;
 const BEHIND = 2;
+// Scenes without a <video> of their own are cheap to keep, so going back over
+// a section does not rebuild it.
+const KEEP = 40;
 
 export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player {
   let doc = first;
@@ -257,10 +260,10 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   let { shots, overlays } = specsOf(doc);
   const live = new Set<Spec>();
   const viewOf = (s: Spec): View => {
-    if (!s.view) {
-      s.view = s.build();
-      live.add(s);
-    }
+    if (!s.view) s.view = s.build();
+    // Newest last, so the least recently shown scene is dropped first.
+    live.delete(s);
+    live.add(s);
     return s.view;
   };
   const drop = (s: Spec) => {
@@ -288,7 +291,11 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   const warm = () => {
     tidy = 0;
     const keep = [...near(shots, time), ...near(overlays, time)];
-    for (const s of [...live]) if (!keep.includes(s) && !activeSpecs.includes(s)) drop(s);
+    let spare = live.size - KEEP;
+    for (const s of [...live]) {
+      if (keep.includes(s) || activeSpecs.includes(s)) continue;
+      if (spare-- > 0 || (s.view?.videos.length ?? 0) > 0) drop(s);
+    }
     // One new scene per turn, so building never blocks a frame for long.
     const next = keep.find((s) => !s.view);
     if (next) {
@@ -612,24 +619,28 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       return null;
     },
     box(ref: string) {
-      for (const el of root.querySelectorAll<HTMLElement>("[data-ref]")) {
-        if (el.dataset.ref !== ref) continue;
+      // Browsers disagree on whether client rects inside a zoomed element are
+      // zoomed, so measure against the host, whose real size is known.
+      const from = root.getBoundingClientRect();
+      const to = (host.parentElement ?? host).getBoundingClientRect();
+      const k = exporting || !from.width ? 1 : to.width / from.width;
+      const rect = (els: Element[]) => {
+        const rs = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
+        if (rs.length === 0) return null;
+        const l = Math.min(...rs.map((r) => r.left));
+        const t = Math.min(...rs.map((r) => r.top));
+        const w = Math.max(...rs.map((r) => r.right)) - l;
+        const h = Math.max(...rs.map((r) => r.bottom)) - t;
+        return new DOMRect(to.left + (l - from.left) * k, to.top + (t - from.top) * k, w * k, h * k);
+      };
+      for (const el of root.querySelectorAll<HTMLElement>(`[data-ref="${ref}"]`)) {
         if (getComputedStyle(el).visibility === "hidden") continue;
-        const inner = el.querySelector<HTMLElement>(":scope > .ovk") ?? el;
-        if (el.tagName.toLowerCase() === "svg") {
-          // An arrow's svg covers the frame: box its drawn paths instead.
-          const paths = [...el.querySelectorAll("path")].map((p) => p.getBoundingClientRect());
-          if (paths.length === 0) return null;
-          const l = Math.min(...paths.map((r) => r.left));
-          const t = Math.min(...paths.map((r) => r.top));
-          return new DOMRect(
-            l,
-            t,
-            Math.max(...paths.map((r) => r.right)) - l,
-            Math.max(...paths.map((r) => r.bottom)) - t,
-          );
-        }
-        return inner.getBoundingClientRect();
+        // An arrow's svg covers the frame: box its drawn paths instead.
+        if (el.tagName.toLowerCase() === "svg") return rect([...el.querySelectorAll("path")]);
+        // A text shot is as big as its text, not the whole frame.
+        const stage = el.querySelector(":scope .place > .stage");
+        if (stage) return rect([...stage.children]);
+        return rect([el.querySelector(":scope > .ovk") ?? el]);
       }
       return null;
     },

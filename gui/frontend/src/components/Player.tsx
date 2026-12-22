@@ -455,8 +455,9 @@ export default function Player({
             style={{
               width: doc.width,
               height: doc.height,
-              transform: `scale(${scale})`,
-              transformOrigin: "0 0",
+              // zoom, not transform: the picture is painted at the size it is
+              // seen, not at 1920x1080 and then shrunk.
+              zoom: scale,
             }}
           />
           {hover && !drag.current && <div className="pm-hover" style={hover} />}

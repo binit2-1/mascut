@@ -28,6 +28,22 @@ mkdir "$work/project"
 (cd "$src" && tar --exclude=./renders --exclude=./build --exclude=./.mascut/history -cf - .) | tar -xf - -C "$work/project"
 printf '{"theme":"studio-dark","lastProject":"%s","recent":["%s"]}' "$work/project" "$work/project" > "$work/config/mascut/gui.json"
 
+# A bus that can start no services. The default one starts a second KDE Wallet
+# on every run, which asks for the wallet password on top of the desktop.
+cat > "$work/bus.conf" <<BUS
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir=$work/run</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+BUS
+
 cat > "$work/inner.sh" <<IN
 export XDG_RUNTIME_DIR="$work/run"
 kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --width 1600 --height 900 --socket hidden >"$work/kwin.log" 2>&1 &
@@ -42,7 +58,7 @@ env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_
 IN
 systemd-run --user --scope --quiet --unit="$unit" -p MemoryMax=2G \
   env -u DISPLAY DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/run/none" prlimit --nofile=2048 \
-  dbus-run-session -- bash "$work/inner.sh" >"$work/log" 2>&1 &
+  dbus-run-session --config-file="$work/bus.conf" -- bash "$work/inner.sh" >"$work/log" 2>&1 &
 
 peak=0; files=0; idle=0; seen=
 for _ in $(seq 1 240); do

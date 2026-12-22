@@ -1236,6 +1236,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	var mounts = 0;
 	var AHEAD = 3;
 	var BEHIND = 2;
+	var KEEP = 40;
 	function mount(host, first, opts) {
 		let doc = first;
 		const scope = `m${++mounts}`;
@@ -1430,10 +1431,9 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		let { shots, overlays } = specsOf(doc);
 		const live = /* @__PURE__ */ new Set();
 		const viewOf = (s) => {
-			if (!s.view) {
-				s.view = s.build();
-				live.add(s);
-			}
+			if (!s.view) s.view = s.build();
+			live.delete(s);
+			live.add(s);
 			return s.view;
 		};
 		const drop = (s) => {
@@ -1459,7 +1459,11 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const warm = () => {
 			tidy = 0;
 			const keep = [...near(shots, time), ...near(overlays, time)];
-			for (const s of [...live]) if (!keep.includes(s) && !activeSpecs.includes(s)) drop(s);
+			let spare = live.size - KEEP;
+			for (const s of [...live]) {
+				if (keep.includes(s) || activeSpecs.includes(s)) continue;
+				if (spare-- > 0 || (s.view?.videos.length ?? 0) > 0) drop(s);
+			}
 			const next = keep.find((s) => !s.view);
 			if (next) {
 				viewOf(next);
@@ -1745,18 +1749,24 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				return null;
 			},
 			box(ref) {
-				for (const el of root.querySelectorAll("[data-ref]")) {
-					if (el.dataset.ref !== ref) continue;
+				const from = root.getBoundingClientRect();
+				const to = (host.parentElement ?? host).getBoundingClientRect();
+				const k = exporting || !from.width ? 1 : to.width / from.width;
+				const rect = (els) => {
+					const rs = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
+					if (rs.length === 0) return null;
+					const l = Math.min(...rs.map((r) => r.left));
+					const t = Math.min(...rs.map((r) => r.top));
+					const w = Math.max(...rs.map((r) => r.right)) - l;
+					const h = Math.max(...rs.map((r) => r.bottom)) - t;
+					return new DOMRect(to.left + (l - from.left) * k, to.top + (t - from.top) * k, w * k, h * k);
+				};
+				for (const el of root.querySelectorAll(`[data-ref="${ref}"]`)) {
 					if (getComputedStyle(el).visibility === "hidden") continue;
-					const inner = el.querySelector(":scope > .ovk") ?? el;
-					if (el.tagName.toLowerCase() === "svg") {
-						const paths = [...el.querySelectorAll("path")].map((p) => p.getBoundingClientRect());
-						if (paths.length === 0) return null;
-						const l = Math.min(...paths.map((r) => r.left));
-						const t = Math.min(...paths.map((r) => r.top));
-						return new DOMRect(l, t, Math.max(...paths.map((r) => r.right)) - l, Math.max(...paths.map((r) => r.bottom)) - t);
-					}
-					return inner.getBoundingClientRect();
+					if (el.tagName.toLowerCase() === "svg") return rect([...el.querySelectorAll("path")]);
+					const stage = el.querySelector(":scope .place > .stage");
+					if (stage) return rect([...stage.children]);
+					return rect([el.querySelector(":scope > .ovk") ?? el]);
 				}
 				return null;
 			},
