@@ -38,18 +38,23 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 	if _, err := os.Stat(narr); err != nil {
 		return fmt.Errorf("narration %s not found: %w", narr, err)
 	}
+	want := pr.Abs(pl.Audio.Transcript)
+	if transcribeExact(narr, want, model) == nil {
+		return nil
+	}
 	if err := run.Hyperframes(filepath.Dir(narr), "transcribe", filepath.Base(narr),
 		"--engine", "whisper", "--model", model, "--language", Language); err != nil {
 		return fmt.Errorf("transcribe: %w", err)
 	}
 	// HyperFrames writes transcript.json next to the audio file.
 	got := filepath.Join(filepath.Dir(narr), "transcript.json")
-	want := pr.Abs(pl.Audio.Transcript)
 	if got != want {
 		if err := os.Rename(got, want); err != nil {
 			return err
 		}
 	}
+	// The first run installs whisper; from then on the exact times work.
+	_ = transcribeExact(narr, want, model)
 	return nil
 }
 
