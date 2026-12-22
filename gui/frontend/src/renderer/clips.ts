@@ -6,43 +6,46 @@
 import type { Media } from "./types";
 
 const IDLE_VIDEOS = 3;
-const STRIPS = 16;
+const STRIPS = 12;
+
+interface Strip {
+  bitmap: ImageBitmap | null;
+  ready: Promise<void>;
+}
 
 export class ClipPool {
   private idle: HTMLVideoElement[] = [];
-  private strips = new Map<string, HTMLImageElement>();
-  private decoded = new WeakSet<HTMLImageElement>();
+  private strips = new Map<string, Strip>();
 
   // A strip's picture, loading it on first use. The least used go first.
-  strip(url: string): HTMLImageElement {
-    let img = this.strips.get(url);
-    if (img) this.strips.delete(url);
+  // It is kept as a bitmap: the web view throws an <img>'s pixels away and
+  // would unpack them again in the middle of a drag.
+  strip(url: string): Strip {
+    let s = this.strips.get(url);
+    if (s) this.strips.delete(url);
     else {
-      img = new Image();
-      img.decoding = "async";
-      img.crossOrigin = "anonymous";
-      img.src = url;
-      // Unpack it off the main thread. Drawing it first would do that in the
-      // middle of a drag, and a strip is as large as a photo.
-      const made = img;
-      made.decode().then(
-        () => {
-          this.decoded.add(made);
-          made.dispatchEvent(new Event("ready"));
-        },
-        () => {}, // gone or broken: the clip stays empty until its video shows
-      );
+      const made: Strip = { bitmap: null, ready: Promise.resolve() };
+      made.ready = fetch(url)
+        .then((r) => r.blob())
+        .then((b) => createImageBitmap(b))
+        .then((b) => {
+          if (this.strips.get(url) === made) made.bitmap = b;
+          else b.close();
+        })
+        .catch(() => {}); // the clip stays empty until its video shows
+      s = made;
     }
-    this.strips.set(url, img);
+    this.strips.set(url, s);
     if (this.strips.size > STRIPS) {
       const oldest = this.strips.keys().next().value;
-      if (oldest) this.strips.delete(oldest);
+      if (oldest) this.forget(oldest);
     }
-    return img;
+    return s;
   }
 
-  ready(img: HTMLImageElement) {
-    return this.decoded.has(img);
+  private forget(url: string) {
+    this.strips.get(url)?.bitmap?.close();
+    this.strips.delete(url);
   }
 
   take(url: string): HTMLVideoElement {
@@ -67,7 +70,7 @@ export class ClipPool {
   close() {
     for (const v of this.idle) shut(v);
     this.idle = [];
-    this.strips.clear();
+    for (const url of [...this.strips.keys()]) this.forget(url);
   }
 }
 
@@ -86,7 +89,7 @@ export class Clip {
   private shown = -1; // the strip frame on the canvas
   private swapped = false;
   private wanted = 0;
-  private waiting: HTMLImageElement | null = null;
+  private waiting: Strip | null = null;
 
   constructor(
     private pool: ClipPool,
@@ -111,13 +114,16 @@ export class Clip {
     if (!st) return;
     const n = Math.max(0, Math.min(st.count - 1, Math.floor(want * st.fps)));
     if (n === this.shown) return;
-    const img = this.pool.strip(this.stripUrl);
-    if (!this.pool.ready(img)) {
+    const strip = this.pool.strip(this.stripUrl);
+    if (!strip.bitmap) {
       this.canvas.dataset.wait = "";
       this.wanted = want;
-      if (this.waiting !== img) {
-        this.waiting = img;
-        img.addEventListener("ready", () => !this.swapped && this.paint(this.wanted), { once: true });
+      if (this.waiting !== strip) {
+        this.waiting = strip;
+        void strip.ready.then(() => {
+          if (this.waiting === strip) this.waiting = null;
+          if (strip.bitmap && !this.swapped) this.paint(this.wanted);
+        });
       }
       return;
     }
@@ -125,7 +131,7 @@ export class Clip {
     this.shown = n;
     const sx = (n % st.cols) * st.w;
     const sy = Math.floor(n / st.cols) * st.h;
-    this.canvas.getContext("2d")?.drawImage(img, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
+    this.canvas.getContext("2d")?.drawImage(strip.bitmap, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
   }
 
   private swap(toVideo: boolean) {

@@ -124,3 +124,13 @@
 - Moved navigation to a shared top bar, redesigned the Projects landing page and recent cards, grouped the editor toolbar, and added framed panels with distinct workspace surfaces.
 - Reworked Captions as a two-column style-and-preview workspace and refreshed the theme gallery.
 - Inspected the rebuilt browser layout, then verified the two-way scrub, timeline context action, and panel tabs. `make check`, TypeScript, the Wails build, and native play and pause passed.
+
+## Smooth, simple editor (2026-12-22, in progress)
+
+- Done: light scrubbing and edits, no sound effects, one-screen layout, Figma-style text, **← Projects**.
+- Speed, demo project on one core, before → after: slow scrub 41 → 60 fps, fast scrub 33 → 60 fps, edit visible 1522 → 49 ms (measured before the new layout).
+- Speed, 1.5-minute heavy project with the new layout: four cores 56–59 fps; one core about 29 fps on the first scrub, then 50 or more; edits 60 ms.
+- 10-minute heavy project (1,250 items): safe (about 700 open files, 0.8–1 GB), playback 60 fps, edits about 0.1 s.
+- Missed target: the first drag through a freshly opened 10-minute project stalls once for about 1.4 s.
+- Exported frames match the version before this work (SSIM 0.999999, ten frames of the demo).
+- Next: plain fields instead of JSON for cards, diagrams and trims; Create from audio; the one-minute test video.

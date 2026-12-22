@@ -25,7 +25,7 @@ visual change; the human will.
 
 ## Refs
 
-A ref names a beat (`b03`) or an item inside it: `b03:shot:1`, `b03:overlay:0`, `b03:sfx:2`.
+A ref names a beat (`b03`) or an item inside it: `b03:shot:1`, `b03:overlay:0`.
 Shot 0 is the beat's main visual. Indices change when items are added or removed in that
 beat, so run `mascut timeline` again after inserts and deletes instead of guessing.
 
@@ -39,10 +39,9 @@ Add `--dir <dir>` (default: the current folder).
 | Move a sticker, shot or sound | `mascut edit move b02:overlay:0 --to 5.5` |
 | Make a shot or overlay shorter or longer | `mascut edit trim b02:shot:1 --end 6.8` |
 | Add a cut | `mascut edit split --at 3.3`, then `set` the new shot |
-| Remove items | `mascut edit delete b02:overlay:1 b02:sfx:0` |
+| Remove items | `mascut edit delete b02:overlay:1` |
 | Add a sticker | `mascut edit insert overlay --at 3.2 type=sticker text="one owner" style=red` |
 | Add a shot (it overwrites what was there) | `mascut edit insert shot --at 5 --end 6.4 type=image asset=ferris` |
-| Add a sound effect | `mascut edit insert sfx --at 2 sound=whoosh` |
 | Change fields | `mascut edit set b01:shot:2 type=kinetic text="it fights you" transition=glitch` |
 | Remove a field | `mascut edit set b01:shot:2 zoom=null` |
 | Move a sentence boundary | `mascut edit edge b03 --at 9.1` (locks both beats: sync keeps your timing) |

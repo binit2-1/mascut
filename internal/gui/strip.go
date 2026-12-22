@@ -24,7 +24,7 @@ import (
 const (
 	stripFrames = 100     // most frames in one strip
 	stripFPS    = 12      // short clips: this many per second
-	stripPixels = 6000000 // about the size of a 6 MP photo
+	stripPixels = 3000000 // 12 MB unpacked
 	stripCols   = 10
 	photoWidth  = 1280
 )
@@ -44,7 +44,7 @@ func (s *Service) strip(projectDir, source string) (*studio.Strip, string) {
 	if strings.EqualFold(filepath.Ext(source), ".webm") {
 		return nil, ""
 	}
-	key, ok := previewKey("strip", source)
+	key, ok := previewKey("strip2", source)
 	if !ok {
 		return nil, ""
 	}

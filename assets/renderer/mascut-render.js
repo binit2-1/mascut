@@ -2,34 +2,34 @@ var MascutRender = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	// src/renderer/clips.ts
 	var IDLE_VIDEOS = 3;
-	var STRIPS = 16;
+	var STRIPS = 12;
 	var ClipPool = class {
 		idle = [];
 		strips = /* @__PURE__ */ new Map();
-		decoded = /* @__PURE__ */ new WeakSet();
 		strip(url) {
-			let img = this.strips.get(url);
-			if (img) this.strips.delete(url);
+			let s = this.strips.get(url);
+			if (s) this.strips.delete(url);
 			else {
-				img = new Image();
-				img.decoding = "async";
-				img.crossOrigin = "anonymous";
-				img.src = url;
-				const made = img;
-				made.decode().then(() => {
-					this.decoded.add(made);
-					made.dispatchEvent(new Event("ready"));
-				}, () => {});
+				const made = {
+					bitmap: null,
+					ready: Promise.resolve()
+				};
+				made.ready = fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => {
+					if (this.strips.get(url) === made) made.bitmap = b;
+					else b.close();
+				}).catch(() => {});
+				s = made;
 			}
-			this.strips.set(url, img);
+			this.strips.set(url, s);
 			if (this.strips.size > STRIPS) {
 				const oldest = this.strips.keys().next().value;
-				if (oldest) this.strips.delete(oldest);
+				if (oldest) this.forget(oldest);
 			}
-			return img;
+			return s;
 		}
-		ready(img) {
-			return this.decoded.has(img);
+		forget(url) {
+			this.strips.get(url)?.bitmap?.close();
+			this.strips.delete(url);
 		}
 		take(url) {
 			const i = this.idle.findIndex((v) => v.dataset.url === url);
@@ -51,7 +51,7 @@ var MascutRender = (function(exports) {
 		close() {
 			for (const v of this.idle) shut(v);
 			this.idle = [];
-			this.strips.clear();
+			for (const url of [...this.strips.keys()]) this.forget(url);
 		}
 	};
 	function shut(v) {
@@ -94,13 +94,16 @@ var MascutRender = (function(exports) {
 			if (!st) return;
 			const n = Math.max(0, Math.min(st.count - 1, Math.floor(want * st.fps)));
 			if (n === this.shown) return;
-			const img = this.pool.strip(this.stripUrl);
-			if (!this.pool.ready(img)) {
+			const strip = this.pool.strip(this.stripUrl);
+			if (!strip.bitmap) {
 				this.canvas.dataset.wait = "";
 				this.wanted = want;
-				if (this.waiting !== img) {
-					this.waiting = img;
-					img.addEventListener("ready", () => !this.swapped && this.paint(this.wanted), { once: true });
+				if (this.waiting !== strip) {
+					this.waiting = strip;
+					strip.ready.then(() => {
+						if (this.waiting === strip) this.waiting = null;
+						if (strip.bitmap && !this.swapped) this.paint(this.wanted);
+					});
 				}
 				return;
 			}
@@ -108,7 +111,7 @@ var MascutRender = (function(exports) {
 			this.shown = n;
 			const sx = n % st.cols * st.w;
 			const sy = Math.floor(n / st.cols) * st.h;
-			this.canvas.getContext("2d")?.drawImage(img, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
+			this.canvas.getContext("2d")?.drawImage(strip.bitmap, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
 		}
 		swap(toVideo) {
 			if (toVideo === this.swapped || !this.video) return;

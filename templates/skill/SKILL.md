@@ -29,7 +29,7 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 4. **Assets.** Fetch real things: footage of the actual person or product, real logos, real headlines, memes, cutouts. Use `mascut assets search|add|logo|clip|shot|cutout|key` (see `assets.md`). Then look at every file you fetched, because a wrong logo or a blurry face ruins the shot.
 5. **plan.json.** For each beat:
    - fill `visual`, then `shots` (extra cuts inside the beat);
-   - add `overlays` (stickers, name tags, arrows, pointers, cutouts) and `sfx`;
+   - add `overlays` (stickers, name tags, arrows, pointers, cutouts, free `text`);
    - set `transition` on about 1 cut in 5.
 
    Change only these fields plus `notes` and `commentary`. Never hand-edit `start` or `end`, except on beats the human has `locked`.
@@ -65,7 +65,7 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 - `references/plan-schema.md`: every field of plan.json.
 - `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.
 - `references/motion.md`: zooms, transitions, pops, and custom GSAP scenes.
-- `references/audio.md`: sound effects, music bed, loudness.
+- `references/audio.md`: voice, music bed, loudness.
 - `references/formats.md`: sizes, safe zones, captions per format.
 - `references/lessons.md`: the human's approved corrections (these win).
 - `examples/`: complete plans for a 16:9 video and a 9:16 short.

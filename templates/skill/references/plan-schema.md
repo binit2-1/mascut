@@ -34,7 +34,6 @@
     { "type": "nametag", "text": "KEN THOMPSON", "at": 0.2 },
     { "type": "sticker", "text": "1971", "style": "pixel", "x": 82, "y": 18, "at": 0.6 }
   ],
-  "sfx": [ { "at": 0.6, "sound": "pop" } ],
   "commentary": false,            // true when the narration talks over a third-party clip
   "notes": "free text"
 }
@@ -102,17 +101,13 @@ Common fields:
 | type | fields | look |
 |---|---|---|
 | `sticker` | `text`, `style`: red \| yellow \| stamp \| comic \| pixel \| starburst \| price \| white | Bold text sticker with an overshoot pop |
+| `text` | `text`, `x`, `y`, `size` (px on a 1080-wide frame), `w` (wrap width %), `weight`, `align`, `color`, `outline`, `fill`, `rot`, `typeface`, `enter` (none, pop, fade, left, right, bottom) | Free text anywhere, no box unless `fill` is set |
 | `nametag` | `text` | Red block, white condensed caps, bottom-left |
 | `arrow` | `x`, `y` (tail), `tx`, `ty` (head), `color` | Hand-drawn curved arrow that draws itself |
 | `pointer` | `x`, `y`, `text` (emoji, default 👉) | Pointing hand that nudges toward a spot |
 | `image` | `asset`, `x`, `y`, `scale`, `enter` | A meme or cutout sticker over the shot |
 | `emoji` | `text` | A big emoji pop |
 | `label` | `text` | The old white label (prefer `sticker`) |
-
-## SFX (`beat.sfx`)
-`{ "at": seconds-into-beat, "sound": whoosh | pop | glitch | ding | click | boom | riser | scratch | typing | cash }`.
-
-`audio.autoSfx` already adds a whoosh on every effect transition and a pop on every sticker, name tag and image overlay. Add the others by hand (see `audio.md`).
 
 ## Assets
 Reference media by id. `mascut assets use <id> <dir>` copies its provenance into `plan.assets`, and `credits.md` lists every source at render.
@@ -121,7 +116,7 @@ Reference media by id. `mascut assets use <id> <dir>` copies its provenance into
 
 - `captions.words` is an optional array of `{text, start, end}` entries in video seconds. It overrides
   automatic caption words in preview and export. Omit it to use aligned narration captions.
-- `audio.narrationGain`, `audio.musicGain`, and `audio.effectsGain` are optional linear gains from
+- `audio.narrationGain` and `audio.musicGain` are optional linear gains from
   0 (mute) to 1. Omit them to use the default mix.
 
 ### Project typefaces
