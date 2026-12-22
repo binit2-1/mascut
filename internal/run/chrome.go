@@ -60,7 +60,8 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, bin,
-		"--headless=new", "--remote-debugging-port=0", "--user-data-dir="+dir,
+		"--headless=new", "--remote-debugging-port=0", "--password-store=basic", // basic: never ask for the desktop wallet
+		"--user-data-dir="+dir,
 		"--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
 		"--autoplay-policy=no-user-gesture-required", "--force-device-scale-factor=1",
 		"--disable-background-timer-throttling", "--disable-renderer-backgrounding",
