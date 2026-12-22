@@ -182,3 +182,13 @@ func TestDraftsNeverSearchTheOpenWeb(t *testing.T) {
 		}
 	}
 }
+
+func TestPictureNamedWithoutAtIsStillFetched(t *testing.T) {
+	d := &job{board: &board{Beats: []plan.Beat{{Visual: plan.Visual{Type: "clip", Asset: "beanwait"},
+		Overlays: []plan.Overlay{{Type: "image", Asset: "@hourglass"}, {Type: "sticker", Text: "unused"}}}}}}
+	for key, want := range map[string]bool{"beanwait": true, "hourglass": true, "unused": false, "bean": false} {
+		if got := d.wanted(&need{Key: key, How: "meme"}); got != want {
+			t.Errorf("%s: wanted %v, got %v", key, want, got)
+		}
+	}
+}

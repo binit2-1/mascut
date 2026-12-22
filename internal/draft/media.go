@@ -204,7 +204,9 @@ func (d *job) count() (have, all int) {
 // wanted reports whether the storyboard still uses a picture.
 func (d *job) wanted(n *need) bool {
 	data, _ := json.Marshal(d.board.Beats)
-	if strings.Contains(string(data), `"@`+n.Key+`"`) || n.How == "logo" {
+	// An AI often leaves out the @, so the field decides, not the mark.
+	used := regexp.MustCompile(`"(asset|vs|bg|avatar)":"@?` + regexp.QuoteMeta(n.Key) + `"`)
+	if used.Match(data) || n.How == "logo" {
 		return true
 	}
 	for _, nm := range d.board.Names {
