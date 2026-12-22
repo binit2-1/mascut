@@ -3,8 +3,6 @@
 package captions
 
 import (
-	"strings"
-
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
@@ -35,7 +33,7 @@ func Group(words []transcript.Word, perLine int, maxGap float64) []Line {
 			flush()
 		}
 		cur = append(cur, w)
-		if len(cur) >= perLine || strings.ContainsAny(w.Text[len(w.Text)-1:], ".!?") {
+		if len(cur) >= perLine || transcript.EndsSentence(w.Text) {
 			flush()
 		}
 	}

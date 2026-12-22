@@ -31,7 +31,7 @@ Both write the whole plan to `<dir>/storyboard.md` and check it before they down
 
 1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`
    by the formula in `script.md` (about 210 wpm, a hook in the first sentence, a joke every 10–15 s).
-2. **Voice and sync.** The human records `audio/narration.wav`. Otherwise run `mascut voice <dir>`. The robot voice is only for timing drafts; ask first before ElevenLabs, because it costs money. Then run `mascut plan init <dir> && mascut transcribe <dir> && mascut plan sync <dir>`. Every beat now has real start and end times.
+2. **Voice and sync.** The human records `audio/narration.wav`. Otherwise run `mascut voice <dir>`. It is free and runs on this computer; ask first before ElevenLabs or Sarvam, because they cost money. Then run `mascut plan init <dir> && mascut transcribe <dir> && mascut plan sync <dir>`. Every beat now has real start and end times.
 3. **Shot list.** Before touching JSON, write the table from `shots.md` in `notes.md`. Every row is: time | exact words | what is on screen | source. A new picture lands every 2–2.5 s (1.5 s for 9:16), and an element changes every 1–1.5 s. Reject any row where the screen does not show what the words say.
 4. **Assets.** Fetch real things: footage of the actual person or product, real logos, real headlines, memes, cutouts. Use `mascut assets search|add|logo|clip|shot|cutout|key` (see `assets.md`). Then look at every file you fetched, because a wrong logo or a blurry face ruins the shot.
 5. **plan.json.** For each beat:

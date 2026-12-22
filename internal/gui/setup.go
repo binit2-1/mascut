@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 // Setup is how far a project has got: script, narration, word timings.
@@ -83,9 +85,8 @@ func (s *Service) ImportNarration(dir, file string) error {
 	return s.useNarration(pr, pl, out)
 }
 
-// GenerateVoice reads script.txt aloud with the free local espeak-ng voice
-// (robotic, good for timing drafts).
-func (s *Service) GenerateVoice(dir string) error {
+// GenerateVoice reads script.txt aloud with the chosen voice.
+func (s *Service) GenerateVoice(ctx context.Context, dir string, c voice.Choice) error {
 	pr, pl, err := load(dir)
 	if err != nil {
 		return err
@@ -95,15 +96,15 @@ func (s *Service) GenerateVoice(dir string) error {
 		return fmt.Errorf("write the narration script first")
 	}
 	out := narrationPath(pr, pl)
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+	raw := out + ".voice.wav" // a failed reading leaves the old narration alone
+	defer os.Remove(raw)
+	if err := voice.Say(ctx, c, string(text), raw, 0); err != nil {
 		return err
 	}
-	if err := audio.Espeak(string(text), out); err != nil {
+	if err := audio.Process(raw, out, audio.Defaults()); err != nil {
 		return err
 	}
-	if err := audio.Process(out, out, audio.Defaults()); err != nil {
-		return err
-	}
+	pl.Audio.Language = c.Language
 	return s.useNarration(pr, pl, out)
 }
 

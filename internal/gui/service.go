@@ -15,6 +15,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/theme"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 // Service holds the GUI's state: just where settings live.
@@ -25,6 +26,7 @@ type Service struct {
 	media        mediaServer
 	proxies      previewCache
 	posterMu     sync.Mutex
+	found        found
 }
 
 // New uses ~/.config/mascut/gui.json for settings.
@@ -35,10 +37,11 @@ func New() *Service {
 
 // Settings are the GUI's own preferences (not part of any video).
 type Settings struct {
-	Theme       string   `json:"theme"`
-	LastProject string   `json:"lastProject"`
-	Recent      []string `json:"recent"`     // project folders, newest first
-	SaveFolder  string   `json:"saveFolder"` // where exports go; empty = ask each time
+	Theme       string       `json:"theme"`
+	LastProject string       `json:"lastProject"`
+	Recent      []string     `json:"recent"`     // project folders, newest first
+	SaveFolder  string       `json:"saveFolder"` // where exports go; empty = ask each time
+	Voice       voice.Choice `json:"voice"`      // the voice used last
 }
 
 // maxRecent is how many projects the home screen remembers.

@@ -204,7 +204,9 @@ func (d *job) count() (have, all int) {
 // wanted reports whether the storyboard still uses a picture.
 func (d *job) wanted(n *need) bool {
 	data, _ := json.Marshal(d.board.Beats)
-	if strings.Contains(string(data), `"@`+n.Key+`"`) || n.How == "logo" {
+	// An AI often leaves out the @, so the field decides, not the mark.
+	used := regexp.MustCompile(`"(asset|vs|bg|avatar)":"@?` + regexp.QuoteMeta(n.Key) + `"`)
+	if used.Match(data) || n.How == "logo" {
 		return true
 	}
 	for _, nm := range d.board.Names {
@@ -219,6 +221,20 @@ var badKey = regexp.MustCompile(`[^a-z0-9-]+`)
 
 func (d *job) id(n *need) string {
 	return d.lib.MakeID(d.slug + "-" + badKey.ReplaceAllString(strings.ToLower(n.Key), "-"))
+}
+
+// sources are the providers and kinds to try for a picture, best first. Never
+// "web": pictures of unknown owners are only ever picked by a person.
+func sources(how string) [][2]string {
+	switch how {
+	case "sticker":
+		return [][2]string{{"giphy", "sticker"}}
+	case "meme", "moving":
+		return [][2]string{{"giphy", "gif"}}
+	case "stock":
+		return [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
+	}
+	return [][2]string{{"wikipedia", "image"}, {"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
 }
 
 func (d *job) search(ctx context.Context, n *need) {
@@ -270,18 +286,7 @@ func (d *job) search(ctx context.Context, n *need) {
 		d.footage(ctx, n, q, fail)
 		return
 	default:
-		var from [][2]string // provider, kind
-		switch n.How {
-		case "sticker":
-			from = [][2]string{{"giphy", "sticker"}}
-		case "meme", "moving":
-			from = [][2]string{{"giphy", "gif"}}
-		case "stock":
-			from = [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
-		default:
-			from = [][2]string{{"wikipedia", "image"}, {"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
-		}
-		for _, f := range from {
+		for _, f := range sources(n.How) {
 			p, err := assets.ProviderByName(f[0])
 			if err != nil {
 				fail(err)

@@ -1426,3 +1426,90 @@ textarea:not([data-slot]) {
     display: none;
   }
 }
+
+/* ---- Voice picker ------------------------------------------------------ */
+.voice {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+}
+.create-idea .voice {
+  margin-top: 0;
+}
+.voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.voice-name {
+  flex: 1 1 150px;
+  max-width: 260px;
+}
+.voice small {
+  color: var(--fg-muted);
+}
+.voice small.voice-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.create-label {
+  margin-top: 6px;
+  color: var(--fg-muted);
+}
+
+/* ---- Connections -------------------------------------------------------- */
+.conns {
+  margin-bottom: 48px;
+}
+.conns ul {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+.conn {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.conn-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.conn-what small,
+.conn-said {
+  color: var(--fg-muted);
+}
+.conn-what small {
+  flex-basis: 100%;
+}
+.conn-do {
+  display: flex;
+  gap: 4px;
+}
+.conn-key {
+  display: flex;
+  grid-column: 2 / -1;
+  gap: 8px;
+}
+.conn-key input {
+  max-width: 420px;
+}
+.conn-said {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.conn-said.bad {
+  color: var(--danger);
+}

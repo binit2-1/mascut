@@ -15,6 +15,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 // App is bound to the frontend. Each method is a thin call into
@@ -82,25 +83,25 @@ func (a *App) PickAudio() (string, error) {
 
 // CreateFromAudio makes a whole first draft from a recording. Its progress
 // arrives as "create:event"; StopAgent stops it.
-func (a *App) CreateFromAudio(file, format, engine string) (gui.ProjectInfo, error) {
+func (a *App) CreateFromAudio(file, language, format, engine string) (gui.ProjectInfo, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {
 		return gui.ProjectInfo{}, err
 	}
 	defer done()
-	return a.svc.CreateFromAudio(ctx, file, format, engine, func(e agent.Event) {
+	return a.svc.CreateFromAudio(ctx, file, language, format, engine, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
 }
 
 // CreateFromIdea is the same from a line of text instead of a recording.
-func (a *App) CreateFromIdea(idea string, seconds float64, format, engine string) (gui.ProjectInfo, error) {
+func (a *App) CreateFromIdea(idea string, seconds float64, c voice.Choice, format, engine string) (gui.ProjectInfo, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {
 		return gui.ProjectInfo{}, err
 	}
 	defer done()
-	return a.svc.CreateFromIdea(ctx, idea, seconds, format, engine, func(e agent.Event) {
+	return a.svc.CreateFromIdea(ctx, idea, seconds, c, format, engine, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
 }
@@ -319,8 +320,40 @@ func (a *App) RevealFile(path string) {
 
 func (a *App) Setup(dir string) (gui.Setup, error) { return a.svc.Setup(dir) }
 func (a *App) SaveScript(dir, text string) error   { return a.svc.SaveScript(dir, text) }
-func (a *App) GenerateVoice(dir string) error      { return a.svc.GenerateVoice(dir) }
 func (a *App) SyncToNarration(dir string) error    { return a.svc.SyncToNarration(dir) }
+
+func (a *App) VoiceEngines() []voice.Engine { return a.svc.VoiceEngines() }
+func (a *App) Voices(engine, language string) ([]voice.Voice, error) {
+	return a.svc.Voices(a.ctx, engine, language)
+}
+func (a *App) VoiceSample(c voice.Choice) (string, error)       { return a.svc.VoiceSample(a.ctx, c) }
+func (a *App) SetVoice(c voice.Choice) error                    { return a.svc.SetVoice(c) }
+func (a *App) Connections() []gui.Connection                    { return a.svc.Connections() }
+func (a *App) SaveKey(id, key string) ([]gui.Connection, error) { return a.svc.SaveKey(id, key) }
+func (a *App) CheckKey(id string) (string, error)               { return a.svc.CheckKey(a.ctx, id) }
+func (a *App) FindMedia(query, kind, source string) (gui.FoundMedia, error) {
+	return a.svc.FindMedia(a.ctx, query, kind, source)
+}
+func (a *App) AddFound(dir, ref string, at float64, over bool) (gui.EditResult, error) {
+	return a.svc.AddFound(dir, ref, at, over)
+}
+
+// OpenKeyPage and OpenFoundPage open only addresses the Go side knows.
+func (a *App) OpenKeyPage(id string) {
+	if page := a.svc.KeyPage(id); page != "" {
+		runtime.BrowserOpenURL(a.ctx, page)
+	}
+}
+func (a *App) OpenFoundPage(ref string) {
+	if page := a.svc.FoundPage(ref); page != "" {
+		runtime.BrowserOpenURL(a.ctx, page)
+	}
+}
+
+// GenerateVoice reads the script aloud with the chosen voice.
+func (a *App) GenerateVoice(dir string, c voice.Choice) error {
+	return a.svc.GenerateVoice(a.ctx, dir, c)
+}
 
 // ImportNarration asks for a recording and copies it into the project.
 func (a *App) ImportNarration(dir string) error {

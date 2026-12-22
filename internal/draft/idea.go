@@ -7,25 +7,25 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/wrenlyte/mascut/internal/agent"
-	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/skill"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 // wordsPerSecond is how fast the house style talks: about 200 words a minute.
-const wordsPerSecond = 3.3
+func wordsPerSecond(language string) float64 {
+	if language == "hi" {
+		return 3.0 // measured on two readings: 2.98 and 3.16
+	}
+	return 3.3
+}
 
-// voiceName is the free voice that reads the script on this computer.
-const voiceName = "am_michael"
-
-var lengthWords = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)[\s-]*(seconds?|secs?|s|minutes?|mins?|m)\b`)
+var lengthWords = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)[\s-]*(?:(seconds?|secs?|s|minutes?|mins?|m)\b|(सेकंड|सेकेंड|मिनट))`)
 
 // IdeaSeconds reads a length such as "30 sec" out of a request; 45 if none.
 func IdeaSeconds(idea string) float64 {
@@ -34,10 +34,16 @@ func IdeaSeconds(idea string) float64 {
 		return 45
 	}
 	n, _ := strconv.ParseFloat(m[1], 64)
-	if strings.HasPrefix(strings.ToLower(m[2]), "m") {
+	if strings.HasPrefix(strings.ToLower(m[2]), "m") || m[3] == "मिनट" {
 		n *= 60
 	}
 	return max(10, min(n, 600))
+}
+
+// IdeaLetters is about how many characters the script for a request will have,
+// for showing what a paid voice will cost.
+func IdeaLetters(idea, language string) int {
+	return int(IdeaSeconds(idea) * wordsPerSecond(language) * 6)
 }
 
 // FromIdea makes a whole first draft from one line such as "a video on Go in
@@ -50,10 +56,11 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if o.On == nil {
 		o.On = func(agent.Event) {}
 	}
+	o.Language = o.Voice.Language
 	if o.Seconds == 0 {
 		o.Seconds = IdeaSeconds(o.Idea)
 	}
-	if err := VoiceReady(); err != nil {
+	if err := voice.Ready(o.Voice); err != nil {
 		return nil, err
 	}
 	step := func(f string, a ...any) { o.On(agent.Event{Kind: "step", Text: fmt.Sprintf(f, a...)}) }
@@ -67,16 +74,29 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(work)
-	step("Reading it aloud")
+	if cost := voice.Cost(o.Voice.Engine, len([]rune(script))); cost != "" {
+		step("Reading it aloud, %s", cost)
+	} else {
+		step("Reading it aloud")
+	}
 	wav := filepath.Join(work, "voice.wav")
-	if err := speak(ctx, script, wav, o.Seconds); err != nil {
+	if err := voice.Say(ctx, o.Voice, script, wav, o.Seconds); err != nil {
 		return nil, err
 	}
-	o.Audio = wav
+	o.Audio, o.script = wav, script
 	if o.Title == "" {
 		o.Title = title
 	}
 	return FromAudio(ctx, o)
+}
+
+// languageRule tells the AI to work in Hindi; English needs no telling.
+func languageRule(language string) string {
+	if language != "hi" {
+		return ""
+	}
+	return `The video is in Hindi. The title, the narration and all text on screen (stickers, cards, labels, name tags) are in everyday spoken Hindi, in Devanagari, the way young Indians talk about tech: common English words are fine, written in Devanagari in the narration. Company and product names on screen stay in Latin letters. "query", "alts" and "show" of pictures stay in English, because the picture sites are searched in English. The jokes should work for people in India.
+`
 }
 
 func writeScript(ctx context.Context, o Options) (title, script string, err error) {
@@ -84,7 +104,7 @@ func writeScript(ctx context.Context, o Options) (title, script string, err erro
 	if o.Engine == "claude" {
 		web = "Search the web first, two or three times: get today's facts, names, numbers and dates right.\n"
 	}
-	target := int(o.Seconds * wordsPerSecond)
+	target := int(o.Seconds * wordsPerSecond(o.Language))
 	prompt := fmt.Sprintf(`%s
 Write the narration for a video from this request:
 <request>
@@ -93,8 +113,8 @@ Write the narration for a video from this request:
 The request may be vague. Then choose the angle yourself: the most surprising true story, conflict or absurd fact about the topic. Never an encyclopedia entry.
 %sLength: %.0f seconds, so %d words, give or take 8. Every sentence must give the editor something real to show: a person, a product, a logo, a place, a number, or a joke with a known meme.
 It is read by a machine voice: write numbers and symbols the way they are spoken when it would stumble ("C plus plus"), no headings, no stage directions, no emoji.
-Answer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"the whole narration"}`,
-		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target)
+%sAnswer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"the whole narration"}`,
+		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target, languageRule(o.Language))
 	var last error
 	for range 2 {
 		answer, err := agent.Ask(ctx, agent.Request{Engine: o.Engine, Prompt: prompt, Web: true, Effort: "medium"}, func(e agent.Event) {
@@ -124,58 +144,4 @@ Answer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"t
 		return title, script, nil // the pace of the voice evens it out
 	}
 	return "", "", fmt.Errorf("the script could not be written: %w", last)
-}
-
-func voicePython() string {
-	if p := os.Getenv("HYPERFRAMES_PYTHON"); p != "" {
-		return p
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".local", "share", "mascut", "voice", "bin", "python")
-}
-
-// VoiceReady reports what is missing for reading a script aloud.
-func VoiceReady() error {
-	p := voicePython()
-	if exec.Command(p, "-c", "import importlib.util as u,sys;sys.exit(not(u.find_spec('kokoro_onnx') and u.find_spec('soundfile')))").Run() == nil {
-		return nil
-	}
-	dir := filepath.Dir(filepath.Dir(p))
-	return fmt.Errorf("the free voice is not set up yet. Run this once in a terminal, or use your own recording:\nuv venv %s && uv pip install --python %s kokoro-onnx soundfile", dir, p)
-}
-
-// speak reads the script with a free voice on this computer. When the length
-// is off it reads once more, a little faster or slower.
-func speak(ctx context.Context, script, out string, seconds float64) error {
-	text := filepath.Join(filepath.Dir(out), "script.txt")
-	if err := os.WriteFile(text, []byte(script), 0o644); err != nil {
-		return err
-	}
-	speed := 1.15
-	for range 2 {
-		ctx, stop := context.WithTimeout(ctx, 10*time.Minute) // the first time it downloads the voice
-		cmd := exec.CommandContext(ctx, "npx", "-y", "hyperframes@"+run.HyperframesVersion, "tts", "--text-file", text, "--voice", voiceName,
-			"--speed", fmt.Sprintf("%.2f", speed), "--output", out)
-		cmd.Env = append(os.Environ(), "HYPERFRAMES_PYTHON="+voicePython(), "HYPERFRAMES_NO_TELEMETRY=1", "DO_NOT_TRACK=1")
-		cmd.WaitDelay = 3 * time.Second
-		msg, err := cmd.CombinedOutput()
-		stop()
-		if err != nil {
-			lines := strings.Split(strings.TrimSpace(string(msg)), "\n")
-			return fmt.Errorf("reading the script aloud: %v: %s", err, lines[len(lines)-1])
-		}
-		got, err := run.Duration(out)
-		if err != nil {
-			return err
-		}
-		next := max(0.95, min(1.3, speed*got/seconds))
-		if math.Abs(got-seconds) < seconds*0.08 || math.Abs(next-speed) < 0.03 {
-			return nil
-		}
-		speed = next
-	}
-	return nil
 }

@@ -28,4 +28,5 @@ Then run `mascut assets use <id> <dir>` to put it in the plan, and reference it 
 ## Rules
 - No third-party clip on screen for more than 5 s in one shot, and narration always runs over it (`"commentary": true`).
 - Fake posts, fake quotes or fake headlines attributed to real people or outlets are never allowed. Cards show real posts and real headlines.
+- The provider `web` (pictures from the whole internet) is for the human only. Never search it yourself: it costs money and the license is unknown.
 - Never print or ask for API keys. Never publish anything.

@@ -2,19 +2,23 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/audio"
 	"github.com/wrenlyte/mascut/internal/run"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 func init() {
 	register("audio", "<in> -o <out.wav> [--denoise] [--tighten 0.6] [--no-deess]  clean narration to -14 LUFS", cmdAudio)
-	register("voice", "[dir] [--engine espeak|elevenlabs] [--voice-id ID] [--yes]  narration from script.txt", cmdVoice)
+	register("voice", "[dir] [--engine local|elevenlabs|sarvam|espeak] [--voice-id ID] [--lang en|hi] [--yes] | --list  narration from script.txt", cmdVoice)
 	register("thumbnail", "[dir] [--at 1.5] [-o thumb.png]  export a frame of the render as a thumbnail", cmdThumbnail)
 }
 
@@ -51,13 +55,45 @@ func cmdAudio(args []string) error {
 	return nil
 }
 
+// voiceFlags adds the flags that choose a voice.
+func voiceFlags(fs *flag.FlagSet) *voice.Choice {
+	c := &voice.Choice{}
+	fs.StringVar(&c.Engine, "engine", "local", "local (free, on this computer), elevenlabs or sarvam (paid, with your key), or espeak (free, robotic)")
+	fs.StringVar(&c.Voice, "voice-id", "", "the service's voice id (see `mascut voice --list --engine NAME`)")
+	fs.StringVar(&c.Language, "lang", "en", "language of the script: en or hi")
+	return c
+}
+
+// spend asks before a paid service reads n characters.
+func spend(c voice.Choice, n int, yes bool) error {
+	cost := voice.Cost(c.Engine, n)
+	if cost == "" || yes {
+		return nil
+	}
+	fmt.Printf("%s will read about %d characters: %s of your credit.\nSpend it? [y/N] ", c.Engine, n, cost)
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y") {
+		return errors.New("cancelled: nothing was spent")
+	}
+	return nil
+}
+
 func cmdVoice(args []string) error {
 	fs := flags("voice")
-	engine := fs.String("engine", "espeak", "espeak (free, local, robotic) or elevenlabs (paid)")
-	voiceID := fs.String("voice-id", "", "ElevenLabs voice id (or ELEVENLABS_VOICE_ID)")
-	yes := fs.Bool("yes", false, "confirm spending ElevenLabs credits without a prompt")
+	c := voiceFlags(fs)
+	list := fs.Bool("list", false, "list the voices of --engine")
+	yes := fs.Bool("yes", false, "confirm spending credit without a prompt")
 	pos, err := parse(fs, args)
 	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if *list {
+		vs, err := voice.List(ctx, c.Engine, c.Language)
+		for _, v := range vs {
+			fmt.Printf("%-24s %-28s %s\n", v.ID, v.Name, v.About)
+		}
 		return err
 	}
 	pr, pl, err := open(dirArg(pos))
@@ -68,31 +104,23 @@ func cmdVoice(args []string) error {
 	if err != nil || strings.TrimSpace(string(text)) == "" {
 		return errors.New("script.txt is empty: write the narration first")
 	}
+	if err := voice.Ready(*c); err != nil {
+		return err
+	}
+	if err := spend(*c, len([]rune(string(text))), *yes); err != nil {
+		return err
+	}
 	out := pr.Abs(pl.Audio.Narration)
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+	raw := out + ".voice.wav"
+	defer os.Remove(raw)
+	if err := voice.Say(ctx, *c, string(text), raw, 0); err != nil {
 		return err
 	}
-	switch *engine {
-	case "espeak":
-		err = audio.Espeak(string(text), out)
-	case "elevenlabs":
-		n := len([]rune(string(text)))
-		fmt.Printf("ElevenLabs will use about %d characters of your credits.\n", n)
-		if !*yes {
-			fmt.Print("Spend them? [y/N] ")
-			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-			if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y") {
-				return errors.New("cancelled: no credits spent")
-			}
-		}
-		err = audio.ElevenLabs{VoiceID: *voiceID}.Render(string(text), out)
-	default:
-		return fmt.Errorf("unknown engine %q", *engine)
-	}
-	if err != nil {
+	if err := audio.Process(raw, out, audio.Defaults()); err != nil {
 		return err
 	}
-	if err := audio.Process(out, out, audio.Defaults()); err != nil {
+	pl.Audio.Language = c.Language // for the word times
+	if err := pr.Save(pl); err != nil {
 		return err
 	}
 	fmt.Println("wrote", pl.Audio.Narration, "(normalised to -14 LUFS)\nnext: mascut transcribe && mascut plan sync")

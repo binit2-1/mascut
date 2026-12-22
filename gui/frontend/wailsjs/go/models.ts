@@ -71,6 +71,28 @@ export namespace gui {
 	        this.text = source["text"];
 	    }
 	}
+	export class Connection {
+	    id: string;
+	    name: string;
+	    gives: string;
+	    cost: string;
+	    page: string;
+	    set: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Connection(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.gives = source["gives"];
+	        this.cost = source["cost"];
+	        this.page = source["page"];
+	        this.set = source["set"];
+	    }
+	}
 	export class EditResult {
 	    thumbnails?: Record<string, string>;
 	    revision: string;
@@ -143,6 +165,66 @@ export namespace gui {
 		    return a;
 		}
 	}
+	export class FoundItem {
+	    ref: string;
+	    title: string;
+	    kind: string;
+	    preview: string;
+	    author: string;
+	    source: string;
+	    license: string;
+	    unknown: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FoundItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ref = source["ref"];
+	        this.title = source["title"];
+	        this.kind = source["kind"];
+	        this.preview = source["preview"];
+	        this.author = source["author"];
+	        this.source = source["source"];
+	        this.license = source["license"];
+	        this.unknown = source["unknown"];
+	    }
+	}
+	export class FoundMedia {
+	    items: FoundItem[];
+	    noKey: string[];
+	    failed: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new FoundMedia(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], FoundItem);
+	        this.noKey = source["noKey"];
+	        this.failed = source["failed"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ProjectInfo {
 	    dir: string;
 	    title: string;
@@ -178,6 +260,7 @@ export namespace gui {
 	    lastProject: string;
 	    recent: string[];
 	    saveFolder: string;
+	    voice: voice.Choice;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -189,7 +272,26 @@ export namespace gui {
 	        this.lastProject = source["lastProject"];
 	        this.recent = source["recent"];
 	        this.saveFolder = source["saveFolder"];
+	        this.voice = this.convertValues(source["voice"], voice.Choice);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Setup {
 	    script: string;
@@ -682,6 +784,71 @@ export namespace validate {
 	        this.level = source["level"];
 	        this.beat = source["beat"];
 	        this.msg = source["msg"];
+	    }
+	}
+
+}
+
+export namespace voice {
+	
+	export class Choice {
+	    engine: string;
+	    voice: string;
+	    name?: string;
+	    language: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Choice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.engine = source["engine"];
+	        this.voice = source["voice"];
+	        this.name = source["name"];
+	        this.language = source["language"];
+	    }
+	}
+	export class Engine {
+	    id: string;
+	    name: string;
+	    envKey?: string;
+	    languages: string[];
+	    currency?: string;
+	    price?: number;
+	    problem?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Engine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.envKey = source["envKey"];
+	        this.languages = source["languages"];
+	        this.currency = source["currency"];
+	        this.price = source["price"];
+	        this.problem = source["problem"];
+	    }
+	}
+	export class Voice {
+	    id: string;
+	    name: string;
+	    about?: string;
+	    sample?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Voice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.about = source["about"];
+	        this.sample = source["sample"];
 	    }
 	}
 

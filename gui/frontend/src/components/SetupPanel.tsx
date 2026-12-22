@@ -2,11 +2,19 @@
 // the narration and the sync. Every step writes the same files the CLI and the
 // agent use (script.txt, audio/, plan.json).
 
-import { ArrowRight, CheckCircle, Circle, MicrophoneStage, Robot, Waveform } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  CheckCircle,
+  Circle,
+  MicrophoneStage,
+  SpeakerHigh,
+  Waveform,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Api, errorText, type gui } from "../lib/api";
+import { Api, errorText, type gui, type voice as VoiceModel } from "../lib/api";
+import VoicePicker, { useVoice } from "./VoicePicker";
 
 type Props = { dir: string; onChanged: () => void; onDone: () => void };
 
@@ -21,6 +29,7 @@ function Mark({ done }: { done: boolean }) {
 export default function SetupPanel({ dir, onChanged, onDone }: Props) {
   const [st, setSt] = useState<gui.Setup | null>(null);
   const [script, setScript] = useState("");
+  const [voice, setVoice] = useVoice();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -98,7 +107,7 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
         <h2>
           <Mark done={st.narration} /> 2. Voice-over
         </h2>
-        <p className="muted">Import your recording, or make a quick robot voice to check timing.</p>
+        <p className="muted">Import your recording, or choose a voice that reads the script.</p>
         <div className="row">
           <Button
             type="button"
@@ -114,12 +123,19 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
             variant="outline"
             size="sm"
             disabled={busy !== "" || st.beats === 0}
-            onClick={() => step("voice", () => Api.GenerateVoice(dir))}
+            onClick={() => step("voice", () => Api.GenerateVoice(dir, voice as VoiceModel.Choice))}
           >
-            <Robot size={16} /> {busy === "voice" ? "Generating…" : "Generate robot voice"}
+            <SpeakerHigh size={16} /> {busy === "voice" ? "Reading…" : "Read the script aloud"}
           </Button>
           {st.narration && <span className="muted">Cleaned to -14 LUFS</span>}
         </div>
+        <VoicePicker
+          value={voice}
+          onChange={setVoice}
+          letters={st.script.length}
+          robot
+          disabled={busy !== ""}
+        />
       </section>
 
       <section>

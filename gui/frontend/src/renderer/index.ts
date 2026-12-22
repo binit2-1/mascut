@@ -92,6 +92,24 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     faces.push(face);
     if (!exporting) void face.load().catch(() => opts.onError?.(`Could not load ${f.family}.`));
   }
+  // Hindi letters: every family borrows them from one face, so any style works.
+  // The poster faces are heavy at their normal weight, so they borrow a heavy cut.
+  const hindi = doc.fonts.devanagari;
+  const heavy = doc.fonts.devanagariHeavy;
+  if (hindi?.url && heavy?.url) {
+    const posters = ["condensed", "comic", "comic2"].map((role) => doc.fonts[role]?.family);
+    for (const family of [...seen, ...Object.values(doc.fonts).map((f) => f.family)].filter(
+      (f, i, all) => f !== hindi.family && f !== heavy.family && all.indexOf(f) === i,
+    )) {
+      const face = new FontFace(family, `url("${url(posters.includes(family) ? heavy.url : hindi.url)}")`, {
+        weight: "100 900",
+        display: "block",
+        unicodeRange: "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF",
+      });
+      document.fonts.add(face);
+      faces.push(face);
+    }
+  }
 
   const pool = new ClipPool();
 

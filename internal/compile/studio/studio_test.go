@@ -106,3 +106,16 @@ func TestNoBeats(t *testing.T) {
 		t.Fatal("want an error for a plan without timed beats")
 	}
 }
+
+func TestHindiGetsItsLetters(t *testing.T) {
+	in := input(t)
+	_, doc, err := Compile(in)
+	if err != nil || doc.Fonts["devanagari"].URL != "" {
+		t.Fatalf("an English video needs no Hindi font (%v)", err)
+	}
+	in.Plan.Beats[0].Overlays = append(in.Plan.Beats[0].Overlays, plan.Overlay{Type: "sticker", Text: "क्या?", At: 0.2})
+	out, doc, err := Compile(in)
+	if f := doc.Fonts["devanagari"]; err != nil || out.Files[f.URL] == nil {
+		t.Fatalf("Hindi text without a font for it: %+v %v", f, err)
+	}
+}

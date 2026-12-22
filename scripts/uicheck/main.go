@@ -1,5 +1,6 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
+// A third argument "media" checks the voices, keys and online search instead.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -110,6 +111,86 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 	}
 }
 
+// newScreens checks the voice picker, the keys and the online search. The
+// search is live: it uses the free sources, and Giphy when there is a key.
+func newScreens(u *user, url string) {
+	u.click(button("Audio"))
+	u.click(button("Script & voice"))
+	time.Sleep(1500 * time.Millisecond)
+	voices := `document.querySelector(".setup select[aria-label=Voice]")`
+	u.expect("the free voices are listed", u.js(voices+`.options.length>3`) == "true")
+	u.shot("script-voice")
+	choose := func(sel, v string) {
+		u.js(`(()=>{const s=` + sel + `;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"` + v + `");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
+		time.Sleep(900 * time.Millisecond)
+	}
+	choose(`document.querySelector(".setup select[aria-label=Language]")`, "hi")
+	u.expect("Hindi has its own voices", strings.Contains(u.js(voices+`.textContent`), "Omega"))
+	choose(`document.querySelector(".setup select[aria-label='Voice service']")`, "sarvam")
+	u.expect("a service without a key says so", strings.Contains(u.js(`document.querySelector(".setup .voice").innerText`), "needs your own key"))
+	u.shot("voice-no-key")
+	check(os.Setenv("SARVAM_API_KEY", "not-a-real-key"))
+	check(u.c.Navigate(url + "/?again#editor"))
+	u.click(button("Audio"))
+	u.click(button("Script & voice"))
+	time.Sleep(1500 * time.Millisecond)
+	u.expect("the voice used last is remembered, with its price", strings.Contains(u.js(`document.querySelector(".setup .voice").innerText`), "of your Sarvam credit"))
+	u.shot("voice-sarvam")
+	check(os.Unsetenv("SARVAM_API_KEY"))
+
+	check(u.c.Navigate(url + "/?keys#settings"))
+	u.at(`document.querySelector(".conn")`)
+	row := `[...document.querySelectorAll(".conn")].find(c=>c.innerText.includes("Sarvam"))`
+	u.click(row + `.querySelector("button")`)
+	u.click(row + `.querySelector("input")`)
+	u.write("made-up-key")
+	u.shot("key-typing")
+	u.click(row + `.querySelector("button[type=submit]")`)
+	time.Sleep(600 * time.Millisecond)
+	u.expect("a key can be saved", strings.Contains(u.js(row+`.innerText`), "Change key"))
+	u.expect("and never comes back to the page", !strings.Contains(u.js(`document.documentElement.outerHTML`), "made-up-key"))
+	u.shot("connections")
+
+	check(u.c.Navigate(url + "/?find#editor"))
+	u.click(button("Find online"))
+	u.click(`document.querySelector(".find input")`)
+	u.write("red fox")
+	u.shot("find-empty")
+	u.click(button("Search"))
+	tiles := func() bool {
+		for range 200 {
+			if u.js(`document.querySelectorAll(".find .bin-tile").length>3`) == "true" {
+				time.Sleep(1500 * time.Millisecond) // pictures load
+				return true
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return false
+	}
+	if !tiles() {
+		u.expect("photos are found online", false)
+		u.shot("find-nothing")
+		return
+	}
+	u.shot("find-photos")
+	was := u.js(`document.querySelectorAll(".tl-block").length`)
+	u.click(`document.querySelector(".find .bin-thumb")`)
+	for range 200 {
+		if u.js(`!!document.querySelector("[data-adding]")`) == "false" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(800 * time.Millisecond)
+	u.shot("find-added")
+	u.expect("one click puts a photo on the video", u.js(`document.querySelectorAll(".tl-block").length`) != was)
+	if os.Getenv("GIPHY_API_KEY") != "" {
+		u.click(button("Stickers") + ` && [...document.querySelectorAll(".find-kinds button")].find(b=>b.textContent==="Stickers")`)
+		u.expect("stickers are found, with Giphy's mark", tiles() && strings.Contains(u.js(`document.querySelector(".find").innerText`), "Powered by GIPHY"))
+		u.shot("find-stickers")
+	}
+}
+
 type user struct {
 	c   *run.Chrome
 	out string
@@ -194,6 +275,12 @@ func button(text string) string {
 }
 
 func main() {
+	var u *user
+	defer func() {
+		if u != nil && u.bad {
+			os.Exit(1)
+		}
+	}()
 	work, err := os.MkdirTemp("", "uicheck-")
 	check(err)
 	defer os.RemoveAll(work)
@@ -240,7 +327,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	c, err := run.StartChrome(1440, 860)
 	check(err)
 	defer c.Close()
-	u := &user{c: c, out: os.Args[2]}
+	u = &user{c: c, out: os.Args[2]}
 	plan := func() string { b, _ := os.ReadFile(dir + "/plan.json"); return string(b) }
 	text := func() map[string]any { // the newest free text layer
 		var p struct {
@@ -260,6 +347,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	check(c.Navigate(srv.URL + "/#editor"))
 	u.at(`document.querySelector(".tl-block")`)
 	time.Sleep(1200 * time.Millisecond)
+	if len(os.Args) > 3 && os.Args[3] == "media" {
+		newScreens(u, srv.URL)
+		u.finish()
+		return
+	}
 	u.shot("open")
 	for _, t := range []string{"Text", "Stickers", "Captions", "Audio", "AI", "Media"} {
 		u.click(button(t))
@@ -369,12 +461,16 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.click(button("Create"))
 	u.expect("Create a video opens", u.js(`!!document.querySelector(".create[open]")`) == "true")
 	u.shot("create")
+	u.finish()
+}
+
+// finish reports errors on the page. main still has to clean up, so it only
+// sets the exit code last.
+func (u *user) finish() {
 	if e := u.js(`JSON.stringify(__errors)`); e != "[]" {
 		u.expect("no page errors: "+e, false)
 	}
-	if u.bad {
-		defer os.Exit(1)
-	}
+	fmt.Println("done, failed:", u.bad)
 }
 
 func abs(v float64) float64 { return max(v, -v) }

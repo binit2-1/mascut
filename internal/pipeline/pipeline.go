@@ -3,6 +3,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -22,28 +23,30 @@ import (
 	"github.com/wrenlyte/mascut/internal/validate"
 )
 
-// WhisperModel is the default local model: small and fast on CPU.
-var WhisperModel = "base.en"
-
-// Language is the narration language passed to whisper.
-var Language = "en"
+// whisperModels are the usual local models. English has one that is small and
+// fast; Hindi needs a bigger one to hear words at all.
+var whisperModels = map[string]string{"en": "base.en", "hi": "small"}
 
 // Transcribe runs local whisper.cpp (through HyperFrames) on the narration and
 // writes audio/transcript.json.
 func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
+	language := cmp.Or(pl.Audio.Language, "en")
 	if model == "" {
-		model = WhisperModel
+		model = cmp.Or(whisperModels[language], "small")
 	}
 	narr := pr.Abs(pl.Audio.Narration)
 	if _, err := os.Stat(narr); err != nil {
 		return fmt.Errorf("narration %s not found: %w", narr, err)
 	}
 	want := pr.Abs(pl.Audio.Transcript)
-	if transcribeExact(narr, want, model) == nil {
+	if transcribeExact(narr, want, model, language) == nil {
 		return nil
 	}
 	if err := run.Hyperframes(filepath.Dir(narr), "transcribe", filepath.Base(narr),
-		"--engine", "whisper", "--model", model, "--language", Language); err != nil {
+		"--engine", "whisper", "--model", model, "--language", language); err != nil {
+		if language != "en" {
+			return fmt.Errorf("could not write down the words. The first video in a new language downloads a 500 MB listening model; on a slow connection, try again and it carries on where it stopped: %w", err)
+		}
 		return fmt.Errorf("transcribe: %w", err)
 	}
 	// HyperFrames writes transcript.json next to the audio file.
@@ -54,7 +57,7 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 		}
 	}
 	// The first run installs whisper; from then on the exact times work.
-	_ = transcribeExact(narr, want, model)
+	_ = transcribeExact(narr, want, model, language)
 	return nil
 }
 

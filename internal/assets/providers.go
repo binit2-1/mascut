@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ type Result struct {
 	Size        int64  // bytes, when the provider says
 	Clear       bool   // moving picture with a transparent background
 	ThumbURL    string // a smaller copy for choosing between results
+	PreviewURL  string // for showing it in a list; ThumbURL is what drafts judge
 	PageURL     string
 	Author      string
 	License     string
@@ -55,6 +57,7 @@ var Providers = []*Provider{
 	{Name: "pexels", EnvKey: "PEXELS_API_KEY", Terms: "https://www.pexels.com/license/ (free use; credit appreciated; no selling unaltered copies)", search: pexelsSearch, get: pexelsGet, baseURL: "https://api.pexels.com"},
 	{Name: "pixabay", EnvKey: "PIXABAY_API_KEY", Terms: "https://pixabay.com/service/license-summary/ (free use; no selling unaltered copies)", search: pixabaySearch, get: pixabayGet, baseURL: "https://pixabay.com"},
 	{Name: "unsplash", EnvKey: "UNSPLASH_ACCESS_KEY", Terms: "https://unsplash.com/license and API guidelines (credit photographer + Unsplash)", search: unsplashSearch, get: unsplashGet, baseURL: "https://api.unsplash.com"},
+	webProvider,
 	{Name: "giphy", EnvKey: "GIPHY_API_KEY", Terms: "https://support.giphy.com/hc/en-us/articles/360020027752-GIPHY-Terms-of-Service (show 'Powered by GIPHY'; content may be third-party IP)", search: giphySearch, get: giphyGet, baseURL: "https://api.giphy.com"},
 }
 
@@ -73,7 +76,7 @@ func ProviderByName(name string) (*Provider, error) {
 			return &cp, nil
 		}
 	}
-	return nil, fmt.Errorf("unknown provider %q (openverse, wikipedia, wikimedia, pexels, pixabay, unsplash, giphy)", name)
+	return nil, fmt.Errorf("unknown provider %q (openverse, wikipedia, wikimedia, pexels, pixabay, unsplash, giphy, web)", name)
 }
 
 // Search runs a query. kind is "image", "gif" or "video" ("" = provider default).
@@ -100,8 +103,8 @@ type client struct {
 // userAgent is deliberately generic: no personal details leave the machine.
 const userAgent = "mascut/0.1 (local asset library)"
 
-func (c *client) getJSON(path string, q url.Values, header map[string]string, v any) error {
-	u := c.base + path
+func (c *client) getJSON(at string, q url.Values, header map[string]string, v any) error {
+	u := c.base + at
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
@@ -117,13 +120,16 @@ func (c *client) getJSON(path string, q url.Values, header map[string]string, v 
 	if busy := (*Busy)(nil); errors.As(err, &busy) {
 		return busy
 	}
+	if busy := (*Busy)(nil); errors.As(err, &busy) {
+		return busy
+	}
 	if err != nil {
 		return errors.New(redact(err.Error(), c.key)) // the address can hold the key
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("%s: HTTP %d: %.200s", path, resp.StatusCode, redact(string(body), c.key))
+		return fmt.Errorf("%s: HTTP %d: %.200s", at, resp.StatusCode, redact(string(body), c.key))
 	}
 	return json.Unmarshal(body, v)
 }
@@ -145,6 +151,7 @@ type ovImage struct {
 	License           string `json:"license"`
 	LicenseVersion    string `json:"license_version"`
 	ForeignLandingURL string `json:"foreign_landing_url"`
+	Thumbnail         string `json:"thumbnail"`
 }
 
 func (o ovImage) result() Result {
@@ -152,7 +159,7 @@ func (o ovImage) result() Result {
 	if o.License == "cc0" || o.License == "pdm" {
 		lic = strings.ToUpper(o.License)
 	}
-	return Result{Provider: "openverse", ID: o.ID, Title: o.Title, Kind: "image", DownloadURL: o.URL,
+	return Result{Provider: "openverse", ID: o.ID, Title: o.Title, Kind: "image", DownloadURL: o.URL, PreviewURL: o.Thumbnail,
 		PageURL: o.ForeignLandingURL, Author: o.Creator, License: strings.TrimSpace(lic)}
 }
 
@@ -221,7 +228,7 @@ func (w wmResponse) results() ([]Result, error) {
 			kind = "video"
 		}
 		out = append(out, Result{Provider: "wikimedia", Size: ii.Size, ID: p.Title, Title: strings.TrimPrefix(p.Title, "File:"),
-			Kind: kind, DownloadURL: ii.URL, ThumbURL: thumb, PageURL: ii.DescriptionURL,
+			Kind: kind, DownloadURL: ii.URL, ThumbURL: thumb, PreviewURL: ii.ThumbURL, PageURL: ii.DescriptionURL,
 			Author:  strings.TrimSpace(tags.ReplaceAllString(ii.ExtMetadata["Artist"].Value, "")),
 			License: ii.ExtMetadata["LicenseShortName"].Value})
 	}
@@ -294,7 +301,7 @@ func wikipediaSearch(c *client, q, kind string, n int) ([]Result, error) {
 			continue // a logo, or a file that is not free to use
 		}
 		out = append(out, Result{Provider: "wikipedia", ID: "File:" + p.PageImage, Title: p.Title + ": " + strings.ReplaceAll(p.PageImage, "_", " "),
-			Kind: "image", ThumbURL: p.Thumbnail.Source, DownloadURL: p.Thumbnail.Source, PageURL: "https://commons.wikimedia.org/wiki/File:" + url.PathEscape(p.PageImage)})
+			Kind: "image", ThumbURL: p.Thumbnail.Source, PreviewURL: p.Thumbnail.Source, DownloadURL: p.Thumbnail.Source, PageURL: "https://commons.wikimedia.org/wiki/File:" + url.PathEscape(p.PageImage)})
 	}
 	if article == "" {
 		return nil, nil
@@ -353,13 +360,15 @@ type pxPhoto struct {
 	Photographer string `json:"photographer"`
 	Src          struct {
 		Large2x string `json:"large2x"`
+		Medium  string `json:"medium"`
 	} `json:"src"`
 }
 
 type pxVideo struct {
-	ID   int    `json:"id"`
-	URL  string `json:"url"`
-	User struct {
+	ID    int    `json:"id"`
+	URL   string `json:"url"`
+	Image string `json:"image"`
+	User  struct {
 		Name string `json:"name"`
 	} `json:"user"`
 	VideoFiles []struct {
@@ -373,7 +382,7 @@ const pexelsLicense = "Pexels License"
 
 func (p pxPhoto) result() Result {
 	return Result{Provider: "pexels", ID: fmt.Sprintf("photo-%d", p.ID), Title: p.Alt, Kind: "image",
-		DownloadURL: p.Src.Large2x, PageURL: p.URL, Author: p.Photographer, License: pexelsLicense}
+		DownloadURL: p.Src.Large2x, PreviewURL: p.Src.Medium, PageURL: p.URL, Author: p.Photographer, License: pexelsLicense}
 }
 
 func (v pxVideo) result() Result {
@@ -384,8 +393,8 @@ func (v pxVideo) result() Result {
 			best, bestW = f.Link, f.Width
 		}
 	}
-	return Result{Provider: "pexels", ID: fmt.Sprintf("video-%d", v.ID), Title: v.URL, Kind: "video",
-		DownloadURL: best, PageURL: v.URL, Author: v.User.Name, License: pexelsLicense}
+	return Result{Provider: "pexels", ID: fmt.Sprintf("video-%d", v.ID), Title: strings.ReplaceAll(path.Base(strings.TrimSuffix(v.URL, "/")), "-", " "), Kind: "video",
+		DownloadURL: best, PreviewURL: v.Image, PageURL: v.URL, Author: v.User.Name, License: pexelsLicense}
 }
 
 func pexelsSearch(c *client, q, kind string, n int) ([]Result, error) {
@@ -427,8 +436,10 @@ type pbHit struct {
 	Tags          string `json:"tags"`
 	User          string `json:"user"`
 	LargeImageURL string `json:"largeImageURL"`
+	WebformatURL  string `json:"webformatURL"`
 	Videos        map[string]struct {
-		URL string `json:"url"`
+		URL       string `json:"url"`
+		Thumbnail string `json:"thumbnail"`
 	} `json:"videos"`
 }
 
@@ -436,8 +447,9 @@ const pixabayLicense = "Pixabay Content License"
 
 func (h pbHit) result(kind string) Result {
 	r := Result{Provider: "pixabay", ID: fmt.Sprintf("%s-%d", kind, h.ID), Title: h.Tags, Kind: kind,
-		PageURL: h.PageURL, Author: h.User, License: pixabayLicense, DownloadURL: h.LargeImageURL}
+		PageURL: h.PageURL, Author: h.User, License: pixabayLicense, DownloadURL: h.LargeImageURL, PreviewURL: h.WebformatURL}
 	if kind == "video" {
+		r.PreviewURL = h.Videos["tiny"].Thumbnail
 		for _, size := range []string{"large", "medium", "small"} {
 			if v, ok := h.Videos[size]; ok && v.URL != "" {
 				r.DownloadURL = v.URL
@@ -486,6 +498,7 @@ type usPhoto struct {
 	URLs           struct {
 		Regular string `json:"regular"`
 		Full    string `json:"full"`
+		Small   string `json:"small"`
 	} `json:"urls"`
 	Links struct {
 		HTML             string `json:"html"`
@@ -498,7 +511,7 @@ type usPhoto struct {
 
 func (p usPhoto) result() Result {
 	return Result{Provider: "unsplash", ID: p.ID, Title: p.AltDescription, Kind: "image",
-		DownloadURL: p.URLs.Full, ThumbURL: p.URLs.Regular, PageURL: p.Links.HTML, Author: p.User.Name + " on Unsplash",
+		DownloadURL: p.URLs.Full, ThumbURL: p.URLs.Regular, PreviewURL: p.URLs.Small, PageURL: p.Links.HTML, Author: p.User.Name + " on Unsplash",
 		License: "Unsplash License", trackURL: p.Links.DownloadLocation}
 }
 
@@ -546,6 +559,9 @@ type gpGIF struct {
 		Small struct {
 			URL string `json:"url"`
 		} `json:"fixed_height"`
+		Light struct {
+			URL string `json:"url"`
+		} `json:"fixed_width_downsampled"`
 	} `json:"images"`
 }
 
@@ -568,7 +584,8 @@ func (g gpGIF) result() Result {
 		author = "GIPHY"
 	}
 	return Result{Provider: "giphy", ID: g.ID, Title: g.Title, Kind: kind, DownloadURL: dl, ThumbURL: thumb, Clear: g.Sticker == 1,
-		PageURL: g.URL, Author: author, License: GiphyLicense}
+		PreviewURL: firstNonEmpty(g.Images.Light.URL, g.Images.Small.URL),
+		PageURL:    g.URL, Author: author, License: GiphyLicense}
 }
 
 func giphySearch(c *client, q, kind string, n int) ([]Result, error) {

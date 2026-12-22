@@ -1,6 +1,7 @@
 import { ArrowLeft, FilmSlate } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { applyTheme } from "./lib/theme";
@@ -48,9 +49,10 @@ export default function App() {
       const t = themes.find((x) => x.id === id);
       if (!t || !settings) return;
       applyTheme(t.colors, t.dark);
-      const next = { ...settings, theme: id };
-      setSettings(next);
       try {
+        // Read again: other screens save their own settings.
+        const next = { ...(await Api.Settings()), theme: id } as gui.Settings;
+        setSettings(next);
         await Api.SaveSettings(next);
       } catch (e) {
         setError(errorText(e));
@@ -145,7 +147,10 @@ export default function App() {
       <main className="main">
         {error && <p className="notice error">{error}</p>}
         {tab === "settings" && settings && (
-          <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
+          <>
+            <Connections />
+            <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
+          </>
         )}
       </main>
     </div>

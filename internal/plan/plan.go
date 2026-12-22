@@ -62,6 +62,7 @@ type Captions struct {
 type Audio struct {
 	Narration     string   `json:"narration"`            // path relative to the project
 	Transcript    string   `json:"transcript,omitempty"` // word timings (HyperFrames/whisper format)
+	Language      string   `json:"language,omitempty"`   // of the narration: en (or empty) or hi
 	Music         string   `json:"music,omitempty"`      // optional background music asset id, ducked under the voice
 	NarrationGain *float64 `json:"narrationGain,omitempty"`
 	MusicGain     *float64 `json:"musicGain,omitempty"`
@@ -377,7 +378,7 @@ func Save(path string, p *Plan) error {
 	return os.Rename(tmp, path)
 }
 
-var sentenceEnd = regexp.MustCompile(`([.!?])\s+`)
+var sentenceEnd = regexp.MustCompile(`([.!?।])\s+`)
 
 // SplitSentences splits a script into sentence-sized beats. Blank lines also
 // split, so a human can force a beat boundary.

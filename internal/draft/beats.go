@@ -26,7 +26,7 @@ func Beats(words []transcript.Word, total float64) []plan.Beat {
 			gap = words[i+1].Start - w.End
 		}
 		long := w.End - cur[0].Start
-		sentence := strings.ContainsAny(lastRune(w.Text), ".!?") && !strings.Contains(strings.TrimRight(w.Text, "."), ".")
+		sentence := transcript.EndsSentence(w.Text) && !strings.Contains(strings.TrimRight(w.Text, "."), ".")
 		if last || (sentence && long >= minBeat) || gap > 0.7 && long >= minBeat {
 			groups = append(groups, splitLong(cur)...)
 			cur = nil
@@ -47,14 +47,6 @@ func Beats(words []transcript.Word, total float64) []plan.Beat {
 		out = append(out, b)
 	}
 	return out
-}
-
-func lastRune(s string) string {
-	s = strings.TrimRight(s, `"')”’`)
-	if s == "" {
-		return ""
-	}
-	return s[len(s)-1:]
 }
 
 // splitLong halves a sentence at the comma or pause nearest its middle until

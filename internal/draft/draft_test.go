@@ -175,3 +175,36 @@ func TestOpenStage(t *testing.T) {
 		t.Errorf("the cut has to wait for its picture: %+v %+v", b.Shots[1], b.Overlays[1])
 	}
 }
+
+func TestHindiBeatsAndLength(t *testing.T) {
+	bs := Beats(say("गूगल ने गो भाषा क्यों बनाई? क्योंकि सब इंतज़ार से थक गए थे। बस, अब और नहीं।", 0.4), 7)
+	if len(bs) != 3 || bs[1].Text != "क्योंकि सब इंतज़ार से थक गए थे।" {
+		t.Fatalf("beats %+v", bs)
+	}
+	if IdeaSeconds("गो पर 30 सेकंड का वीडियो") != 30 || IdeaSeconds("गो पर 2 मिनट") != 120 || IdeaSeconds("Go in 20 sec") != 20 {
+		t.Fatal("length not read")
+	}
+	if at, ok := spokenAt(say("यह है गूगल का दफ़्तर", 0.5), "गूगल", 0); !ok || at != 1 {
+		t.Fatalf("text should land on its Hindi word: %v %v", at, ok)
+	}
+}
+
+func TestDraftsNeverSearchTheOpenWeb(t *testing.T) {
+	for _, how := range []string{"photo", "cutout", "sticker", "meme", "moving", "stock", "anything"} {
+		for _, s := range sources(how) {
+			if s[0] == "web" {
+				t.Errorf("%s would take pictures of unknown owners", how)
+			}
+		}
+	}
+}
+
+func TestPictureNamedWithoutAtIsStillFetched(t *testing.T) {
+	d := &job{board: &board{Beats: []plan.Beat{{Visual: plan.Visual{Type: "clip", Asset: "beanwait"},
+		Overlays: []plan.Overlay{{Type: "image", Asset: "@hourglass"}, {Type: "sticker", Text: "unused"}}}}}}
+	for key, want := range map[string]bool{"beanwait": true, "hourglass": true, "unused": false, "bean": false} {
+		if got := d.wanted(&need{Key: key, How: "meme"}); got != want {
+			t.Errorf("%s: wanted %v, got %v", key, want, got)
+		}
+	}
+}
