@@ -114,8 +114,8 @@ export function ProjectPoster(arg1) {
   return window['go']['main']['App']['ProjectPoster'](arg1);
 }
 
-export function ProposeEdits(arg1, arg2, arg3, arg4, arg5, arg6) {
-  return window['go']['main']['App']['ProposeEdits'](arg1, arg2, arg3, arg4, arg5, arg6);
+export function ProposeEdits(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['ProposeEdits'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
 export function RecentProjects() {

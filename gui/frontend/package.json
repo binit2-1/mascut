@@ -11,6 +11,7 @@
     "build:renderer": "vite build --config vite.renderer.config.ts"
   },
   "dependencies": {
+    "@assistant-ui/react": "0.15.45",
     "@base-ui/react": "1.10.0",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",

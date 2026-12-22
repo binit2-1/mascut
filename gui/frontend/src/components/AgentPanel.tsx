@@ -1,16 +1,34 @@
-import { ArrowRight, Sparkle, Stop } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+// The AI chat. Messages, typing box and scrolling come from assistant-ui
+// (assistant-ui.com); Mascut keeps the messages and runs the local agent.
+import {
+  AssistantRuntimeProvider,
+  ComposerPrimitive,
+  MessagePrimitive,
+  ThreadPrimitive,
+  useAuiState,
+  useExternalStoreRuntime,
+} from "@assistant-ui/react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  FrameCorners,
+  NotePencil,
+  Sparkle,
+  Stop,
+  Warning,
+} from "@phosphor-icons/react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText, type gui, type plan } from "../lib/api";
-import type { Ref } from "../lib/editor";
+import { describeEdit } from "../lib/describe";
+import type { PPlan, Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 
 type Props = {
   dir: string;
+  plan: PPlan | null;
   playhead: Playhead;
   selected: Ref[];
   revision: string;
@@ -18,15 +36,115 @@ type Props = {
   onSeek: (time: number) => void;
 };
 
-export default function AgentPanel({ dir, playhead, selected, revision, onSaved, onSeek }: Props) {
-  const [engine, setEngine] = useState("codex");
+type Message = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  failed?: boolean;
+  proposal?: gui.AgentProposal;
+  changes?: { text: string; at?: number }[];
+  applied?: boolean;
+};
+
+const ideas = [
+  { title: "Make the opening punchier", icon: Sparkle },
+  { title: "Add stickers where the video feels empty", icon: Sparkle },
+  {
+    title: "Make a first draft",
+    icon: Sparkle,
+    prompt:
+      "Build the first visual draft for this script and voiceover. Plan a strong opening, vary the shot types, and use the available project media where relevant.",
+  },
+];
+
+// Each project keeps its chat while the app is open.
+const chats = new Map<string, Message[]>();
+
+type Chat = {
+  messages: Message[];
+  revision: string;
+  applying: boolean;
+  apply: (m: Message) => void;
+  onSeek: (time: number) => void;
+};
+const ChatContext = createContext<Chat | null>(null);
+const useChat = () => {
+  const chat = useContext(ChatContext);
+  if (!chat) throw new Error("chat is missing");
+  return chat;
+};
+
+function UserMessage() {
+  return (
+    <MessagePrimitive.Root className="chat-user">
+      <MessagePrimitive.Parts />
+    </MessagePrimitive.Root>
+  );
+}
+
+function Thinking() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <p className="chat-thinking" role="status">
+      <i /> Working on it{seconds > 4 ? ` · ${seconds}s` : "…"}
+    </p>
+  );
+}
+
+function AssistantMessage() {
+  const id = useAuiState((s) => s.message.id);
+  const { messages, revision, applying, apply, onSeek } = useChat();
+  const m = messages.find((x) => x.id === id);
+  if (!m) return <Thinking />;
+  const stale = !!m.proposal && !m.applied && m.proposal.revision !== revision;
+  return (
+    <MessagePrimitive.Root className="chat-ai" data-failed={m.failed || undefined}>
+      {m.failed && <Warning size={16} weight="fill" />}
+      <MessagePrimitive.Parts />
+      {!!m.changes?.length && (
+        <div className="chat-changes">
+          <ul>
+            {m.changes.map((c, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a suggestion never changes
+              <li key={i}>
+                <button type="button" disabled={c.at === undefined} onClick={() => onSeek(c.at ?? 0)}>
+                  <span>{c.text}</span>
+                  {c.at !== undefined && <time>{c.at.toFixed(1)}s</time>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {m.applied ? (
+            <p className="chat-applied">
+              <Check size={14} weight="bold" /> Added to the video. Undo takes it back.
+            </p>
+          ) : stale ? (
+            <p className="chat-applied">The video changed since. Ask again to get a fresh suggestion.</p>
+          ) : (
+            <Button type="button" size="sm" disabled={applying} onClick={() => apply(m)}>
+              {m.changes.length === 1 ? "Apply change" : `Apply ${m.changes.length} changes`}
+            </Button>
+          )}
+        </div>
+      )}
+    </MessagePrimitive.Root>
+  );
+}
+
+export default function AgentPanel({ dir, plan: p, playhead, selected, revision, onSaved, onSeek }: Props) {
+  const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [attachFrame, setAttachFrame] = useState(false);
-  const [request, setRequest] = useState("");
+  const [messages, setMessages] = useState<Message[]>(() => chats.get(dir) ?? []);
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [error, setError] = useState("");
-  const [proposal, setProposal] = useState<gui.AgentProposal | null>(null);
   const active = useRef(false);
+  useEffect(() => {
+    chats.set(dir, messages);
+  }, [dir, messages]);
   useEffect(
     () => () => {
       if (active.current) void Api.StopAgent();
@@ -34,159 +152,156 @@ export default function AgentPanel({ dir, playhead, selected, revision, onSaved,
     [],
   );
 
-  const run = async (prompt: string) => {
-    if (!prompt.trim() || active.current) return;
+  const say = (m: Omit<Message, "id">) => setMessages((list) => [...list, { ...m, id: crypto.randomUUID() }]);
+
+  const ask = async (text: string, prompt = text) => {
+    if (!text.trim() || active.current) return;
     active.current = true;
+    const history = messages.filter((m) => !m.failed).map(({ role, text }) => ({ role, text }));
+    say({ role: "user", text });
     setBusy(true);
-    setError("");
-    setProposal(null);
     try {
-      setProposal(
-        await Api.ProposeEdits(dir, engine, prompt, playhead.time, selected as plan.Ref[], attachFrame),
+      const proposal = await Api.ProposeEdits(
+        dir,
+        engine,
+        prompt,
+        playhead.time,
+        selected as plan.Ref[],
+        attachFrame,
+        history,
       );
+      const edits = proposal.edits ?? [];
+      say({
+        role: "assistant",
+        text: proposal.summary || (edits.length ? "Here is what I would change." : "Nothing to change."),
+        proposal: edits.length ? proposal : undefined,
+        changes: edits.map((e) => describeEdit(p, e)),
+      });
     } catch (err) {
       const message = errorText(err);
-      setError(message.includes("context canceled") ? "Agent stopped." : message);
+      const stopped = /context canceled|killed/.test(message);
+      say({ role: "assistant", text: stopped ? "Stopped." : message, failed: !stopped });
     } finally {
       active.current = false;
       setBusy(false);
     }
   };
-  const apply = async () => {
-    if (!proposal?.edits?.length || proposal.revision !== revision) return;
+
+  const apply = async (m: Message) => {
+    if (!m.proposal?.edits || applying) return;
     setApplying(true);
-    setError("");
     try {
-      onSaved(await Api.ApplyAtRevision(dir, proposal.revision, proposal.edits));
-      setProposal(null);
+      onSaved(await Api.ApplyAtRevision(dir, m.proposal.revision, m.proposal.edits));
+      setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, applied: true } : x)));
     } catch (err) {
-      setError(errorText(err));
+      say({ role: "assistant", text: errorText(err), failed: true });
     } finally {
       setApplying(false);
     }
   };
+
+  const runtime = useExternalStoreRuntime<Message>({
+    messages,
+    isRunning: busy,
+    convertMessage: (m) => ({ id: m.id, role: m.role, content: [{ type: "text", text: m.text }] }),
+    onNew: async (m) => {
+      const part = m.content[0];
+      if (part?.type === "text") await ask(part.text);
+    },
+    onCancel: async () => {
+      await Api.StopAgent();
+    },
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: apply reads only what is listed
+  const chat = useMemo(
+    () => ({ messages, revision, applying, apply: (m: Message) => void apply(m), onSeek }),
+    [messages, revision, applying, onSeek],
+  );
+
   return (
-    <section className="insp agent-panel" aria-label="Agent">
-      <Label htmlFor="agent-provider">
-        Agent
-        <NativeSelect
-          id="agent-provider"
-          value={engine}
-          onChange={(e) => setEngine(e.target.value)}
-          disabled={busy || applying}
-        >
-          <NativeSelectOption value="codex">Codex</NativeSelectOption>
-          <NativeSelectOption value="claude">Claude Code</NativeSelectOption>
-        </NativeSelect>
-      </Label>
-      <p className="muted">Requests send the project plan and selected items to your configured agent.</p>
-      <Label htmlFor="agent-request">
-        Editing request
-        <Textarea
-          id="agent-request"
-          rows={3}
-          value={request}
-          onChange={(e) => setRequest(e.target.value)}
-          placeholder="Make the opening punchier…"
-        />
-      </Label>
-      <Label className="agent-attach" htmlFor="agent-attach-frame">
-        <Checkbox
-          id="agent-attach-frame"
-          checked={attachFrame}
-          aria-label="Attach the current frame"
-          onCheckedChange={setAttachFrame}
-          disabled={busy}
-        />
-        Attach the current frame
-      </Label>
-      <div className="agent-actions">
-        {busy ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => void Api.StopAgent()}>
-            <Stop size={14} /> Stop
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            disabled={!request.trim() || applying}
-            onClick={() => void run(request)}
-          >
-            <Sparkle size={14} /> Propose edits
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy || applying}
-          onClick={() =>
-            void run(
-              "Build the first visual draft for this script and voiceover. Plan a strong opening, vary the shot types, and use the available project media where relevant.",
-            )
-          }
-        >
-          First draft
-        </Button>
-      </div>
-      {busy && (
-        <p role="status" className="muted">
-          Preparing a proposal…
-        </p>
-      )}
-      {error && (
-        <p role="status" className="preview-error">
-          {error}
-        </p>
-      )}
-      {proposal && (
-        <>
-          <p>{proposal.summary}</p>
-          <ul className="proposal-edits">
-            {(proposal.edits ?? []).map((edit, index) => {
-              const at =
-                edit.op === "mark" || edit.op === "split" || edit.op === "edge"
-                  ? edit.t
-                  : edit.op === "move" || edit.op === "insert"
-                    ? edit.start
-                    : undefined;
-              const label = [edit.op, edit.ref?.beat, edit.ref?.kind, edit.field].filter(Boolean).join(" ");
-              return (
-                // biome-ignore lint/suspicious/noArrayIndexKey: approved proposals are ordered, immutable batches
-                <li key={`${index}-${label}`}>
-                  {at === undefined ? (
-                    label
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="text-wrap px-0"
-                      onClick={() => onSeek(at)}
-                    >
-                      {label} · {at.toFixed(2)}s
-                    </Button>
-                  )}
-                  <details>
-                    <summary>Details</summary>
-                    <pre>{JSON.stringify(edit, null, 2)}</pre>
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
-          {proposal.revision !== revision && (
-            <p className="muted">The project changed. Request a new proposal.</p>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            disabled={applying || !proposal.edits?.length || proposal.revision !== revision}
-            onClick={() => void apply()}
-          >
-            Apply {proposal.edits?.length ?? 0} edits <ArrowRight size={14} />
-          </Button>
-        </>
-      )}
-    </section>
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ChatContext.Provider value={chat}>
+        <ThreadPrimitive.Root className="chat" aria-label="AI chat">
+          <ThreadPrimitive.Viewport className="chat-view">
+            {messages.length === 0 && (
+              <div className="chat-welcome">
+                <h3>What should we change?</h3>
+                {ideas.map(({ title, icon: Icon, prompt }) => (
+                  <button key={title} type="button" onClick={() => void ask(title, prompt)}>
+                    <Icon size={16} /> {title}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+            <ThreadPrimitive.ScrollToBottom className="chat-down" aria-label="Scroll to the newest message">
+              <ArrowDown size={16} />
+            </ThreadPrimitive.ScrollToBottom>
+          </ThreadPrimitive.Viewport>
+          <ComposerPrimitive.Root className="chat-box">
+            {selected.length > 0 && (
+              <p className="chat-context">
+                {selected.length === 1
+                  ? "About the selected item"
+                  : `About ${selected.length} selected items`}
+              </p>
+            )}
+            <ComposerPrimitive.Input
+              rows={1}
+              maxRows={8}
+              placeholder="Ask for a change…"
+              aria-label="Message to the AI"
+            />
+            <div className="chat-tools">
+              <NativeSelect
+                size="sm"
+                value={engine}
+                aria-label="Which AI to use"
+                disabled={busy}
+                onChange={(e) => {
+                  setEngine(e.target.value);
+                  localStorage.setItem("agent-engine", e.target.value);
+                }}
+              >
+                <NativeSelectOption value="claude">Claude</NativeSelectOption>
+                <NativeSelectOption value="codex">Codex</NativeSelectOption>
+              </NativeSelect>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-pressed={attachFrame}
+                aria-label="Show it the current frame"
+                title="Show it the current frame"
+                onClick={() => setAttachFrame(!attachFrame)}
+              >
+                <FrameCorners />
+              </Button>
+              {messages.length > 0 && !busy && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="New chat"
+                  title="New chat"
+                  onClick={() => setMessages([])}
+                >
+                  <NotePencil />
+                </Button>
+              )}
+              {busy ? (
+                <ComposerPrimitive.Cancel className="chat-send" aria-label="Stop">
+                  <Stop size={14} weight="fill" />
+                </ComposerPrimitive.Cancel>
+              ) : (
+                <ComposerPrimitive.Send className="chat-send" aria-label="Send">
+                  <ArrowUp size={16} weight="bold" />
+                </ComposerPrimitive.Send>
+              )}
+            </div>
+          </ComposerPrimitive.Root>
+        </ThreadPrimitive.Root>
+      </ChatContext.Provider>
+    </AssistantRuntimeProvider>
   );
 }

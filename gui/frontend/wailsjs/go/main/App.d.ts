@@ -61,7 +61,7 @@ export function PreviewDoc(arg1:string):Promise<string>;
 
 export function ProjectPoster(arg1:string):Promise<string>;
 
-export function ProposeEdits(arg1:string,arg2:string,arg3:string,arg4:number,arg5:Array<plan.Ref>,arg6:boolean):Promise<gui.AgentProposal>;
+export function ProposeEdits(arg1:string,arg2:string,arg3:string,arg4:number,arg5:Array<plan.Ref>,arg6:boolean,arg7:Array<gui.AgentTurn>):Promise<gui.AgentProposal>;
 
 export function RecentProjects():Promise<Array<gui.ProjectInfo>>;
 

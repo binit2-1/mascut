@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -41,13 +42,21 @@ func check(err error) {
 
 func rpc(svc *gui.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		m := reflect.ValueOf(svc).MethodByName(strings.TrimPrefix(r.URL.Path, "/rpc/"))
+		name := strings.TrimPrefix(r.URL.Path, "/rpc/")
+		if name == "ProposeEdits" { // the app's name for it
+			name = "Propose"
+		}
+		m := reflect.ValueOf(svc).MethodByName(name)
 		var out any
 		if m.IsValid() { // the rest are native dialogs and the speed test
 			var raw []json.RawMessage
 			check(json.NewDecoder(r.Body).Decode(&raw))
 			var in []reflect.Value
 			for i := range m.Type().NumIn() {
+				if m.Type().In(i) == reflect.TypeFor[context.Context]() {
+					in, raw = append(in, reflect.ValueOf(r.Context())), append([]json.RawMessage{nil}, raw...)
+					continue
+				}
 				v := reflect.New(m.Type().In(i))
 				if i < len(raw) {
 					if err := json.Unmarshal(raw[i], v.Interface()); err != nil {
@@ -158,6 +167,16 @@ func main() {
 	check(os.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")))
 	check(os.MkdirAll(os.Args[2], 0o755))
 
+	// A pretend agent, so the check never sends anything to a real one.
+	bin := filepath.Join(work, "bin")
+	check(os.MkdirAll(bin, 0o755))
+	const agent = `#!/bin/sh
+cat >/dev/null; sleep 1
+printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red sticker on the opening.\",\"edits\":[{\"op\":\"insert\",\"start\":0.2,\"end\":1,\"overlay\":{\"type\":\"sticker\",\"text\":\"NEW\",\"style\":\"red\"}}]}"}'
+`
+	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(agent), 0o755))
+	check(os.Setenv("PATH", bin+":"+os.Getenv("PATH")))
+
 	svc := gui.New()
 	_, err = svc.OpenProject(dir)
 	check(err)
@@ -206,6 +225,18 @@ func main() {
 			u.shot("tab-" + strings.ToLower(t))
 		}
 	}
+
+	// Chat with the pretend agent and apply what it suggests.
+	u.click(button("AI"))
+	u.click(`document.querySelector(".chat-box textarea")`)
+	u.write("Make the opening punchier")
+	time.Sleep(200 * time.Millisecond)
+	u.click(`document.querySelector(".chat-send")`)
+	u.shot("chat-working")
+	u.click(button("Apply change"))
+	time.Sleep(600 * time.Millisecond)
+	u.expect("the chat's change is in the video", strings.Contains(plan(), `"NEW"`))
+	u.shot("chat-applied")
 
 	// Add text, type, and click away.
 	shots := u.js(`document.querySelectorAll(".tl-shots").length`)

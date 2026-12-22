@@ -511,7 +511,9 @@ export default function EditorView({ project, formats, onChanged, onBack }: Prop
               </TabsContent>
               <TabsContent value="chat" className="lib-panel agent-host" keepMounted>
                 <AgentPanel
+                  key={dir}
                   dir={dir}
+                  plan={ed.plan}
                   playhead={playhead}
                   selected={selected}
                   revision={revision ?? ""}
