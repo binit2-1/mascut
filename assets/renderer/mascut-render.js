@@ -1368,14 +1368,22 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			if (!exporting) face.load().catch(() => opts.onError?.(`Could not load ${f.family}.`));
 		}
 		const hindi = doc.fonts.devanagari;
-		if (hindi?.url) for (const family of [...seen, ...Object.values(doc.fonts).map((f) => f.family)].filter((f, i, all) => f !== hindi.family && all.indexOf(f) === i)) {
-			const face = new FontFace(family, `url("${url(hindi.url)}")`, {
-				weight: "100 900",
-				display: "block",
-				unicodeRange: "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF"
-			});
-			document.fonts.add(face);
-			faces.push(face);
+		const heavy = doc.fonts.devanagariHeavy;
+		if (hindi?.url && heavy?.url) {
+			const posters = [
+				"condensed",
+				"comic",
+				"comic2"
+			].map((role) => doc.fonts[role]?.family);
+			for (const family of [...seen, ...Object.values(doc.fonts).map((f) => f.family)].filter((f, i, all) => f !== hindi.family && f !== heavy.family && all.indexOf(f) === i)) {
+				const face = new FontFace(family, `url("${url(posters.includes(family) ? heavy.url : hindi.url)}")`, {
+					weight: "100 900",
+					display: "block",
+					unicodeRange: "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF"
+				});
+				document.fonts.add(face);
+				faces.push(face);
+			}
 		}
 		const pool = new ClipPool();
 		const applyFont = (el, id, selectors) => {

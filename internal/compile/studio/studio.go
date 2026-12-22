@@ -294,11 +294,15 @@ func fontsFor(in Input, out *compile.Output) (map[string]Font, error) {
 		res[role] = Font{Family: name, URL: url}
 	}
 	if devanagari(in.Plan) {
-		const url = "assets/fonts/NotoSansDevanagari-Variable.ttf"
-		if err := addEmbedded(out, url, url); err != nil {
-			return nil, err
+		for role, font := range map[string]Font{
+			"devanagari":      {Family: "Noto Sans Devanagari", URL: "assets/fonts/NotoSansDevanagari-Variable.ttf"},
+			"devanagariHeavy": {Family: "Noto Sans Devanagari Heavy", URL: "assets/fonts/NotoSansDevanagari-Heavy.ttf"},
+		} {
+			if err := addEmbedded(out, font.URL, font.URL); err != nil {
+				return nil, err
+			}
+			res[role] = font
 		}
-		res["devanagari"] = Font{Family: "Noto Sans Devanagari", URL: url}
 	}
 	for key, font := range f.Library {
 		if _, reserved := res[key]; reserved || font.File == "" {
