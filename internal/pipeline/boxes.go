@@ -27,9 +27,10 @@ type Box struct {
 const boxesJS = `(() => {
   const frame = document.getElementById("stage").getBoundingClientRect(), out = [];
   const shown = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05) return false; } return true; };
-  const add = (el, beat, overlay, kind) => {
+  const add = (el, beat, overlay, kind, words) => {
     if (!el || !shown(el)) return;
-    const r = el.getBoundingClientRect();
+    let r = el.getBoundingClientRect();
+    if (words) { const g = document.createRange(); g.selectNodeContents(el); r = g.getBoundingClientRect(); } // only as wide as its words
     if (r.width < 2 || r.height < 2) return;
     out.push({ beat, overlay, kind, x: (r.left - frame.left) / frame.width * 100, y: (r.top - frame.top) / frame.height * 100, w: r.width / frame.width * 100, h: r.height / frame.height * 100 });
   };
@@ -40,8 +41,8 @@ const boxesJS = `(() => {
       const pic = el.querySelector(".ovm");
       add(pic || el.querySelector("span") || el, beat, +i, pic ? "picture" : "text");
     } else {
-      for (const t of el.querySelectorAll(".title, .subtitle, .kinetic, .kw, .label, .cnum, .clabel, .logoname, .dlabel, .dcap, .dtitlebar")) add(t, beat, -1, "text");
-      for (const t of el.querySelectorAll(".xcard, .card, .dbox, .logo")) add(t, beat, -1, "card");
+      for (const t of el.querySelectorAll(".title, .subtitle, .kinetic, .kw, .label, .cnum, .clabel, .logoname, .dlabel, .dcap, .dtitlebar, .ln, .htitle, .outlet, .dek, .ttext, .dtext, .who, .dtitle")) add(t, beat, -1, "text", true);
+      for (const t of el.querySelectorAll(".dbox, .logo")) add(t, beat, -1, "card");
       for (const t of el.querySelectorAll(".cut-img")) add(t, beat, -1, "picture");
     }
   }

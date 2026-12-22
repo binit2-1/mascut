@@ -259,16 +259,21 @@ func clash(a item, others []item) float64 {
 }
 
 // settle finds a free place for a near where it is, shrinking it if there is
-// none. It returns the new place and the scale, or ok=false.
+// none. Without any free place it takes the least bad one for a smaller a and
+// returns ok=false.
 func settle(a item, others []item) (item, float64, bool) {
+	least, worst, leastK := a, clash(a, others), 1.0
 	for _, k := range []float64{1, 0.85, 0.7, 0.55} {
 		w, h := a.w*k, a.h*k
 		cx, cy := a.x+a.w/2, a.y+a.h/2
 		best, far := item{}, math.Inf(1)
 		try := func(x, y float64) {
 			c := item{rect{x - w/2, y - h/2, w, h}, a.kind}
-			if d := math.Hypot(x-cx, (y-cy)*0.6); d < far && clash(c, others) == 0 {
+			d, bad := math.Hypot(x-cx, (y-cy)*0.6), clash(c, others)
+			if bad == 0 && d < far {
 				best, far = c, d
+			} else if k >= 0.7 && bad < worst {
+				least, worst, leastK = c, bad, k
 			}
 		}
 		try(cx, cy)
@@ -281,7 +286,7 @@ func settle(a item, others []item) (item, float64, bool) {
 			return best, k, true
 		}
 	}
-	return a, 1, false
+	return least, leastK, false
 }
 
 // arrange measures every shot as drawn and moves whatever covers something
@@ -328,7 +333,11 @@ func (d *job) arrange(ctx context.Context) error {
 			}
 		}
 		if n := d.byAsset(l.v.Asset); n != nil { // words that are part of a meme
-			switch n.Words {
+			words := n.Words
+			if words == "" && n.How == "meme" {
+				words = "bottom" // where memes have them, unless someone looked
+			}
+			switch words {
 			case "bottom":
 				fixed = append(fixed, item{rect{8, 64, 84, 32}, "text"})
 			case "top":
@@ -354,12 +363,8 @@ func (d *job) arrange(ctx context.Context) error {
 				continue
 			}
 			now, k, ok := settle(was, fixed)
-			if !ok {
-				if o.Type == "sticker" || o.Type == "emoji" || o.Type == "label" {
-					gone[l.beat] = append(gone[l.beat], m.Overlay)
-				} else {
-					fixed = append(fixed, was)
-				}
+			if !ok && (o.Type == "sticker" || o.Type == "emoji" || o.Type == "label") {
+				gone[l.beat] = append(gone[l.beat], m.Overlay)
 				continue
 			}
 			o.X, o.Y = round(now.x+now.w/2), round(now.y+now.h/2)
