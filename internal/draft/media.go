@@ -221,6 +221,20 @@ func (d *job) id(n *need) string {
 	return d.lib.MakeID(d.slug + "-" + badKey.ReplaceAllString(strings.ToLower(n.Key), "-"))
 }
 
+// sources are the providers and kinds to try for a picture, best first. Never
+// "web": pictures of unknown owners are only ever picked by a person.
+func sources(how string) [][2]string {
+	switch how {
+	case "sticker":
+		return [][2]string{{"giphy", "sticker"}}
+	case "meme", "moving":
+		return [][2]string{{"giphy", "gif"}}
+	case "stock":
+		return [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
+	}
+	return [][2]string{{"wikipedia", "image"}, {"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
+}
+
 func (d *job) search(ctx context.Context, n *need) {
 	n.found, n.pick = nil, nil
 	q := ""
@@ -270,18 +284,7 @@ func (d *job) search(ctx context.Context, n *need) {
 		d.footage(ctx, n, q, fail)
 		return
 	default:
-		var from [][2]string // provider, kind
-		switch n.How {
-		case "sticker":
-			from = [][2]string{{"giphy", "sticker"}}
-		case "meme", "moving":
-			from = [][2]string{{"giphy", "gif"}}
-		case "stock":
-			from = [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
-		default:
-			from = [][2]string{{"wikipedia", "image"}, {"wikimedia", "image"}, {"openverse", "image"}, {"unsplash", "image"}}
-		}
-		for _, f := range from {
+		for _, f := range sources(n.How) {
 			p, err := assets.ProviderByName(f[0])
 			if err != nil {
 				fail(err)

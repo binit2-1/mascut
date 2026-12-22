@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -44,6 +45,10 @@ func (s *Service) MediaBase() (string, error) {
 			}
 			// Fonts load through FontFace, which needs CORS from another origin.
 			w.Header().Set("Access-Control-Allow-Origin", "*")
+			if name, ok := strings.CutPrefix(rest, "/voices/"); ok {
+				http.ServeFile(w, r, filepath.Join(voiceSamples(), filepath.Base(name)))
+				return
+			}
 			r2 := r.Clone(r.Context())
 			r2.URL.Path = rest
 			studio.ServeHTTP(w, r2)

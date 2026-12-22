@@ -33,6 +33,7 @@ var connections = []Connection{
 	{ID: "unsplash", Name: "Unsplash", Gives: "Photos", Cost: "Free", Page: "https://unsplash.com/oauth/applications", env: "UNSPLASH_ACCESS_KEY"},
 	{ID: "pexels", Name: "Pexels", Gives: "Photos and videos", Cost: "Free", Page: "https://www.pexels.com/api/", env: "PEXELS_API_KEY"},
 	{ID: "pixabay", Name: "Pixabay", Gives: "Photos and videos", Cost: "Free", Page: "https://pixabay.com/api/docs/", env: "PIXABAY_API_KEY"},
+	{ID: "web", Name: "Brave Search", Gives: "Pictures from the whole internet", Cost: "$5 for 1,000 searches, the first $5 each month are free. Needs a card.", Page: "https://api-dashboard.search.brave.com/app/keys", env: "BRAVE_API_KEY"},
 }
 
 // Connections lists the services and whether each has a key.
@@ -96,4 +97,10 @@ func (s *Service) CheckKey(ctx context.Context, id string) (string, error) {
 		return "", err
 	}
 	return "Works.", nil
+}
+
+// KeyPage is where a service hands out keys.
+func (s *Service) KeyPage(id string) string {
+	c, _ := connection(id)
+	return c.Page
 }

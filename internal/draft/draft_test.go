@@ -172,3 +172,13 @@ func TestHindiBeatsAndLength(t *testing.T) {
 		t.Fatalf("text should land on its Hindi word: %v %v", at, ok)
 	}
 }
+
+func TestDraftsNeverSearchTheOpenWeb(t *testing.T) {
+	for _, how := range []string{"photo", "cutout", "sticker", "meme", "moving", "stock", "anything"} {
+		for _, s := range sources(how) {
+			if s[0] == "web" {
+				t.Errorf("%s would take pictures of unknown owners", how)
+			}
+		}
+	}
+}

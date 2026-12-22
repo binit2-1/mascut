@@ -35,6 +35,9 @@ func (l *Library) AddResult(r Result, o AddOptions) (Entry, error) {
 	if id == "" {
 		id = l.MakeID(firstNonEmpty(r.Title, r.ID))
 	}
+	if r.Provider == webProvider.Name {
+		return l.addWeb(r, id, o)
+	}
 	ext := extFromURL(r.DownloadURL, r.Kind)
 	rel := filepath.Join("files", id+ext)
 	if err := download(r.DownloadURL, filepath.Join(l.Dir, rel)); err != nil {
