@@ -14,6 +14,18 @@ export function ApplyEdits(arg1, arg2) {
   return window['go']['main']['App']['ApplyEdits'](arg1, arg2);
 }
 
+export function BenchMode() {
+  return window['go']['main']['App']['BenchMode']();
+}
+
+export function BenchReport(arg1) {
+  return window['go']['main']['App']['BenchReport'](arg1);
+}
+
+export function BenchStage(arg1) {
+  return window['go']['main']['App']['BenchStage'](arg1);
+}
+
 export function CancelExport() {
   return window['go']['main']['App']['CancelExport']();
 }

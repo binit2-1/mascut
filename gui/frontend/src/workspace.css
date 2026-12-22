@@ -277,7 +277,11 @@
   bottom: 4px;
   left: 0;
   height: 6px;
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--fg-muted) 60%, transparent) 1px, transparent 1px);
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--fg-muted) 60%, transparent) 1px,
+    transparent 1px
+  );
   background-repeat: repeat-x;
 }
 .mc-knob {

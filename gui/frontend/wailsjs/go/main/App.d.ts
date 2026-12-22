@@ -11,6 +11,12 @@ export function ApplyEdit(arg1:string,arg2:plan.Edit):Promise<gui.EditResult>;
 
 export function ApplyEdits(arg1:string,arg2:Array<plan.Edit>):Promise<gui.EditResult>;
 
+export function BenchMode():Promise<boolean>;
+
+export function BenchReport(arg1:string):Promise<void>;
+
+export function BenchStage(arg1:string):Promise<void>;
+
 export function CancelExport():Promise<void>;
 
 export function CaptionStyles():Promise<Array<theme.CaptionStyle>>;
