@@ -98,3 +98,12 @@ This file records every deviation from the brief, and every default I picked wit
 | 91 | 2026-12-22 | Moving pictures without a background: Giphy's transparent stickers, or a GIF whose background Mascut removes, up to its first scene change. | The style lives on them. After a scene change the removal falls apart. |
 | 92 | 2026-12-22 | The strict check also counts background-free pictures (1 per 5 s), GIFs (1 per 10 s) and collages (1 per 12 s). | A draft of captions passed for a video because nothing asked for these. |
 | 93 | 2026-12-22 | A draft stops when the internet is gone, and can be resumed. | A dropped connection looked like "no pictures exist". |
+| 94 | 2026-12-22 | Backgrounds are removed with rembg's `isnet-general-use`, then the old people-only model. A result that is empty, untouched or half see-through is refused. | The people-only model wiped at least 8 of 27 cutouts blank in one draft (flag, chip, train, tent), which left a black screen. rembg's own default model is non-commercial only. |
+| 95 | 2026-12-22 | The storyboard must pass the style check before anything is downloaded, and is kept as `storyboard.md`. | A weak plan was only noticed once the pictures were in. |
+| 96 | 2026-12-22 | Overlaps are measured in the drawn frame and mended by code: moved, then shrunk, and a sticker that fits nowhere is dropped. | Only the renderer knows how wide text is. The AI placed text on text while told not to. |
+| 97 | 2026-12-22 | Text on screen that repeats spoken words arrives with those words, whatever time the AI wrote. | "BUT" came 0.3 s after it was said. |
+| 98 | 2026-12-22 | Every named company, product and person is shown when named. Code adds the logo if the storyboard forgot. | DeepSeek was named with no logo on screen. |
+| 99 | 2026-12-22 | A missing picture is never replaced by the written-out sentence; the shot next to it carries on. | That filler made a whole draft look like captions on black. |
+| 100 | 2026-12-22 | A video that is still being made says so, and cannot be exported. | A half-made draft was exported and looked like the final result. |
+| 101 | 2026-12-22 | One house style (`internal/skill/guide.go`) starts every AI request, followed by the skill's guides. | The chat had no style guide, so a vague prompt gave a generic answer. |
+| 102 | 2026-12-22 | A video can start from one line: Mascut writes the script and reads it with Kokoro, on this computer. | Free and private. ElevenLabs costs money, espeak sounds like a robot. |

@@ -26,6 +26,8 @@ Read `collage.md` before planning shots and `memes.md` before choosing any meme 
 `mascut assets meme "<name>"` shows GIFs and transparent stickers on one lettered sheet; `mascut assets cutout <id>` removes a background, also from moving clips.
 
 Only a recording, no script? `mascut create <audio> <dir>` does steps 1–6 as a first draft; carry on from step 6.
+Only an idea ("a video on Go in 30 sec")? `mascut create --idea "…" <dir>` also writes the script and reads it aloud. However vague the request, the result is always this style.
+Both write the whole plan to `<dir>/storyboard.md` and check it before they download anything.
 
 1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`
    by the formula in `script.md` (about 210 wpm, a hook in the first sentence, a joke every 10–15 s).
