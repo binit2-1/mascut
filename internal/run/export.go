@@ -195,6 +195,10 @@ func exportWorker(ctx context.Context, j ExportJob, w, n, total, quality int, ou
 
 // WaitReady waits until the render page has mounted its document.
 func WaitReady(c *Chrome, limit time.Duration) error {
+	return WaitReadyContext(context.Background(), c, limit)
+}
+
+func WaitReadyContext(ctx context.Context, c *Chrome, limit time.Duration) error {
 	deadline := time.Now().Add(limit)
 	for time.Now().Before(deadline) {
 		v, err := c.Eval(`window.__mascut ? "ok" : (window.__mascutError || "")`)
@@ -208,7 +212,11 @@ func WaitReady(c *Chrome, limit time.Duration) error {
 				return fmt.Errorf("render page: %s", s)
 			}
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 	return fmt.Errorf("render page was not ready after %s", limit)
 }

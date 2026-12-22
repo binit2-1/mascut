@@ -138,7 +138,7 @@ func StillsContext(ctx context.Context, pr *project.Project, pl *plan.Plan, ts [
 	if err := c.Navigate(base + "index.html"); err != nil {
 		return err
 	}
-	if err := run.WaitReady(c, 60*time.Second); err != nil {
+	if err := run.WaitReadyContext(ctx, c, 60*time.Second); err != nil {
 		return err
 	}
 	for i, t := range ts {
