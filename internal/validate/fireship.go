@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -17,6 +18,11 @@ const (
 	fsReal   = 0.5 // share of shots that show something real
 	fsText   = 0.25
 	fsLogo   = 0.15
+	// Counted in the first 90 seconds of "Computers have 11 years left…".
+	fsCollage = 5.5  // longest collage on the plain stage
+	fsPerCut  = 5.0  // one background-free picture at least every so many seconds
+	fsPerGIF  = 10.0 // one moving meme or sticker
+	fsPerPile = 12.0 // one shot built from several pieces
 )
 
 var realTypes = map[string]bool{"footage": true, "clip": true, "image": true, "cutout": true, "screen": true, "cards": true}
@@ -28,6 +34,16 @@ type Pace struct {
 	Cut     float64 `json:"cut"`    // average seconds between cuts, outside building shots
 	Change  float64 `json:"change"` // average seconds between changes
 	Longest float64 `json:"longest"`
+}
+
+// pieces are the pictures laid over a shot while it shows.
+func (s shot) pieces() (out []plan.Overlay) {
+	for _, o := range s.beat.Overlays {
+		if t := s.beat.Start + o.At; o.Type == "image" && t >= s.start-0.05 && t < s.end {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 type shot struct {
@@ -118,12 +134,37 @@ func Fireship(p *plan.Plan) []Issue {
 	if d := shots[0].end; d > 2.5 {
 		add(shots[0].beat.ID, "the first shot holds %.1fs: cut within 2.5s", d)
 	}
-	var real, text, logo, effects, builds int
+	var real, text, logo, effects, builds, cutouts, gifs, piles int
 	people := map[string]bool{}
 	for i, s := range shots {
 		id, d := s.beat.ID, s.end-s.start
 		where := fmt.Sprintf("the %s shot at %.1fs", s.v.Type, s.at)
-		if realTypes[s.v.Type] {
+		pieces := s.pieces()
+		if len(pieces) >= 2 || len(pieces) == 1 && s.v.Type == "cutout" {
+			piles++
+		}
+		if s.v.Type == "plain" {
+			if len(pieces) < 2 {
+				add(id, "%s has %d pictures on it: a collage needs 2 to 5 image overlays, each landing on its own word", where, len(pieces))
+			}
+			if d > fsCollage {
+				add(id, "%s runs %.1fs: at most %.1fs", where, d, fsCollage)
+			}
+		}
+		used := []string{s.v.Asset}
+		for _, o := range pieces {
+			used = append(used, o.Asset)
+		}
+		for i, a := range used {
+			src := p.Assets[a]
+			if src.Source == "giphy" {
+				gifs++
+			}
+			if ext := strings.ToLower(filepath.Ext(src.File)); (i > 0 || s.v.Type == "cutout") && (ext == ".png" || ext == ".webm") {
+				cutouts++
+			}
+		}
+		if realTypes[s.v.Type] || s.v.Type == "plain" && len(pieces) > 0 {
 			real++
 		}
 		if textTypes[s.v.Type] {
@@ -189,6 +230,21 @@ func Fireship(p *plan.Plan) []Issue {
 	}
 	if n >= 10 && (effects == 0 || float64(effects)/n > 0.35) {
 		add("", "%d of %d cuts use an effect: about 1 in 5", effects, len(shots))
+	}
+	if t := p.Duration(); t > 15 {
+		for _, w := range []struct {
+			have  int
+			every float64
+			what  string
+		}{
+			{cutouts, fsPerCut, "background-free pictures (cutout shots, or cutouts and stickers as image overlays)"},
+			{gifs, fsPerGIF, "moving memes or GIF stickers"},
+			{piles, fsPerPile, "collages (a shot with 2 or more image overlays)"},
+		} {
+			if want := int(t / w.every); w.have < want {
+				add("", "only %d %s: at least %d are needed", w.have, w.what, want)
+			}
+		}
 	}
 	if p.Duration() > 40 && builds == 0 {
 		add("", "there is no diagram: a video this long needs one \"how it works\" build")

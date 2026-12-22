@@ -131,7 +131,9 @@ export class Clip {
     this.shown = n;
     const sx = (n % st.cols) * st.w;
     const sy = Math.floor(n / st.cols) * st.h;
-    this.canvas.getContext("2d")?.drawImage(strip.bitmap, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
+    const g = this.canvas.getContext("2d");
+    if (this.media.clear) g?.clearRect(0, 0, st.w, st.h);
+    g?.drawImage(strip.bitmap, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
   }
 
   private swap(toVideo: boolean) {
@@ -151,8 +153,10 @@ export class Clip {
     this.paint(this.at(t));
   }
 
-  // The playhead rests at t: bring in the real frame when it is ready.
+  // The playhead rests at t: bring in the real frame when it is ready. A
+  // transparent clip stays a strip: web views differ on see-through video.
   settle(t: number) {
+    if (this.media.clear) return this.paint(this.at(t));
     const want = this.at(t);
     const v = this.open();
     const ready = () => {
@@ -167,6 +171,7 @@ export class Clip {
   }
 
   play(t: number) {
+    if (this.media.clear) return this.paint(this.at(t));
     const v = this.open();
     const want = this.at(t);
     if (t < this.t0) return;
@@ -181,7 +186,7 @@ export class Clip {
 
   // Open the clip at its first frame ahead of a cut.
   prepare() {
-    if (this.video) return;
+    if (this.video || this.media.clear) return;
     const v = this.open();
     const start = this.at(this.t0);
     const go = () => {

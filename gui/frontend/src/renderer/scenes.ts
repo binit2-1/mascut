@@ -197,6 +197,8 @@ function visualScene(c: Ctx, v: Visual): Scene {
       return counterScene(c, v);
     case "logo":
       return logoScene(c, v);
+    case "plain": // an empty stage for a collage of overlays
+      return { html: `<div class="full"></div>`, animate() {} };
     default:
       return {
         html: `<div class="stage"><div class="label missing">unknown visual “${esc(v.type)}”</div></div>`,

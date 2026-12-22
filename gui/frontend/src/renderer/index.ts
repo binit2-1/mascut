@@ -370,6 +370,8 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   let playing = false;
   let raf = 0;
   let clock0 = 0; // performance.now() at t=0 when there is no narration
+  let voiceAt = 0; // the voice's last known place
+  let holdUntil = 0; // the picture waits this long for the voice to start
   let audioTimer = 0;
   let restTimer = 0;
   // The playhead stopped: show the real clip instead of its strip.
@@ -489,18 +491,20 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
 
   function tick() {
     if (!playing) return;
-    // The wall clock drives the picture; the narration follows it. (Using
-    // the audio as the clock froze playback wherever audio cannot play.)
-    let t = (performance.now() - clock0) / 1000;
-    if (
-      narration &&
-      !narration.paused &&
-      !narration.seeking &&
-      narration.readyState >= 2 &&
-      Math.abs(narration.currentTime - t) > 0.15
-    ) {
-      narration.currentTime = t;
+    // The picture follows the voice. The wall clock only fills in between the
+    // voice's reports, and carries on alone wherever audio cannot play. Moving
+    // the voice to the picture instead made it late: every jump costs time.
+    const now = performance.now();
+    if (narration && !narration.seeking && narration.currentTime !== voiceAt) {
+      voiceAt = narration.currentTime;
+      const off = voiceAt - (now - clock0) / 1000;
+      clock0 -= off * 1000 * (holdUntil || Math.abs(off) > 0.12 ? 1 : 0.15);
+      holdUntil = 0;
+    } else if (holdUntil) {
+      clock0 = now - time * 1000;
+      if (now > holdUntil) holdUntil = 0;
     }
+    let t = Math.max(0, (now - clock0) / 1000);
     if (t >= doc.duration) {
       t = doc.duration;
       draw(t);
@@ -509,6 +513,13 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     }
     draw(t);
     raf = requestAnimationFrame(tick);
+  }
+
+  function startVoice(t: number) {
+    if (!narration) return;
+    narration.currentTime = t;
+    voiceAt = narration.currentTime;
+    holdUntil = performance.now() + 600;
   }
 
   function pause() {
@@ -587,9 +598,10 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
         if (!exporting) root.dataset.moving = "";
         clearTimeout(restTimer);
         restTimer = window.setTimeout(rest, 140);
+        if (playing) startVoice(t);
         clearTimeout(audioTimer);
         audioTimer = window.setTimeout(() => {
-          if (playing) return; // tick() keeps the voice in step
+          if (playing) return;
           if (narration && Math.abs(narration.currentTime - time) > 0.1) narration.currentTime = time;
           seekMusic(time);
         }, 150);
@@ -608,7 +620,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       seekMusic(time);
       void music?.play().catch(() => {});
       if (narration) {
-        narration.currentTime = time;
+        startVoice(time);
         void narration.play().catch(() => {});
       }
       player.onPlaying?.(true);

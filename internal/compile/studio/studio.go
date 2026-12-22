@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -103,6 +104,8 @@ type Media struct {
 	URL  string `json:"url"`
 	Kind string `json:"kind"`           // image | video
 	Loop bool   `json:"loop,omitempty"` // a converted GIF: repeats to fill its beat
+	// Clear is a moving picture with a transparent background.
+	Clear bool `json:"clear,omitempty"`
 	// Strip is set only by the editor's preview: small frames for scrubbing.
 	Strip *Strip `json:"strip,omitempty"`
 	// Blur is set only by the preview: a tiny, already blurred backdrop.
@@ -172,7 +175,8 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 			a := p.Assets[id]
 			// GIFs (converted) and Giphy MP4s are short loops meant to fill the beat.
 			gif := a.Kind == "gif" || a.Source == "giphy" || strings.EqualFold(filepath.Ext(a.File), ".gif")
-			doc.Media[id] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video"}
+			doc.Media[id] = Media{URL: url, Kind: KindOf(ext), Loop: gif && KindOf(ext) == "video",
+				Clear: strings.EqualFold(filepath.Ext(a.File), ".webm") && transparent(src)}
 		}
 	}
 	if p.Audio.Music != "" {
@@ -340,4 +344,11 @@ func safeID(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// transparent reports whether a WebM carries an alpha channel.
+func transparent(file string) bool {
+	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-show_entries", "stream_tags=alpha_mode", "-of", "csv=p=0", file).Output()
+	return err == nil && strings.TrimSpace(string(out)) == "1"
 }

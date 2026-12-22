@@ -56,16 +56,21 @@ func Defaults() Rules {
 
 var visualTypes = map[string]bool{"title": true, "keyword": true, "emoji": true, "code": true,
 	"image": true, "clip": true, "screen": true, "footage": true, "kinetic": true, "cutout": true,
-	"cards": true, "diagram": true, "counter": true, "logo": true}
+	"cards": true, "diagram": true, "counter": true, "logo": true, "plain": true}
 
 // moving visuals change on their own (video plays, numbers roll, parts build).
 var moving = map[string]bool{"clip": true, "screen": true, "footage": true, "counter": true}
 
 // building visuals may hold the screen longer because something keeps arriving.
-var building = map[string]bool{"diagram": true, "counter": true, "cards": true, "code": true}
+var building = map[string]bool{"diagram": true, "counter": true, "cards": true, "code": true, "plain": true}
 
 var overlayTypes = map[string]bool{"text": true, "sticker": true, "nametag": true, "arrow": true, "pointer": true,
 	"image": true, "emoji": true, "label": true}
+
+var imageStyles = map[string]bool{"": true, "bw": true, "outline": true, "glow": true, "soft": true}
+var enters = map[string]bool{"": true, "none": true, "pop": true, "left": true, "right": true, "top": true, "bottom": true, "drop": true, "slam": true, "spin": true, "fade": true}
+var exits = map[string]bool{"": true, "pop": true, "left": true, "right": true, "top": true, "bottom": true, "fade": true}
+var moves = map[string]bool{"": true, "float": true, "bob": true, "wiggle": true, "shake": true, "spin": true, "grow": true}
 
 var transitions = map[string]bool{"": true, "cut": true, "glitch": true, "bulge": true, "wipe": true, "smear": true, "flash": true}
 
@@ -242,10 +247,16 @@ func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Be
 			add(Error, id, "unknown overlay type %q (text, sticker, nametag, arrow, pointer, image, emoji, label)", o.Type)
 			continue
 		}
+		if !enters[o.Enter] || !exits[o.Exit] || !moves[o.Move] {
+			add(Error, id, "%s overlay: enter is pop, left, right, top, bottom, drop, slam, spin, fade or none; exit is pop, left, right, top, bottom or fade; move is float, bob, wiggle, shake, spin or grow", o.Type)
+		}
 		switch o.Type {
 		case "image":
 			if o.Asset == "" {
 				add(Error, id, "image overlay needs an asset id")
+			}
+			if !imageStyles[o.Style] {
+				add(Error, id, "image overlay style %q (bw, outline, glow, soft, or empty)", o.Style)
 			}
 		case "arrow":
 			if o.TX == 0 && o.TY == 0 {

@@ -108,6 +108,11 @@ ${r} .nametag span { display: inline-block; background: #e6243a; color: #fff; fo
 ${r} .ov-emoji { font-size: ${px(150)}; line-height: 1; }
 ${r} .pointer { font-size: ${px(130)}; line-height: 1; }
 ${r} .ov-img .ovm { width: 100%; height: auto; display: block; filter: drop-shadow(0 ${px(20)} ${px(30)} rgba(0,0,0,0.55)); }
+${r} .im-bw .ovm { filter: grayscale(1) contrast(1.15) drop-shadow(0 ${px(20)} ${px(30)} rgba(0,0,0,0.55)); }
+${r}[data-moving] .im-bw .ovm { filter: grayscale(1); }
+${r} .im-outline .ovm { filter: drop-shadow(${px(5)} 0 0 #fff) drop-shadow(${px(-5)} 0 0 #fff) drop-shadow(0 ${px(5)} 0 #fff) drop-shadow(0 ${px(-5)} 0 #fff) drop-shadow(0 ${px(16)} ${px(18)} rgba(0,0,0,0.5)); }
+${r} .im-glow .ovm { filter: drop-shadow(0 0 ${px(34)} rgba(255, 212, 0, 0.75)); }
+${r} .im-soft .ovm { filter: none; mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
 ${r} .arrow { inset: 0; width: 100%; height: 100%; overflow: visible; }
 ${r} .arrow path { stroke-dasharray: 1; }
 ${r} .arrow .ahd { stroke-dasharray: none; }

@@ -111,7 +111,9 @@ var MascutRender = (function(exports) {
 			this.shown = n;
 			const sx = n % st.cols * st.w;
 			const sy = Math.floor(n / st.cols) * st.h;
-			this.canvas.getContext("2d")?.drawImage(strip.bitmap, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
+			const g = this.canvas.getContext("2d");
+			if (this.media.clear) g?.clearRect(0, 0, st.w, st.h);
+			g?.drawImage(strip.bitmap, sx, sy, st.w, st.h, 0, 0, st.w, st.h);
 		}
 		swap(toVideo) {
 			if (toVideo === this.swapped || !this.video) return;
@@ -128,6 +130,7 @@ var MascutRender = (function(exports) {
 			this.paint(this.at(t));
 		}
 		settle(t) {
+			if (this.media.clear) return this.paint(this.at(t));
 			const want = this.at(t);
 			const v = this.open();
 			const ready = () => {
@@ -141,6 +144,7 @@ var MascutRender = (function(exports) {
 			v.addEventListener("loadeddata", ready, { once: true });
 		}
 		play(t) {
+			if (this.media.clear) return this.paint(this.at(t));
 			const v = this.open();
 			const want = this.at(t);
 			if (t < this.t0) return;
@@ -153,7 +157,7 @@ var MascutRender = (function(exports) {
 			if (v.paused) v.play().catch(() => {});
 		}
 		prepare() {
-			if (this.video) return;
+			if (this.video || this.media.clear) return;
 			const v = this.open();
 			const start = this.at(this.t0);
 			const go = () => {
@@ -274,6 +278,11 @@ ${r} .nametag span { display: inline-block; background: #e6243a; color: #fff; fo
 ${r} .ov-emoji { font-size: ${px(150)}; line-height: 1; }
 ${r} .pointer { font-size: ${px(130)}; line-height: 1; }
 ${r} .ov-img .ovm { width: 100%; height: auto; display: block; filter: drop-shadow(0 ${px(20)} ${px(30)} rgba(0,0,0,0.55)); }
+${r} .im-bw .ovm { filter: grayscale(1) contrast(1.15) drop-shadow(0 ${px(20)} ${px(30)} rgba(0,0,0,0.55)); }
+${r}[data-moving] .im-bw .ovm { filter: grayscale(1); }
+${r} .im-outline .ovm { filter: drop-shadow(${px(5)} 0 0 #fff) drop-shadow(${px(-5)} 0 0 #fff) drop-shadow(0 ${px(5)} 0 #fff) drop-shadow(0 ${px(-5)} 0 #fff) drop-shadow(0 ${px(16)} ${px(18)} rgba(0,0,0,0.5)); }
+${r} .im-glow .ovm { filter: drop-shadow(0 0 ${px(34)} rgba(255, 212, 0, 0.75)); }
+${r} .im-soft .ovm { filter: none; mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
 ${r} .arrow { inset: 0; width: 100%; height: 100%; overflow: visible; }
 ${r} .arrow path { stroke-dasharray: 1; }
 ${r} .arrow .ahd { stroke-dasharray: none; }
@@ -640,6 +649,10 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			case "diagram": return diagramScene(c, v);
 			case "counter": return counterScene(c, v);
 			case "logo": return logoScene(c, v);
+			case "plain": return {
+				html: `<div class="full"></div>`,
+				animate() {}
+			};
 			default: return {
 				html: `<div class="stage"><div class="label missing">unknown visual “${esc(v.type)}”</div></div>`,
 				animate() {}
@@ -1092,6 +1105,9 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					});
 					tl.set(el, { autoAlpha: 1 }, at);
 					parts[i].animate(el, tl, at, qa);
+					const end = o.dur ? Math.min(at + o.dur, beatDur) : beatDur;
+					idle(c, o, el, tl, at + .32, end);
+					if (o.exit) leave(c, o.exit, el, tl, end);
 					if (o.dur && at + o.dur < beatDur) tl.set(el, { autoAlpha: 0 }, at + o.dur);
 				});
 			}
@@ -1108,6 +1124,97 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			ease: "back.out(2.2)",
 			immediateRender: false
 		}, at);
+	}
+	function arrive(c, enter, el, tl, at, rot) {
+		const { w, h } = c.L;
+		if (enter === "pop") return pop(el, tl, at, rot);
+		tl.set(el, { rotation: rot }, at);
+		const go = (from, duration, ease, to = {}) => tl.fromTo(el, from, {
+			x: 0,
+			y: 0,
+			...to,
+			duration,
+			ease,
+			immediateRender: false
+		}, at);
+		switch (enter) {
+			case "left": return go({ x: -w }, .3, "power3.out");
+			case "right": return go({ x: w }, .3, "power3.out");
+			case "top": return go({ y: -h }, .3, "power3.out");
+			case "bottom": return go({ y: h }, .3, "power3.out");
+			case "drop": return go({
+				y: -h,
+				rotation: rot - 14
+			}, .5, "bounce.out", { rotation: rot });
+			case "slam": return go({
+				scale: 2.6,
+				opacity: 0
+			}, .16, "power3.in", {
+				scale: 1,
+				opacity: 1
+			});
+			case "spin": return go({
+				scale: .1,
+				rotation: rot - 270
+			}, .38, "back.out(1.5)", {
+				scale: 1,
+				rotation: rot
+			});
+			case "fade": return go({ opacity: 0 }, .3, "power3.out", { opacity: 1 });
+		}
+	}
+	function leave(c, exit, el, tl, end) {
+		const to = {
+			left: { x: -c.L.w },
+			right: { x: c.L.w },
+			top: { y: -c.L.h },
+			bottom: { y: c.L.h },
+			pop: { scale: 0 },
+			fade: { opacity: 0 }
+		};
+		if (to[exit]) tl.to(el, {
+			...to[exit],
+			duration: .18,
+			ease: "power2.in"
+		}, end - .18);
+	}
+	function idle(c, o, el, tl, from, end) {
+		const box = el.querySelector(".ovk > *");
+		const len = end - from;
+		if (!o.move || !box || len <= .1) return;
+		const s = c.L.scale;
+		const swing = (a, b, half, ease = "sine.inOut") => tl.fromTo(box, a, {
+			...b,
+			duration: half,
+			ease,
+			yoyo: true,
+			repeat: Math.ceil(len / half),
+			immediateRender: false
+		}, from);
+		switch (o.move) {
+			case "float": return swing({
+				y: 0,
+				rotation: 0
+			}, {
+				y: -16 * s,
+				rotation: 1.5
+			}, .9);
+			case "bob": return swing({ y: 0 }, { y: -34 * s }, .24, "power2.out");
+			case "wiggle": return swing({ rotation: -5 }, { rotation: 5 }, .13);
+			case "shake": return swing({ x: -7 * s }, { x: 7 * s }, .04, "none");
+			case "spin": return tl.fromTo(box, { rotation: 0 }, {
+				rotation: len * 180,
+				duration: len,
+				ease: "none",
+				immediateRender: false
+			}, from);
+			case "grow": return tl.fromTo(box, { scale: 1 }, {
+				scale: 1.18,
+				duration: len,
+				ease: "none",
+				immediateRender: false
+			}, from);
+		}
 	}
 	function overlayHTML(c, o, i, r) {
 		const L = c.L;
@@ -1135,22 +1242,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				return {
 					html: wrap("txt", `<span style="${esc(css.filter(Boolean).join(";"))}">${esc(o.text ?? "")}</span>`),
 					animate(el, tl, at) {
-						if (enter === "pop") return pop(el, tl, at, rot);
-						tl.set(el, { rotation: rot }, at);
-						const from = {
-							left: { x: -L.w },
-							right: { x: L.w },
-							bottom: { y: L.h },
-							fade: { opacity: 0 }
-						};
-						if (from[enter]) tl.fromTo(el, from[enter], {
-							x: 0,
-							y: 0,
-							opacity: 1,
-							duration: .3,
-							ease: "power3.out",
-							immediateRender: false
-						}, at);
+						arrive(c, enter, el, tl, at, rot);
 					}
 				};
 			}
@@ -1194,21 +1286,9 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				const w = o.scale ?? 30;
 				const enter = o.enter ?? "pop";
 				return {
-					html: wrap("ov-img", mediaTag(c, o.asset, "ovm"), `width:${w}%`),
+					html: wrap(`ov-img im-${o.style ?? "none"}`, mediaTag(c, o.asset, "ovm"), `width:${w}%`),
 					animate(el, tl, at) {
-						if (enter === "pop") return pop(el, tl, at, rot);
-						const from = {
-							left: { x: -L.w },
-							right: { x: L.w },
-							bottom: { y: L.h }
-						};
-						tl.fromTo(el, from[enter] ?? from.bottom, {
-							x: 0,
-							y: 0,
-							duration: .3,
-							ease: "power3.out",
-							immediateRender: false
-						}, at);
+						arrive(c, enter, el, tl, at, rot);
 					}
 				};
 			}
@@ -1550,6 +1630,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		let playing = false;
 		let raf = 0;
 		let clock0 = 0;
+		let voiceAt = 0;
+		let holdUntil = 0;
 		let audioTimer = 0;
 		let restTimer = 0;
 		const rest = () => {
@@ -1654,8 +1736,17 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		}
 		function tick() {
 			if (!playing) return;
-			let t = (performance.now() - clock0) / 1e3;
-			if (narration && !narration.paused && !narration.seeking && narration.readyState >= 2 && Math.abs(narration.currentTime - t) > .15) narration.currentTime = t;
+			const now = performance.now();
+			if (narration && !narration.seeking && narration.currentTime !== voiceAt) {
+				voiceAt = narration.currentTime;
+				const off = voiceAt - (now - clock0) / 1e3;
+				clock0 -= off * 1e3 * (holdUntil || Math.abs(off) > .12 ? 1 : .15);
+				holdUntil = 0;
+			} else if (holdUntil) {
+				clock0 = now - time * 1e3;
+				if (now > holdUntil) holdUntil = 0;
+			}
+			let t = Math.max(0, (now - clock0) / 1e3);
 			if (t >= doc.duration) {
 				t = doc.duration;
 				draw(t);
@@ -1664,6 +1755,12 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}
 			draw(t);
 			raf = requestAnimationFrame(tick);
+		}
+		function startVoice(t) {
+			if (!narration) return;
+			narration.currentTime = t;
+			voiceAt = narration.currentTime;
+			holdUntil = performance.now() + 600;
 		}
 		function pause() {
 			playing = false;
@@ -1736,6 +1833,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					if (!exporting) root.dataset.moving = "";
 					clearTimeout(restTimer);
 					restTimer = window.setTimeout(rest, 140);
+					if (playing) startVoice(t);
 					clearTimeout(audioTimer);
 					audioTimer = window.setTimeout(() => {
 						if (playing) return;
@@ -1757,7 +1855,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				seekMusic(time);
 				music?.play().catch(() => {});
 				if (narration) {
-					narration.currentTime = time;
+					startVoice(time);
 					narration.play().catch(() => {});
 				}
 				player.onPlaying?.(true);

@@ -250,6 +250,8 @@ type Overlay struct {
 	Scale    float64 `json:"scale,omitempty"` // image: width as % of the frame; text overlays: size in % (100 = normal)
 	Asset    string  `json:"asset,omitempty"`
 	Enter    string  `json:"enter,omitempty"`
+	Exit     string  `json:"exit,omitempty"` // how it leaves; empty = cut away
+	Move     string  `json:"move,omitempty"` // what it keeps doing: float | bob | wiggle | shake | spin | grow
 	Color    string  `json:"color,omitempty"`
 	// Free text (type "text"): size in px on a 1080-wide frame, wrap width in %
 	// of the frame (0 = one line per typed line), and its look.

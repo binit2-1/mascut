@@ -36,3 +36,35 @@ func TestFireshipCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestFireshipWantsCollagesCutoutsAndGIFs(t *testing.T) {
+	long := &plan.Plan{Assets: map[string]plan.Asset{
+		"doge": {File: "files/doge.webm", Source: "giphy"}, "chip": {File: "files/chip.png", Source: "wikimedia"}}}
+	for i := range 10 {
+		at := float64(i * 2)
+		long.Beats = append(long.Beats, plan.Beat{ID: string(rune('a' + i)), Start: at, End: at + 2,
+			Visual: plan.Visual{Type: "footage", Asset: string(rune('a' + i))}})
+	}
+	find := func(want string) bool {
+		for _, i := range Fireship(long) {
+			if strings.Contains(i.Msg, want) {
+				return true
+			}
+		}
+		return false
+	}
+	if !find("background-free") || !find("GIF stickers") || !find("collages") {
+		t.Fatal("a draft of plain footage must fail")
+	}
+	for i := 0; i < 10; i += 2 {
+		long.Beats[i].Visual = plan.Visual{Type: "plain"}
+		long.Beats[i].Overlays = []plan.Overlay{{Type: "image", Asset: "chip"}, {Type: "image", Asset: "doge", At: 0.6}}
+	}
+	if find("background-free") || find("GIF stickers") || find("collages") || find("has 1 pictures") {
+		t.Fatalf("collages must count: %v", Fireship(long))
+	}
+	long.Beats[0].Overlays = nil
+	if !find("a collage needs") {
+		t.Fatal("an empty stage must fail")
+	}
+}

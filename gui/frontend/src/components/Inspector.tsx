@@ -28,9 +28,18 @@ const VISUALS = [
   "diagram",
   "counter",
   "logo",
+  "plain",
 ];
 const OVERLAYS = ["text", "sticker", "label", "nametag", "arrow", "pointer", "image", "emoji"];
 const STICKERS = ["red", "yellow", "stamp", "comic", "pixel", "starburst", "price", "white"];
+const ENTERS = ["pop", "left", "right", "top", "bottom", "drop", "slam", "spin", "fade", "none"];
+const EXITS = ["", "pop", "left", "right", "top", "bottom", "fade"];
+const MOVES = ["", "float", "bob", "wiggle", "shake", "spin", "grow"];
+const animation: Field[] = [
+  { k: "enter", label: "Comes in", kind: "select", options: ENTERS },
+  { k: "move", label: "Keeps moving", kind: "select", options: MOVES },
+  { k: "exit", label: "Goes out", kind: "select", options: EXITS },
+];
 const COLORS = ["red", "yellow", "cyan", "green", "purple", "orange", "white", "cream"];
 
 const motion: Field[] = [
@@ -209,6 +218,7 @@ const overlayFields: Record<string, Field[]> = {
     { k: "text", label: "Text", kind: "text" },
     { k: "style", label: "Style", kind: "select", options: STICKERS },
     ...place,
+    ...animation.slice(1),
   ],
   label: [{ k: "text", label: "Text", kind: "text" }, ...place],
   nametag: [{ k: "text", label: "Name", kind: "text" }],
@@ -223,19 +233,21 @@ const overlayFields: Record<string, Field[]> = {
   image: [
     { k: "asset", label: "Image", kind: "asset" },
     { k: "scale", label: "Width (% of frame)", kind: "number" },
-    { k: "enter", label: "Enters", kind: "select", options: ["pop", "left", "right", "bottom"] },
+    {
+      k: "style",
+      label: "Look",
+      kind: "select",
+      options: ["", "bw", "outline", "glow", "soft"],
+      names: { bw: "Black and white", outline: "White outline", glow: "Glow", soft: "Soft edges" },
+    },
+    ...animation,
     ...place.slice(1),
   ],
   emoji: [{ k: "text", label: "Emoji", kind: "text" }, ...place],
 };
 // The text panel's folded part. Font, size and colour have their own controls.
 const textMore: Field[] = [
-  {
-    k: "enter",
-    label: "Animation",
-    kind: "select",
-    options: ["none", "pop", "fade", "left", "right", "bottom"],
-  },
+  ...animation,
   { k: "rot", label: "Rotation (°)", kind: "number" },
   { k: "w", label: "Wrap width (%)", kind: "number" },
 ];

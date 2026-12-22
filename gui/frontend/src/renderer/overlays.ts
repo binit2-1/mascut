@@ -42,6 +42,9 @@ export function overlaysScene(c: Ctx, overlays: Overlay[], beatDur: number): Sce
         if (o.type !== "nametag" && o.type !== "arrow") gsap.set(el, { xPercent: -50, yPercent: -50 });
         tl.set(el, { autoAlpha: 1 }, at);
         parts[i].animate(el, tl, at, qa);
+        const end = o.dur ? Math.min(at + o.dur, beatDur) : beatDur;
+        idle(c, o, el, tl, at + 0.32, end);
+        if (o.exit) leave(c, o.exit, el, tl, end);
         if (o.dur && at + o.dur < beatDur) tl.set(el, { autoAlpha: 0 }, at + o.dur);
       });
     },
@@ -60,6 +63,86 @@ function pop(el: Element, tl: Timeline, at: number, rot: number) {
     { scale: 1, rotation: rot, duration: 0.22, ease: "back.out(2.2)", immediateRender: false },
     at,
   );
+}
+
+// How a picture or free text arrives.
+function arrive(c: Ctx, enter: string, el: Element, tl: Timeline, at: number, rot: number) {
+  const { w, h } = c.L;
+  if (enter === "pop") return pop(el, tl, at, rot);
+  tl.set(el, { rotation: rot }, at);
+  const go = (from: object, duration: number, ease: string, to: object = {}) =>
+    tl.fromTo(el, from, { x: 0, y: 0, ...to, duration, ease, immediateRender: false }, at);
+  switch (enter) {
+    case "left":
+      return go({ x: -w }, 0.3, "power3.out");
+    case "right":
+      return go({ x: w }, 0.3, "power3.out");
+    case "top":
+      return go({ y: -h }, 0.3, "power3.out");
+    case "bottom":
+      return go({ y: h }, 0.3, "power3.out");
+    case "drop":
+      return go({ y: -h, rotation: rot - 14 }, 0.5, "bounce.out", { rotation: rot });
+    case "slam":
+      return go({ scale: 2.6, opacity: 0 }, 0.16, "power3.in", { scale: 1, opacity: 1 });
+    case "spin":
+      return go({ scale: 0.1, rotation: rot - 270 }, 0.38, "back.out(1.5)", { scale: 1, rotation: rot });
+    case "fade":
+      return go({ opacity: 0 }, 0.3, "power3.out", { opacity: 1 });
+  }
+}
+
+// Leaving is quicker than arriving, and speeds up.
+function leave(c: Ctx, exit: string, el: Element, tl: Timeline, end: number) {
+  const to: Record<string, object> = {
+    left: { x: -c.L.w },
+    right: { x: c.L.w },
+    top: { y: -c.L.h },
+    bottom: { y: c.L.h },
+    pop: { scale: 0 },
+    fade: { opacity: 0 },
+  };
+  if (to[exit]) tl.to(el, { ...to[exit], duration: 0.18, ease: "power2.in" }, end - 0.18);
+}
+
+// What an item keeps doing while it is on screen. It moves an inner box, so
+// it never fights how the item arrives or where it was put.
+function idle(c: Ctx, o: Overlay, el: Element, tl: Timeline, from: number, end: number) {
+  const box = el.querySelector(".ovk > *");
+  const len = end - from;
+  if (!o.move || !box || len <= 0.1) return;
+  const s = c.L.scale;
+  const swing = (a: object, b: object, half: number, ease = "sine.inOut") =>
+    tl.fromTo(
+      box,
+      a,
+      { ...b, duration: half, ease, yoyo: true, repeat: Math.ceil(len / half), immediateRender: false },
+      from,
+    );
+  switch (o.move) {
+    case "float":
+      return swing({ y: 0, rotation: 0 }, { y: -16 * s, rotation: 1.5 }, 0.9);
+    case "bob":
+      return swing({ y: 0 }, { y: -34 * s }, 0.24, "power2.out");
+    case "wiggle":
+      return swing({ rotation: -5 }, { rotation: 5 }, 0.13);
+    case "shake":
+      return swing({ x: -7 * s }, { x: 7 * s }, 0.04, "none");
+    case "spin":
+      return tl.fromTo(
+        box,
+        { rotation: 0 },
+        { rotation: len * 180, duration: len, ease: "none", immediateRender: false },
+        from,
+      );
+    case "grow":
+      return tl.fromTo(
+        box,
+        { scale: 1 },
+        { scale: 1.18, duration: len, ease: "none", immediateRender: false },
+        from,
+      );
+  }
 }
 
 function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
@@ -94,21 +177,7 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
       return {
         html: wrap("txt", `<span style="${esc(css.filter(Boolean).join(";"))}">${esc(o.text ?? "")}</span>`),
         animate(el, tl, at) {
-          if (enter === "pop") return pop(el, tl, at, rot);
-          tl.set(el, { rotation: rot }, at);
-          const from: Record<string, object> = {
-            left: { x: -L.w },
-            right: { x: L.w },
-            bottom: { y: L.h },
-            fade: { opacity: 0 },
-          };
-          if (from[enter])
-            tl.fromTo(
-              el,
-              from[enter],
-              { x: 0, y: 0, opacity: 1, duration: 0.3, ease: "power3.out", immediateRender: false },
-              at,
-            );
+          arrive(c, enter, el, tl, at, rot);
         },
       };
     }
@@ -151,16 +220,9 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
       const w = o.scale ?? 30;
       const enter = o.enter ?? "pop";
       return {
-        html: wrap("ov-img", mediaTag(c, o.asset, "ovm"), `width:${w}%`),
+        html: wrap(`ov-img im-${o.style ?? "none"}`, mediaTag(c, o.asset, "ovm"), `width:${w}%`),
         animate(el, tl, at) {
-          if (enter === "pop") return pop(el, tl, at, rot);
-          const from: Record<string, object> = { left: { x: -L.w }, right: { x: L.w }, bottom: { y: L.h } };
-          tl.fromTo(
-            el,
-            from[enter] ?? from.bottom,
-            { x: 0, y: 0, duration: 0.3, ease: "power3.out", immediateRender: false },
-            at,
-          );
+          arrive(c, enter, el, tl, at, rot);
         },
       };
     }

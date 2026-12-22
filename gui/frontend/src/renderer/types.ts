@@ -22,6 +22,8 @@ export interface Overlay {
   scale?: number;
   asset?: string;
   enter?: string;
+  exit?: string;
+  move?: string;
   color?: string;
   // Free text: px on a 1080-wide frame, wrap width in % of the frame.
   size?: number;
@@ -134,6 +136,7 @@ export interface Media {
   url: string;
   kind: "image" | "video";
   loop?: boolean;
+  clear?: boolean; // moving, with a transparent background
   blur?: string; // preview only: a tiny blurred copy for the backdrop
   // Preview only: a picture with the clip's frames in a grid, for scrubbing.
   strip?: { url: string; cols: number; count: number; fps: number; w: number; h: number; dur: number };

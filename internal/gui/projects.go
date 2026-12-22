@@ -163,7 +163,7 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string
 		}
 		// GIF-derived MP4s need their original frame timing. Apply proxies only
 		// to source footage and keep the original for every export.
-		if media.Kind != "video" || media.Loop {
+		if media.Kind != "video" || media.Loop || media.Clear {
 			continue
 		}
 		if key, file := s.proxy(pr.Dir, source); file != "" {

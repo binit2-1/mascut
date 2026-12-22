@@ -40,19 +40,20 @@ func previewKey(kind, source string) (string, bool) {
 
 // strip returns the clip's frame strip, or nil while it is being made.
 func (s *Service) strip(projectDir, source string) (*studio.Strip, string) {
-	// Transparent clips (WebM) would lose their transparency in a JPEG.
+	// Clips that can be transparent (WebM) would lose that in a JPEG.
+	ext := ".jpg"
 	if strings.EqualFold(filepath.Ext(source), ".webm") {
-		return nil, ""
+		ext = ".webp"
 	}
 	key, ok := previewKey("strip2", source)
 	if !ok {
 		return nil, ""
 	}
-	file := filepath.Join(projectDir, ".mascut", "preview", key+".strip.jpg")
+	file := filepath.Join(projectDir, ".mascut", "preview", key+".strip"+ext)
 	if data, err := os.ReadFile(file + ".json"); err == nil {
 		var st studio.Strip
 		if json.Unmarshal(data, &st) == nil && st.Count > 0 {
-			st.URL = "assets/strip/" + key + ".jpg"
+			st.URL = "assets/strip/" + key + ext
 			return &st, file
 		}
 	}
@@ -237,8 +238,12 @@ func makeStrip(source, file string) error {
 	w -= w % 2
 	h := int(math.Round(float64(w)/ar/2)) * 2
 	rows := (count + stripCols - 1) / stripCols
-	if err := ffmpegTo(file, "-i", source, "-an", "-frames:v", "1",
-		"-vf", fmt.Sprintf("fps=%f,scale=%d:%d,tile=%dx%d", fps, w, h, stripCols, rows), "-q:v", "5"); err != nil {
+	in := []string{"-i", source}
+	if filepath.Ext(file) == ".webp" {
+		in = []string{"-c:v", "libvpx-vp9", "-i", source} // the usual decoder drops transparency
+	}
+	if err := ffmpegTo(file, append(in, "-an", "-frames:v", "1",
+		"-vf", fmt.Sprintf("fps=%f,scale=%d:%d,tile=%dx%d", fps, w, h, stripCols, rows), "-q:v", map[bool]string{true: "80", false: "5"}[filepath.Ext(file) == ".webp"])...); err != nil {
 		return err
 	}
 	meta, _ := json.Marshal(studio.Strip{Cols: stripCols, Count: count, FPS: fps, W: w, H: h, Dur: dur})

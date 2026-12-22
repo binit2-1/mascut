@@ -15,6 +15,7 @@ export const typeNames: Record<string, string> = {
   diagram: "diagram",
   counter: "counter",
   logo: "logo",
+  plain: "empty stage",
   code: "code",
   emoji: "emoji",
   sticker: "sticker",
