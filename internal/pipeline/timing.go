@@ -61,11 +61,7 @@ func transcribeExact(narr, out, model, language string) error {
 	if err != nil {
 		return err
 	}
-	var f dtwFile
-	if err := json.Unmarshal(data, &f); err != nil {
-		return err
-	}
-	words, err := dtwWords(f)
+	words, err := dtwWords(data)
 	if err != nil {
 		return err
 	}
@@ -76,8 +72,32 @@ func transcribeExact(narr, out, model, language string) error {
 	return os.WriteFile(out, data, 0o644)
 }
 
-func dtwWords(f dtwFile) ([]transcript.Word, error) {
+// widen turns every byte into a character of its own, and narrow turns them
+// back. Whisper cuts Hindi letters in half between two tokens, and reading the
+// halves as text would destroy both.
+func widen(b []byte) []byte {
+	var out strings.Builder
+	for _, c := range b {
+		out.WriteRune(rune(c))
+	}
+	return []byte(out.String())
+}
+
+func narrow(s string) string {
+	b := make([]byte, 0, len(s))
+	for _, r := range s {
+		b = append(b, byte(r))
+	}
+	return strings.ToValidUTF8(string(b), "")
+}
+
+func dtwWords(data []byte) ([]transcript.Word, error) {
+	var f dtwFile
+	if err := json.Unmarshal(widen(data), &f); err != nil {
+		return nil, err
+	}
 	var ws []transcript.Word
+	var heard []float64 // as whisper said, before words are kept apart
 	for _, s := range f.Transcription {
 		for _, t := range s.Tokens {
 			if strings.HasPrefix(t.Text, "[_") || t.Text == "" {
@@ -94,12 +114,25 @@ func dtwWords(f dtwFile) ([]transcript.Word, error) {
 			if n := len(ws); n > 0 {
 				at = math.Max(at, ws[n-1].Start+0.02)
 			}
-			ws = append(ws, transcript.Word{Text: t.Text, Start: at})
+			ws, heard = append(ws, transcript.Word{Text: t.Text, Start: at}), append(heard, t.DTW/100)
+		}
+	}
+	// Whisper sometimes says a phrase twice. The extra one has no sound of its
+	// own, so its words are all in the same instant.
+	extra := make([]bool, len(ws))
+	for i := 0; i+4 < len(ws); i++ {
+		if heard[i+4]-heard[i] < 0.12 {
+			for j := range 5 {
+				extra[i+j] = true
+			}
 		}
 	}
 	kept := ws[:0]
-	for _, w := range ws {
-		if w.Text = strings.Trim(strings.TrimSpace(w.Text), `"“”`); transcript.Norm(w.Text) != "" {
+	for i, w := range ws {
+		if extra[i] {
+			continue
+		}
+		if w.Text = strings.Trim(strings.TrimSpace(narrow(w.Text)), `"“”`); transcript.Norm(w.Text) != "" {
 			kept = append(kept, w)
 		}
 	}

@@ -105,7 +105,11 @@ func (s *Service) FindMedia(ctx context.Context, query, kind, source string) (Fo
 		select {
 		case a := <-ch:
 			if a.err != nil {
-				out.Failed = append(out.Failed, sourceName(asked[i])+": "+a.err.Error())
+				why := ": " + a.err.Error()
+				if busy := (*assets.Busy)(nil); errors.As(a.err, &busy) {
+					why = " is busy, try it again later"
+				}
+				out.Failed = append(out.Failed, sourceName(asked[i])+why)
 			}
 			lists = append(lists, a.rs)
 		case <-ctx.Done():
@@ -130,7 +134,7 @@ func (s *Service) FindMedia(ctx context.Context, query, kind, source string) (Fo
 			}
 			s.found.items[r.Ref()] = r
 			out.Items = append(out.Items, FoundItem{Ref: r.Ref(), Title: r.Title, Kind: kind, Preview: r.PreviewURL, Author: r.Author,
-				Source: sourceName(r.Provider), License: r.License, Unknown: !plan.Asset{License: r.License}.Verified()})
+				Source: sourceName(r.Provider), License: r.License, Unknown: r.License != "" && !plan.Asset{License: r.License}.Verified()})
 		}
 	}
 	return out, nil

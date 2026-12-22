@@ -445,7 +445,9 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
               </TabsList>
               <TabsContent value="media" className="lib-panel">
                 <MediaBin
+                  dir={dir}
                   plan={ed.plan}
+                  onAdded={accept}
                   playhead={playhead}
                   onEdit={apply}
                   importing={importing}

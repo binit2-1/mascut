@@ -9,8 +9,10 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { gui } from "../lib/api";
 import type { EditInput, PPlan } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
+import FindMedia from "./FindMedia";
 
 export const mediaDragType = "application/x-mascut-media";
 export const videoExt = /\.(mp4|webm|mov|m4v|gif)$/i;
@@ -27,7 +29,9 @@ export function mediaEdit(plan: PPlan, id: string, time: number, overlay: boolea
 }
 
 type Props = {
+  dir: string;
   plan: PPlan;
+  onAdded: (r: gui.EditResult) => void;
   playhead: Playhead;
   onEdit: (e: EditInput) => void;
   onImport: () => void;
@@ -36,15 +40,28 @@ type Props = {
   thumbnails?: Record<string, string>;
 };
 
-export default function MediaBin({
-  plan,
-  playhead,
-  onEdit,
-  onImport,
-  onMusic,
-  importing,
-  thumbnails,
-}: Props) {
+export default function MediaBin(props: Props) {
+  const [online, setOnline] = useState(false);
+  return (
+    <>
+      <fieldset className="find-kinds bin-where" aria-label="Where to look">
+        <button type="button" aria-pressed={!online} onClick={() => setOnline(false)}>
+          This project
+        </button>
+        <button type="button" aria-pressed={online} onClick={() => setOnline(true)}>
+          Find online
+        </button>
+      </fieldset>
+      {/* Kept while hidden, so the last search is still there. */}
+      <div hidden={!online}>
+        <FindMedia dir={props.dir} playhead={props.playhead} onAdded={props.onAdded} />
+      </div>
+      {!online && <ProjectMedia {...props} />}
+    </>
+  );
+}
+
+function ProjectMedia({ plan, playhead, onEdit, onImport, onMusic, importing, thumbnails }: Props) {
   const [query, setQuery] = useState("");
   const assets = Object.entries(plan.assets ?? {});
   const words = query.toLowerCase().trim().split(/\s+/);

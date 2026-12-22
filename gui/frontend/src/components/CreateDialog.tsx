@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
-import { Api, type agent, errorText, type gui, type plan } from "../lib/api";
+import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
 import { addStep, ChainOfThought, type Step } from "./ChainOfThought";
+import VoicePicker, { LanguageSelect, useVoice } from "./VoicePicker";
 
 const shapes: Record<string, string> = {
   landscape: "YouTube",
@@ -33,6 +34,7 @@ export default function CreateDialog({
   const [file, setFile] = useState("");
   const [idea, setIdea] = useState("");
   const [seconds, setSeconds] = useState(0);
+  const [voice, setVoice] = useVoice();
   const [format, setFormat] = useState("landscape");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
@@ -80,8 +82,8 @@ export default function CreateDialog({
     try {
       onCreated(
         file
-          ? await Api.CreateFromAudio(file, format, engine)
-          : await Api.CreateFromIdea(idea.trim(), seconds, format, engine),
+          ? await Api.CreateFromAudio(file, voice.language, format, engine)
+          : await Api.CreateFromIdea(idea.trim(), seconds, voice as VoiceModel.Choice, format, engine),
       );
       setFile("");
       setIdea("");
@@ -139,6 +141,8 @@ export default function CreateDialog({
                   <NativeSelectOption value="60">1 minute</NativeSelectOption>
                   <NativeSelectOption value="120">2 minutes</NativeSelectOption>
                 </NativeSelect>
+                <span className="create-label">Read by</span>
+                <VoicePicker value={voice} onChange={setVoice} />
               </div>
             )}
             <button type="button" className="create-file" data-chosen={!!file || undefined} onClick={pick}>
@@ -147,9 +151,16 @@ export default function CreateDialog({
               <small>{file ? "Click to choose another" : "Any audio or video file with the voice"}</small>
             </button>
             {file && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setFile("")}>
-                Use a text instead
-              </Button>
+              <div className="create-ai">
+                <span>The recording is in</span>
+                <LanguageSelect
+                  value={voice.language}
+                  onChange={(language) => setVoice({ engine: voice.engine, voice: "", language })}
+                />
+                <Button type="button" variant="ghost" size="sm" onClick={() => setFile("")}>
+                  Use a text instead
+                </Button>
+              </div>
             )}
             <fieldset className="create-shapes">
               <legend>Shape</legend>

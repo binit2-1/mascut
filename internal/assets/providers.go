@@ -120,6 +120,9 @@ func (c *client) getJSON(at string, q url.Values, header map[string]string, v an
 	if busy := (*Busy)(nil); errors.As(err, &busy) {
 		return busy
 	}
+	if busy := (*Busy)(nil); errors.As(err, &busy) {
+		return busy
+	}
 	if err != nil {
 		return errors.New(redact(err.Error(), c.key)) // the address can hold the key
 	}
