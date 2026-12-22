@@ -701,6 +701,11 @@ func oneFigure(list []plan.Overlay, shots []plan.Shot, length float64) []plan.Ov
 					before.Dur, before.Exit = round(o.At-before.At), ""
 				}
 			}
+			// It walks off only when the shot goes on without it. Before a cut
+			// that would leave the shot empty.
+			if end > length-0.1 || slices.ContainsFunc(shots, func(s plan.Shot) bool { return math.Abs(s.At-end) < 0.1 }) {
+				o.Exit = ""
+			}
 			o.Dur = round(end - o.At)
 			last = len(out)
 		}

@@ -25,6 +25,16 @@ func TestTheCharacterIsNeverThereTwice(t *testing.T) {
 	}
 }
 
+func TestTheCharacterStaysUntilTheCut(t *testing.T) {
+	shots := []plan.Shot{{At: 0}, {At: 3}}
+	for dur, exit := range map[float64]string{0: "", 3: "", 1.5: "bottom"} {
+		o := oneFigure([]plan.Overlay{{Type: "character", Exit: "bottom", Dur: dur}}, shots, 6)[0]
+		if o.Exit != exit {
+			t.Errorf("for %.1f s it leaves with %q, not %q", dur, o.Exit, exit)
+		}
+	}
+}
+
 func TestTheCharacterStandsWhereNothingIsCovered(t *testing.T) {
 	right := rect{63, 40, 32, 61}
 	if _, moved, ok := stand(right, nil); moved || !ok {
