@@ -25,15 +25,17 @@ import (
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/transcript"
 	"github.com/wrenlyte/mascut/internal/validate"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 // Options say what to make.
 type Options struct {
-	Audio   string  // any audio or video file with the narration
-	Idea    string  // FromIdea: what the video is about, in the user's words
-	Seconds float64 // FromIdea: how long; 0 reads it from the idea, or 45
-	Dir     string  // new project folder
-	Title   string  // empty: the AI names it
+	Audio   string       // any audio or video file with the narration
+	Idea    string       // FromIdea: what the video is about, in the user's words
+	Seconds float64      // FromIdea: how long; 0 reads it from the idea, or 45
+	Voice   voice.Choice // FromIdea: who reads the script; empty is the free voice
+	Dir     string       // new project folder
+	Title   string       // empty: the AI names it
 	Format  string
 	Engine  string // claude | codex
 	Resume  bool   // carry on with a draft that was stopped in Dir

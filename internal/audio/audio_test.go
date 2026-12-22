@@ -1,9 +1,6 @@
 package audio
 
 import (
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -46,32 +43,5 @@ func TestProcessHitsTarget(t *testing.T) {
 	lufs, _ := strconv.ParseFloat(string(m[len(m)-1][1]), 64)
 	if lufs < -15.5 || lufs > -12.5 {
 		t.Fatalf("loudness %.1f LUFS, want about -14", lufs)
-	}
-}
-
-func TestElevenLabsRequestAndRedaction(t *testing.T) {
-	t.Setenv("ELEVENLABS_API_KEY", "sekrit")
-	var gotPath, gotKey, gotBody string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotKey = r.URL.Path, r.Header.Get("xi-api-key")
-		b, _ := io.ReadAll(r.Body)
-		gotBody = string(b)
-		w.WriteHeader(401)
-		w.Write([]byte("bad key sekrit"))
-	}))
-	defer srv.Close()
-	err := ElevenLabs{VoiceID: "v1", BaseURL: srv.URL}.Render("Hello", filepath.Join(t.TempDir(), "o.wav"))
-	if gotPath != "/v1/text-to-speech/v1" || gotKey != "sekrit" || !strings.Contains(gotBody, `"text":"Hello"`) {
-		t.Fatalf("request path=%s key=%s body=%s", gotPath, gotKey, gotBody)
-	}
-	if err == nil || strings.Contains(err.Error(), "sekrit") || !strings.Contains(err.Error(), "***") {
-		t.Fatalf("error must redact the key: %v", err)
-	}
-}
-
-func TestElevenLabsNeedsKey(t *testing.T) {
-	t.Setenv("ELEVENLABS_API_KEY", "")
-	if err := (ElevenLabs{VoiceID: "v"}).Render("x", "o.wav"); err == nil || !strings.Contains(err.Error(), "ELEVENLABS_API_KEY") {
-		t.Fatalf("got %v", err)
 	}
 }

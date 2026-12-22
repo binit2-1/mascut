@@ -15,6 +15,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
+	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 // App is bound to the frontend. Each method is a thin call into
@@ -94,13 +95,13 @@ func (a *App) CreateFromAudio(file, format, engine string) (gui.ProjectInfo, err
 }
 
 // CreateFromIdea is the same from a line of text instead of a recording.
-func (a *App) CreateFromIdea(idea string, seconds float64, format, engine string) (gui.ProjectInfo, error) {
+func (a *App) CreateFromIdea(idea string, seconds float64, c voice.Choice, format, engine string) (gui.ProjectInfo, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {
 		return gui.ProjectInfo{}, err
 	}
 	defer done()
-	return a.svc.CreateFromIdea(ctx, idea, seconds, format, engine, func(e agent.Event) {
+	return a.svc.CreateFromIdea(ctx, idea, seconds, c, format, engine, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
 }
@@ -319,8 +320,12 @@ func (a *App) RevealFile(path string) {
 
 func (a *App) Setup(dir string) (gui.Setup, error) { return a.svc.Setup(dir) }
 func (a *App) SaveScript(dir, text string) error   { return a.svc.SaveScript(dir, text) }
-func (a *App) GenerateVoice(dir string) error      { return a.svc.GenerateVoice(dir) }
 func (a *App) SyncToNarration(dir string) error    { return a.svc.SyncToNarration(dir) }
+
+// GenerateVoice reads the script aloud with the chosen voice.
+func (a *App) GenerateVoice(dir string, c voice.Choice) error {
+	return a.svc.GenerateVoice(a.ctx, dir, c)
+}
 
 // ImportNarration asks for a recording and copies it into the project.
 func (a *App) ImportNarration(dir string) error {
