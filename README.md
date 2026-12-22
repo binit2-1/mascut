@@ -18,7 +18,8 @@ mascut help
 The first transcription builds whisper.cpp and downloads the `base.en` model (~150 MB) into
 `~/.cache/hyperframes`. The default renderer uses an installed Chrome or Chromium (`MASCUT_CHROME` can set its path).
 
-API keys (all optional) go in env vars or a gitignored `.env`; see `.env.example`. Never paste them into chat.
+API keys (all optional) go in the app under **Preferences, Connections**, or in env vars or a gitignored `.env`;
+see `.env.example`. Never paste them into chat.
 
 ## Quick start (these exact steps were run on 2026-12-21)
 
@@ -58,7 +59,7 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude` or `codex`, `--resume <dir>`) |
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
-| `mascut voice [dir]` | Narration from script.txt (`espeak` free; `elevenlabs` asks before spending credits) |
+| `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list` |
 | `mascut audio <in> -o <out>` | Clean narration: -14 LUFS, de-esser, compressor, `--denoise`, `--tighten 0.6` |
 | `mascut transcribe [dir]` | Word timings with local whisper.cpp |
 | `mascut plan init\|sync\|freeze\|validate\|credits` | Work with plan.json |
@@ -79,8 +80,8 @@ make gui                       # → gui/build/bin/mascut-gui
 ```
 
 Open a project or create one through **Projects**. In **Editor**, use **Script & voice** to draft the
-narration and align the beats. Import local media in **Project media**, then drag it onto the Shots or
-Overlays track. Use **Inspector** for the selected element, **Audio** for track gain and background music,
+narration, choose the voice that reads it, and align the beats. Import local media in **Media**, or use **Find online**
+to search photos, GIFs, stickers and videos and add one at the playhead. Use **Inspector** for the selected element, **Audio** for track gain and background music,
 and **Captions** for style, word corrections, and timing. The export controls offer Draft and Final MP4 quality and let you
 cancel an in-progress render. In **Agent**, choose your installed Codex or Claude Code CLI, then
 request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal

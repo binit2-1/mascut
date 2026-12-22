@@ -3,7 +3,9 @@
 ## Voice
 - **Delivery:** about 210 wpm, deadpan, with no pause over 0.35 s. Trim breaths.
 - **Loudness:** `mascut voice` and imports normalise to -14 LUFS, true peak ≤ -1 dBTP.
-- **The robot voice** (`mascut voice --engine espeak`) is for checking timing only. A real voice is the human's job (record or import in the editor). Ask first before ElevenLabs, because it costs money.
+- **The free voice** (`mascut voice`, engine `local`) runs on this computer and is good enough to publish. `--lang hi` reads Hindi. `mascut voice --list` shows the voices; choose one with `--voice-id`.
+- **ElevenLabs and Sarvam** (`--engine elevenlabs`, `--engine sarvam`) cost money. Ask first, and never pass `--yes` on your own.
+- **The robot voice** (`--engine espeak`) is for checking timing only.
 
 ## Music
 Mascut has no sound effects: only voice and music.
