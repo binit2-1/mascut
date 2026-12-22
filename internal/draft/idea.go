@@ -53,9 +53,6 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if strings.TrimSpace(o.Idea) == "" {
 		return nil, errors.New("say what the video is about")
 	}
-	if o.On == nil {
-		o.On = func(agent.Event) {}
-	}
 	o.Language = o.Voice.Language
 	if o.Seconds == 0 {
 		o.Seconds = IdeaSeconds(o.Idea)
@@ -63,31 +60,42 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if err := voice.Ready(o.Voice); err != nil {
 		return nil, err
 	}
-	step := func(f string, a ...any) { o.On(agent.Event{Kind: "step", Text: fmt.Sprintf(f, a...)}) }
-	step("Writing the script for %.0f seconds", o.Seconds)
-	title, script, err := writeScript(ctx, o)
+	d, err := begin(o)
 	if err != nil {
 		return nil, err
 	}
-	work, err := os.MkdirTemp("", "mascut-voice-")
+	defer d.close()
+	d.step("Reading your idea")
+	if err := d.research(ctx, o.Idea); err != nil {
+		return nil, err
+	}
+	d.step("Writing the script for %.0f seconds", o.Seconds)
+	title, script, err := writeScript(ctx, o, d.brief(true))
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(work)
+	if o.Title == "" && title != "" {
+		d.pl.Title, d.o.Title = title, title
+		d.slug = slugOf(title)
+	}
+	if err := os.WriteFile(d.pr.ScriptPath(), []byte(script+"\n"), 0o644); err != nil {
+		return nil, err
+	}
+	if err := d.pr.Save(d.pl); err != nil {
+		return nil, err
+	}
+	d.o.On(agent.Event{Kind: "script", Text: script})
 	if cost := voice.Cost(o.Voice.Engine, len([]rune(script))); cost != "" {
-		step("Reading it aloud, %s", cost)
+		d.step("Reading it aloud, %s", cost)
 	} else {
-		step("Reading it aloud")
+		d.step("Reading it aloud")
 	}
-	wav := filepath.Join(work, "voice.wav")
+	wav := filepath.Join(d.work, "voice.wav")
 	if err := voice.Say(ctx, o.Voice, script, wav, o.Seconds); err != nil {
 		return nil, err
 	}
-	o.Audio, o.script = wav, script
-	if o.Title == "" {
-		o.Title = title
-	}
-	return FromAudio(ctx, o)
+	d.o.Audio, d.o.script = wav, script
+	return d.make(ctx)
 }
 
 // languageRule tells the AI to work in Hindi; English needs no telling.
@@ -99,11 +107,12 @@ func languageRule(language string) string {
 `
 }
 
-func writeScript(ctx context.Context, o Options) (title, script string, err error) {
+func writeScript(ctx context.Context, o Options, sources string) (title, script string, err error) {
 	web := ""
 	if o.Engine == "claude" {
 		web = "Search the web first, two or three times: get today's facts, names, numbers and dates right.\n"
 	}
+	web = clock() + web + sources
 	target := int(o.Seconds * wordsPerSecond(o.Language))
 	prompt := fmt.Sprintf(`%s
 Write the narration for a video from this request:

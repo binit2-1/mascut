@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/draft"
@@ -13,7 +15,36 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]...  a whole first draft from only a recording or an idea", cmdCreate)
+}
+
+// asker puts the draft's questions to the person at the keyboard, or is nil
+// when there is none.
+func asker() func(context.Context, string) (string, error) {
+	if st, err := os.Stdin.Stat(); err != nil || st.Mode()&os.ModeCharDevice == 0 {
+		return nil
+	}
+	lines := make(chan string)
+	var once sync.Once
+	return func(ctx context.Context, q string) (string, error) {
+		once.Do(func() {
+			go func() {
+				in := bufio.NewScanner(os.Stdin)
+				for in.Scan() {
+					lines <- in.Text()
+				}
+				close(lines)
+			}()
+		})
+		fmt.Printf("\n%s\n(link, or Enter to skip) > ", q)
+		select {
+		case s := <-lines:
+			return s, nil
+		case <-ctx.Done():
+			fmt.Println("\nno answer, going on without it")
+			return "", ctx.Err()
+		}
+	}
 }
 
 func cmdCreate(args []string) error {
@@ -24,6 +55,11 @@ func cmdCreate(args []string) error {
 	looks := fs.Int("looks", 2, "how often it looks at the finished frames and improves them")
 	resume := fs.Bool("resume", false, "carry on with a draft that was stopped: mascut create --resume <folder>")
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
+	var sources []string
+	fs.Func("source", "link to an article the video must be built on (may be given more than once)", func(s string) error {
+		sources = append(sources, s)
+		return nil
+	})
 	c := voiceFlags(fs)
 	yes := fs.Bool("yes", false, "confirm spending voice credit without a prompt")
 	pos, err := parse(fs, args)
@@ -48,13 +84,15 @@ func cmdCreate(args []string) error {
 			return err
 		}
 	}
-	r, err := from(ctx, draft.Options{Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume,
+	r, err := from(ctx, draft.Options{Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources, Ask: asker(),
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":
 				fmt.Println("•", e.Text)
 			case "search":
 				fmt.Println("  searched:", e.Text)
+			case "script":
+				fmt.Printf("\n%s\n\n", e.Text)
 			}
 		}})
 	if err != nil {

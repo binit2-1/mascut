@@ -20,6 +20,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/align"
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/news"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
@@ -39,10 +40,14 @@ type Options struct {
 	Dir      string       // new project folder
 	Title    string       // empty: the AI names it
 	Format   string
-	Engine   string // claude | codex
-	Resume   bool   // carry on with a draft that was stopped in Dir
-	Looks    int    // how often to look at the finished frames and improve them
+	Engine   string   // claude | codex
+	Resume   bool     // carry on with a draft that was stopped in Dir
+	Looks    int      // how often to look at the finished frames and improve them
+	Sources  []string // links to articles the video must be built on
 	On       func(agent.Event)
+	// Ask puts a question to the person, such as for a link to an article that
+	// could not be found. "" means they have none. Nil: nobody is there.
+	Ask func(ctx context.Context, question string) (string, error)
 
 	script string // FromIdea: what the voice was given to read
 }
@@ -60,6 +65,8 @@ type board struct {
 	Names []name      `json:"names,omitempty"`
 	Beats []plan.Beat `json:"beats"`
 	Media []*need     `json:"media"`
+
+	Sources []*source `json:"sources,omitempty"` // articles that were opened and are real
 }
 
 type job struct {
@@ -79,6 +86,14 @@ type job struct {
 	pages     *sync.Mutex
 	log       *os.File
 	logMu     sync.Mutex
+
+	spec    plan.FormatSpec
+	sources []*source
+	heads   []news.Item       // what the news search listed
+	refused map[string]error  // links that did not open
+	unreal  map[string]string // cards nobody could confirm, and what to tell the AI
+	news    bool              // the video is about recent events
+	asked   int
 }
 
 func (d *job) step(f string, a ...any) {
@@ -98,6 +113,16 @@ func (d *job) step(f string, a ...any) {
 
 // FromAudio makes the project and its first draft.
 func FromAudio(ctx context.Context, o Options) (*Result, error) {
+	d, err := begin(o)
+	if err != nil {
+		return nil, err
+	}
+	defer d.close()
+	return d.make(ctx)
+}
+
+// begin opens or makes the project folder, so it can be watched from the start.
+func begin(o Options) (*job, error) {
 	if o.On == nil {
 		o.On = func(agent.Event) {}
 	}
@@ -109,12 +134,13 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &job{o: o, lib: lib, pages: &sync.Mutex{}}
+	d := &job{o: o, lib: lib, pages: &sync.Mutex{}, spec: spec}
 	if o.Resume {
 		if d.pr, err = project.Open(o.Dir); err == nil {
 			if d.pl, err = d.pr.Plan(); err == nil {
 				o.Language = d.pl.Audio.Language
 				d.o = o
+				d.spec, err = plan.LookupFormat(d.pl.Format)
 			}
 		}
 	} else {
@@ -123,24 +149,29 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	pr, pl := d.pr, d.pl
-	d.slug = slugOf(pl.Title)
-	work, err := os.MkdirTemp("", "mascut-draft-")
-	if err != nil {
+	d.slug = slugOf(d.pl.Title)
+	if err := os.MkdirAll(d.pr.Path(".mascut"), 0o755); err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(work)
-	if err := os.MkdirAll(pr.Path(".mascut"), 0o755); err != nil {
+	if d.work, err = os.MkdirTemp("", "mascut-draft-"); err != nil {
 		return nil, err
 	}
-	d.work = work
-	defer project.SetDrafting(pr.Dir, nil)
-	defer func() {
-		if d.log != nil {
-			d.log.Close()
-		}
-	}()
+	o.On(agent.Event{Kind: "project", Text: d.pr.Dir})
+	return d, nil
+}
 
+func (d *job) close() {
+	os.RemoveAll(d.work)
+	project.SetDrafting(d.pr.Dir, nil)
+	if d.log != nil {
+		d.log.Close()
+	}
+}
+
+// make turns the recording into the finished draft.
+func (d *job) make(ctx context.Context) (*Result, error) {
+	o, spec, pr, pl := d.o, d.spec, d.pr, d.pl
+	var err error
 	if !o.Resume {
 		if err := d.listen(); err != nil {
 			return nil, err
@@ -156,8 +187,17 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 
 	times := wordTimes(pl.Beats, d.words)
 	if !d.load() {
+		if o.Idea == "" { // an idea was looked up before its script was written
+			var said []string
+			for _, b := range pl.Beats {
+				said = append(said, b.Text)
+			}
+			if err := d.research(ctx, strings.Join(said, " ")); err != nil {
+				return nil, err
+			}
+		}
 		d.step("Planning the shots for %d sentences, %.0f seconds", len(pl.Beats), total)
-		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(o, spec, times), Web: true, Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(o, spec, times, d.brief(false)), Web: true, Effort: "medium"})
 		if err != nil {
 			return nil, fmt.Errorf("the storyboard failed: %w", err)
 		}
@@ -168,7 +208,11 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 		}
 		if o.Title == "" && b.Title != "" {
 			pl.Title = b.Title
+			if err := pr.Save(pl); err != nil {
+				return nil, err
+			}
 		}
+		d.o.On(agent.Event{Kind: "plan", Text: d.outline()})
 	}
 	d.recut()
 	if err := d.collect(ctx); err != nil {
@@ -215,6 +259,9 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 		}
 		issues = next
 	}
+	if err := d.writeReferences(); err != nil {
+		return nil, err
+	}
 	pace := validate.PaceOf(d.pl)
 	if len(issues) == 0 {
 		d.step("Passed the Fireship check: %d shots, a cut every %.1fs", pace.Shots, pace.Cut)
@@ -226,10 +273,15 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 
 // create makes the project folder.
 func (d *job) create() error {
-	if _, err := os.Stat(d.o.Audio); err != nil {
-		return fmt.Errorf("no such audio file: %s", d.o.Audio)
-	}
 	name := d.o.Title
+	if d.o.Idea == "" {
+		if _, err := os.Stat(d.o.Audio); err != nil {
+			return fmt.Errorf("no such audio file: %s", d.o.Audio)
+		}
+	} else if name == "" {
+		words := strings.Fields(d.o.Idea)
+		name = strings.Join(words[:min(8, len(words))], " ")
+	}
 	if name == "" {
 		name = strings.TrimSuffix(filepath.Base(d.o.Audio), filepath.Ext(d.o.Audio))
 	}
@@ -294,7 +346,7 @@ func (d *job) load() bool {
 	if json.Unmarshal(data, &b) != nil || len(b.Beats) == 0 {
 		return false
 	}
-	d.board, d.needs = &b, b.Media
+	d.board, d.needs, d.sources = &b, b.Media, b.Sources
 	for _, n := range d.needs {
 		n.Lost = false // worth another try
 	}
@@ -303,7 +355,7 @@ func (d *job) load() bool {
 }
 
 func (d *job) keep() {
-	data, err := json.MarshalIndent(board{d.board.Title, d.board.Names, d.board.Beats, d.needs}, "", " ")
+	data, err := json.MarshalIndent(board{d.board.Title, d.board.Names, d.board.Beats, d.needs, d.sources}, "", " ")
 	if err == nil {
 		err = os.WriteFile(d.boardPath(), data, 0o644)
 	}
@@ -376,6 +428,9 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 	var best []validate.Issue
 	var bestBeats []plan.Beat
 	for round := range 4 {
+		if err := d.confirm(ctx); err != nil {
+			return nil, err
+		}
 		missing := d.assemble()
 		missing = append(missing, d.showNames()...)
 		d.fill()
@@ -399,7 +454,7 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 			break
 		}
 		d.step("Fixing %d problems the style check found", len(list))
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), list, false), Effort: "low"})
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), list, false), Effort: "low", Tier: agent.Fast})
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -467,7 +522,11 @@ func (d *job) assemble() []string {
 		fix := func(v *plan.Visual) bool {
 			ok := resolve(&v.Asset, v.Type+" shot") && resolve(&v.Vs, "logo")
 			resolve(&v.Bg, "background")
-			for i := range v.Cards {
+			for i, c := range v.Cards {
+				if why := d.unreal[cardKey(c)]; why != "" && quotes(c) {
+					missing = append(missing, b.ID+": "+why)
+					ok = false
+				}
 				resolve(&v.Cards[i].Avatar, "avatar")
 			}
 			if n := d.byAsset(v.Asset); n != nil {

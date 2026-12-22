@@ -16,13 +16,16 @@ import (
 // collages never becomes a video.
 func (d *job) approve(ctx context.Context, times string) error {
 	for round := range 3 {
+		if err := d.confirm(ctx); err != nil {
+			return err
+		}
 		issues := messages(d.rehearse())
 		d.logf("plan check %d: %d problems\n%s", round+1, len(issues), strings.Join(issues, "\n"))
 		if len(issues) == 0 || round == 2 {
 			break
 		}
 		d.step("Improving the plan: %d things are not in the style yet", len(issues))
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), issues, false), Effort: "low"})
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), issues, false), Effort: "low", Tier: agent.Fast})
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -91,6 +94,27 @@ func (d *job) summary() string {
 		}
 	}
 	return fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos)
+}
+
+// outline is the plan in a few lines: what is said, and what is seen then.
+func (d *job) outline() string {
+	show := map[string]string{}
+	for _, n := range d.needs {
+		show[n.Key] = n.Show
+	}
+	var s strings.Builder
+	for _, b := range d.board.Beats {
+		var see []string
+		for _, v := range b.Visuals() {
+			what := show[strings.TrimPrefix(v.Visual.Asset, "@")]
+			if what == "" {
+				what = firstOf(v.Visual.Text, v.Visual.Type)
+			}
+			see = append(see, what)
+		}
+		fmt.Fprintf(&s, "%.1f\t%s\t%s\n", b.Start, strings.Join(strings.Fields(b.Text), " "), strings.Join(strings.Fields(strings.Join(see, " → ")), " "))
+	}
+	return s.String()
 }
 
 // shotList is the plan for a person to read.

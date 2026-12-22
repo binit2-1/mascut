@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
 import { Api, errorText, type gui, type plan } from "./lib/api";
+import { useCreation } from "./lib/creation";
 import { applyTheme } from "./lib/theme";
 import EditorView from "./views/EditorView";
 import ProjectsView from "./views/ProjectsView";
@@ -71,6 +72,18 @@ export default function App() {
     setTab("editor");
     Api.Settings().then(setSettings);
   };
+
+  // A video being made names itself on the way: read the project again.
+  const creation = useCreation();
+  const making = creation?.dir ?? "";
+  const news = creation ? `${creation.script} ${creation.plan.length} ${creation.running}` : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: news says when to look
+  useEffect(() => {
+    if (!making) return;
+    Api.OpenProject(making)
+      .then((p) => setProject((open) => (open?.dir === p.dir ? p : open)))
+      .catch(() => {});
+  }, [making, news]);
 
   const [idea, setIdea] = useState("");
   const create = useCallback((text = "") => {

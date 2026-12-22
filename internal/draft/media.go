@@ -271,11 +271,24 @@ func (d *job) search(ctx context.Context, n *need) {
 		fail(err)
 		return
 	case "page":
+		for _, s := range d.sources {
+			if s.URL == n.URL && s.Asset != "" { // opened before, headline and all
+				n.got = s.Asset
+				return
+			}
+		}
 		if d.pages != nil {
 			d.pages.Lock()
 			defer d.pages.Unlock()
 		}
-		e, err := d.lib.Shot(n.URL, "", assets.AddOptions{ID: d.id(n)})
+		var e assets.Entry
+		a, err := d.lib.Article(ctx, n.URL, d.spec.Width, d.spec.Height, assets.AddOptions{ID: d.id(n)})
+		if err == nil {
+			ok := false
+			if e, ok = d.lib.Get(a.Shot); !ok { // no headline to aim at: the top of the page
+				e, err = d.lib.Shot(n.URL, "", assets.AddOptions{ID: d.id(n)})
+			}
+		}
 		if err != nil {
 			fail(err)
 			n.tried = len(n.tries()) + 1 // the page will not load a second time either
@@ -411,7 +424,7 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 			var limited context.Context
 			var stop context.CancelFunc
 			limited, stop = context.WithTimeout(ctx, 100*time.Second)
-			answer, err = agent.Ask(limited, agent.Request{Engine: d.o.Engine, Prompt: judgePrompt(g), Images: images, Effort: "low"}, nil)
+			answer, err = agent.Ask(limited, agent.Request{Engine: d.o.Engine, Prompt: judgePrompt(g), Images: images, Effort: "low", Tier: agent.Fast}, nil)
 			stop()
 			if err == nil || ctx.Err() != nil {
 				break

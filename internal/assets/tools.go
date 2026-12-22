@@ -342,31 +342,24 @@ func ytInfo(ref string) (ytMeta, error) {
 // Shot screenshots a web page (an article, changelog, tweet, docs) in
 // headless Chrome. With selector, only that element is kept.
 func (l *Library) Shot(page, selector string, o AddOptions) (Entry, error) {
-	u, err := url.Parse(page)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return Entry{}, fmt.Errorf("not an http(s) URL: %q", page)
+	u, err := publicPage(context.Background(), page)
+	if err != nil {
+		return Entry{}, err
 	}
 	id := o.ID
 	if id == "" {
 		id = l.MakeID(u.Host + strings.ReplaceAll(u.Path, "/", "-"))
 	}
-	c, err := run.StartChrome(1440, 1200)
+	// A page that is gone, or a robot check, is not a picture of the page.
+	c, info, err := openPage(context.Background(), page, 1440, 1200, 1)
 	if err != nil {
 		return Entry{}, err
 	}
 	defer c.Close()
-	if err := c.Navigate(page); err != nil {
-		return Entry{}, err
+	if selector == "" {
+		_, _ = c.Eval(clearPage)
+		time.Sleep(300 * time.Millisecond)
 	}
-	// Wait for the page to settle (load event, then a beat for late content).
-	deadline := time.Now().Add(20 * time.Second)
-	for time.Now().Before(deadline) {
-		if v, err := c.Eval(`document.readyState`); err == nil && strings.Contains(string(v), "complete") {
-			break
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	time.Sleep(1500 * time.Millisecond)
 	var clip *run.Rect
 	if selector != "" {
 		v, err := c.Eval(fmt.Sprintf(`(() => { const e = document.querySelector(%q); if (!e) return null;
@@ -386,10 +379,7 @@ func (l *Library) Shot(page, selector string, o AddOptions) (Entry, error) {
 	if err := writeFile(filepath.Join(l.Dir, rel), buf.Bytes()); err != nil {
 		return Entry{}, err
 	}
-	title, _ := c.Eval(`document.title`)
-	var t string
-	_ = json.Unmarshal(title, &t)
-	e := Entry{ID: id, Title: firstNonEmpty(t, page), Tags: o.Tags, Asset: plan.Asset{
+	e := Entry{ID: id, Title: firstNonEmpty(info.Title, page), Tags: o.Tags, Asset: plan.Asset{
 		File: rel, Kind: "image", Source: "screenshot", SourceURL: page,
 		License: "screenshot of a public page (unverified)", Author: u.Host, Fetched: today(),
 	}}

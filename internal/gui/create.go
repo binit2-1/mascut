@@ -20,7 +20,7 @@ func (s *Service) CreateFromAudio(ctx context.Context, file, language, format, e
 	if err != nil {
 		return ProjectInfo{}, err
 	}
-	return s.created(draft.FromAudio(ctx, draft.Options{Audio: file, Language: language, Dir: dir, Format: format, Engine: engine, Looks: 1, On: on}))
+	return s.created(draft.FromAudio(ctx, draft.Options{Audio: file, Language: language, Dir: dir, Format: format, Engine: engine, Looks: 1, On: on, Ask: s.asker(on)}))
 }
 
 // CreateFromIdea does the same from a line of text: Mascut writes the script
@@ -31,7 +31,33 @@ func (s *Service) CreateFromIdea(ctx context.Context, idea string, seconds float
 	if err != nil {
 		return ProjectInfo{}, err
 	}
-	return s.created(draft.FromIdea(ctx, draft.Options{Idea: idea, Seconds: seconds, Voice: c, Dir: dir, Format: format, Engine: engine, Looks: 1, On: on}))
+	return s.created(draft.FromIdea(ctx, draft.Options{Idea: idea, Seconds: seconds, Voice: c, Dir: dir, Format: format, Engine: engine, Looks: 1, On: on, Ask: s.asker(on)}))
+}
+
+// asker shows a draft's question as an "ask" event and waits for AnswerCreate.
+// An "answered" event takes it away again, also when nobody answered in time.
+func (s *Service) asker(on func(agent.Event)) func(context.Context, string) (string, error) {
+	if on == nil {
+		return nil
+	}
+	return func(ctx context.Context, q string) (string, error) {
+		on(agent.Event{Kind: "ask", Text: q})
+		defer on(agent.Event{Kind: "answered"})
+		select {
+		case a := <-s.answers:
+			return a, nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+}
+
+// AnswerCreate answers the question a draft is waiting with. "" skips it.
+func (s *Service) AnswerCreate(text string) {
+	select {
+	case s.answers <- text:
+	default: // nobody is waiting any more
+	}
 }
 
 func (s *Service) created(r *draft.Result, err error) (ProjectInfo, error) {

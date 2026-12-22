@@ -184,7 +184,7 @@ function toGo(e: EditInput): plan.Edit {
   } as unknown as plan.Edit;
 }
 
-export function useEditor(dir: string | null) {
+export function useEditor(dir: string | null, locked = false) {
   const [res, setRes] = useState<gui.EditResult | null>(null);
   const [error, setError] = useState("");
   // Selected items, in the order picked; the last is the one the inspector shows.
@@ -250,6 +250,10 @@ export function useEditor(dir: string | null) {
   const applyMany = useCallback(
     async (edits: EditInput[]) => {
       if (!dir || !res || edits.length === 0) return;
+      if (locked) {
+        setError("The video is still being made. You can change it when it is done.");
+        return;
+      }
       try {
         const r = await Api.ApplyAtRevision(dir, res.revision, edits.map(toGo));
         undo.current = [...undo.current, res.plan].slice(-LIMIT);
@@ -262,13 +266,13 @@ export function useEditor(dir: string | null) {
         setError(errorText(err));
       }
     },
-    [dir, res, take],
+    [dir, res, locked, take],
   );
   const apply = useCallback((e: EditInput) => applyMany([e]), [applyMany]);
 
   const step = useCallback(
     async (from: typeof undo, to: typeof redo) => {
-      if (!dir || !res || from.current.length === 0) return;
+      if (!dir || !res || locked || from.current.length === 0) return;
       const snap = from.current[from.current.length - 1];
       try {
         const r = await Api.RestoreAtRevision(dir, res.revision, snap);
@@ -280,13 +284,17 @@ export function useEditor(dir: string | null) {
         setError(errorText(err));
       }
     },
-    [dir, res, take],
+    [dir, res, locked, take],
   );
 
   // Parse once per change: the preview remounts when doc changes identity.
   const planText = res?.plan ?? "";
   const docText = res?.doc ?? "";
-  const parsed = useMemo(() => (planText ? (JSON.parse(planText) as PPlan) : null), [planText]);
+  const parsed = useMemo(() => {
+    if (!planText) return null;
+    const p = JSON.parse(planText) as PPlan;
+    return { ...p, beats: p.beats ?? [] }; // a new project has none yet
+  }, [planText]);
   const doc = useMemo(() => (docText ? (JSON.parse(docText) as Doc) : null), [docText]);
   return {
     res,

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { Api, type agent, errorText, type gui, type plan } from "../lib/api";
+import type { Creation } from "../lib/creation";
 import { describeEdit } from "../lib/describe";
 import type { PPlan, Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
@@ -68,6 +69,23 @@ const ideas = [
 
 // Each project keeps its chat while the app is open.
 const chats = new Map<string, Message[]>();
+
+/** Keeps how a video was made as the first messages of its chat. */
+export function rememberCreation(c: Creation) {
+  if (!c.dir || chats.has(c.dir)) return;
+  chats.set(c.dir, [
+    { id: crypto.randomUUID(), role: "user", text: c.request },
+    {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      text: c.error || "The first draft is ready. Play it, then tell me what to change.",
+      failed: !!c.error && c.error !== "Stopped.",
+      steps: c.steps,
+      startedAt: c.startedAt,
+      seconds: c.seconds,
+    },
+  ]);
+}
 
 type Chat = {
   messages: Message[];

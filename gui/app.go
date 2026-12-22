@@ -106,6 +106,9 @@ func (a *App) CreateFromIdea(idea string, seconds float64, c voice.Choice, forma
 	})
 }
 
+// AnswerCreate answers the question an "ask" event put. "" skips it.
+func (a *App) AnswerCreate(text string) { a.svc.AnswerCreate(text) }
+
 // Drafting is the progress of a video that is still being made, or nil.
 func (a *App) Drafting(dir string) *project.Drafting { return a.svc.Drafting(dir) }
 

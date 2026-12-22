@@ -1070,6 +1070,102 @@
     transition: none;
   }
 }
+/* A video while it is being made. */
+.lib > .build {
+  height: 100%;
+}
+.studio-build {
+  min-height: 0;
+  gap: 4px;
+}
+.build-stage {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  padding: 32px;
+  border-radius: 4px;
+  background: var(--panel-bg);
+  text-align: center;
+}
+.build-stage strong {
+  font-size: 18px;
+  font-weight: 500;
+}
+.build-stage p {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--fg-muted);
+  line-height: 1.6;
+}
+.build-part {
+  margin-bottom: 12px;
+  white-space: normal;
+}
+.build-part summary {
+  color: var(--fg-muted);
+}
+.build-part ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.build-part button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 2px 8px;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.build-part button:enabled:hover {
+  background: var(--panel-raised);
+}
+.build-part time {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.build-part small {
+  grid-column: 2;
+  color: var(--fg-muted);
+}
+.build-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.build-ask {
+  display: grid;
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--panel-raised);
+}
+.build-ask p {
+  margin: 0;
+  line-height: 1.5;
+}
+.build-ask > div,
+.build-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.build-ask small,
+.build-foot small {
+  color: var(--fg-muted);
+}
+.build-foot {
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-top: 1px solid var(--panel-line);
+}
 .chat-changes {
   margin-top: 10px;
   padding: 6px;

@@ -22,7 +22,7 @@ how is one of:
 - "sticker": a moving GIF sticker that is already transparent (Giphy). Simple things and characters: "dancing alarm clock", "explosion", "buff doge", "money falling". Use as an "image" overlay.
 - "moving": a reaction GIF whose background Mascut removes, so the character moves freely over your shot. Needs one clear character. Use as an "image" overlay or a "cutout" shot. At most 3 per minute, they take long.
 - "stock": a clean photo for a general idea (Unsplash), when nothing literal exists.
-- "page": a screenshot of a real web page. Give "url" instead of "query". Only a URL you found or are certain of.
+- "page": a screenshot of a real web page. Give "url" instead of "query". Mascut opens it and shows the headline, or the part a "#section" link points at. Documentation, changelogs, repositories, papers: the official, current page, and only a URL you found or are certain of.
 A key may be used by several shots only if they are far apart. Give 2 "alts" for photo, cutout, footage, meme, sticker and moving.`
 
 const boardRules = `Rules for the first draft. A program checks them and rejects the draft otherwise:
@@ -36,7 +36,8 @@ const boardRules = `Rules for the first draft. A program checks them and rejects
 - Transition effects on about 1 cut in 5 (glitch, bulge, wipe, smear, flash).
 - Over 40 seconds: exactly one diagram, 5 to 12 seconds, for the "how it works" part, with a new item or arrow every second.
 - A name tag the first time a person is seen, never again for the same person.
-- Tweet and headline cards only quote something real, word for word, with its link in the beat's "notes". If you have no real source, use something else.
+- Tweet and headline cards only quote something real, word for word, with its link in the beat's "notes". Mascut opens every link and compares: a headline that is not on that page is thrown out. If you have no real source, use something else, and never pass a headline off as a "doc" card.
+- A "doc" card quotes a real page the same way: its "text" word for word from the documentation, release notes, paper or filing it names in "title", with the link in "notes". It is looked up on that page too.
 - Build, don't show. At least every 12 seconds one shot is a collage: "plain" (an empty black stage) or a real picture with 2 to 5 "image" overlays, each landing on the word it shows. A "plain" shot runs at most 5.5 seconds.
 - At least every 5 seconds a picture without a background: a cutout, sticker or moving character. At least every 10 seconds a GIF: meme, sticker or moving.
 - Use at least five different recipes from the collage guide in a minute. Choose memes with the meme guide.
@@ -60,12 +61,15 @@ func wordTimes(beats []plan.Beat, words []transcript.Word) string {
 	return b.String()
 }
 
-func storyboardPrompt(o Options, spec plan.FormatSpec, times string) string {
+func storyboardPrompt(o Options, spec plan.FormatSpec, times, sources string) string {
 	web := ""
 	if o.Engine == "claude" {
 		web = "You can search the web. Do it first, a few times: learn the story, the right spelling of every name, and find one or two real headlines with their links.\n"
 	}
-	return fmt.Sprintf(`%s
+	if sources != "" {
+		web += sources
+	}
+	return clock() + fmt.Sprintf(`%s
 You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, GIF, meme, cutout and joke. Nothing is downloaded or drawn before it is approved.
 %s
 %sThe narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.

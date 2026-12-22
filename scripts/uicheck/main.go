@@ -1,6 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
-// A third argument "media" checks the voices, keys and online search instead.
+// A third argument "media" checks the voices, keys and online search instead,
+// and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -16,11 +17,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/gui"
+	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -67,9 +70,88 @@ func stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// pretend stands in for making a video, which takes minutes and an AI.
+var pretend func(name string, r *http.Request) (any, error)
+
+// pretendDraft plays a draft that has to ask for a source. The finished video
+// is a copy of the project under test.
+func pretendDraft(svc *gui.Service, from, to string) {
+	answers := make(chan string, 1)
+	event := func(kind, text string) { emit("create:event", agent.Event{Kind: kind, Text: text}) }
+	pretend = func(name string, r *http.Request) (any, error) {
+		if name == "AnswerCreate" {
+			var a []string
+			check(json.NewDecoder(r.Body).Decode(&a))
+			answers <- a[0]
+			return nil, nil
+		}
+		if _, _, err := project.Create(to, "the chip news", "landscape", ""); err != nil {
+			return nil, err
+		}
+		event("project", to)
+		event("step", "Looking for the newest articles about chips")
+		time.Sleep(2 * time.Second)
+		event("ask", "I could not find an article about “chips” that really opens. Paste a link to the story, or skip it.")
+		link := <-answers
+		event("answered", "")
+		event("step", "Opening "+link)
+		event("script", "A chip maker just lost its perfect score. Nobody saw it coming.")
+		event("step", "Reading it aloud")
+		time.Sleep(2500 * time.Millisecond)
+		check(exec.Command("cp", "-r", from+"/.", to).Run())
+		emit("plan:changed", to)
+		event("plan", "0.0\tA chip maker just lost its perfect score.\tthe real article on AP → a falling chart\n3.2\tNobody saw it coming.\ta surprised face\n")
+		event("step", "Found 3 of 9 photos, GIFs and clips")
+		time.Sleep(4 * time.Second)
+		event("step", "Passed the Fireship check")
+		return svc.OpenProject(to)
+	}
+}
+
+// newVideo makes a video from the home screen.
+func newVideo(u *user, url string) {
+	check(u.c.Navigate(url + "/?new#projects"))
+	u.click(button("Create"))
+	u.click(`document.querySelector(".create-idea textarea")`)
+	u.write("the chip news in 20 seconds")
+	time.Sleep(200 * time.Millisecond)
+	u.click(`document.querySelector("dialog .np-foot button")`)
+	time.Sleep(900 * time.Millisecond)
+	u.expect("the editor opens at once", u.js(`!!document.querySelector(".editor .build") && !document.querySelector("dialog[open]")`) == "true")
+	u.shot("editor-opens")
+	time.Sleep(1500 * time.Millisecond)
+	u.click(`document.querySelector(".build-ask input")`)
+	u.write("https://apnews.com/article/x")
+	u.shot("asks-for-a-source")
+	u.click(button("Use this link"))
+	time.Sleep(700 * time.Millisecond)
+	u.expect("the answer arrives", strings.Contains(u.js(`document.querySelector(".build").innerText`), "Opening https://apnews.com/article/x"))
+	u.expect("the question goes away", u.js(`!document.querySelector(".build-ask")`) == "true")
+	u.expect("the script can be read", strings.Contains(u.js(`document.querySelector(".build-stage").innerText`), "perfect score"))
+	u.shot("script")
+	u.at(`document.querySelector(".tl-block")`)
+	time.Sleep(1200 * time.Millisecond)
+	u.expect("the plan and the timeline are there while it is made", u.js(`document.querySelectorAll(".build-part li").length`) == "2")
+	u.expect("nothing can be changed yet", u.js(`document.querySelector(".side").inert && [...document.querySelectorAll(".lib-tabs [role=tab]")].filter(b=>!b.disabled&&b.getAttribute("aria-disabled")!=="true").length===1`) == "true")
+	u.shot("timeline-fills")
+	time.Sleep(3500 * time.Millisecond)
+	u.expect("the chat takes over when it is done", strings.Contains(u.js(`document.querySelector(".chat").innerText`), "first draft is ready"))
+	u.expect("and everything can be changed", u.js(`document.querySelector(".side").inert`) == "false")
+	u.shot("done")
+}
+
 func rpc(svc *gui.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/rpc/")
+		if pretend != nil && (name == "CreateFromIdea" || name == "AnswerCreate") {
+			out, err := pretend(name, r)
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			check(json.NewEncoder(w).Encode(out))
+			return
+		}
 		if name == "ProposeEdits" { // the app's name for it
 			name = "Propose"
 		}
@@ -227,11 +309,29 @@ func (u *user) at(sel string) (x, y float64) {
 	return 0, 0
 }
 
+// nap waits for the screen to follow. UICHECK_SLOW=3 waits three times as long,
+// for a computer where saving takes more than a moment.
+func nap(d time.Duration) {
+	if k, err := strconv.ParseFloat(os.Getenv("UICHECK_SLOW"), 64); err == nil && k > 1 {
+		d = time.Duration(float64(d) * k)
+	}
+	time.Sleep(d)
+}
+
+// wait gives a slow computer up to 10 seconds, and says how long it took.
+func (u *user) wait(expr string) {
+	t := time.Now()
+	for time.Since(t) < 10*time.Second && u.js(expr) != "true" {
+		time.Sleep(50 * time.Millisecond)
+	}
+	fmt.Println("     waited", time.Since(t).Round(10*time.Millisecond))
+}
+
 func (u *user) click(sel string) {
 	x, y := u.at(sel)
 	u.mouse("mousePressed", x, y, 1)
 	u.mouse("mouseReleased", x, y, 1)
-	time.Sleep(350 * time.Millisecond)
+	nap(350 * time.Millisecond)
 }
 
 func (u *user) drag(x0, y0, x1, y1 float64) {
@@ -241,7 +341,7 @@ func (u *user) drag(x0, y0, x1, y1 float64) {
 		u.mouse("mouseMoved", x0+(x1-x0)*k, y0+(y1-y0)*k, 0)
 	}
 	u.mouse("mouseReleased", x1, y1, 1)
-	time.Sleep(700 * time.Millisecond)
+	nap(700 * time.Millisecond)
 }
 
 func (u *user) key(name string) {
@@ -268,6 +368,9 @@ func (u *user) expect(what string, ok bool) {
 		word, u.bad = "FAIL", true
 	}
 	fmt.Println(word, what)
+	if v, err := u.c.Eval(`JSON.stringify(window.__errors??[])`); !ok && err == nil {
+		fmt.Println("     page errors:", string(v))
+	}
 }
 
 func button(text string) string {
@@ -344,9 +447,15 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 		return nil
 	}
 
+	if len(os.Args) > 3 && os.Args[3] == "create" {
+		pretendDraft(svc, dir, filepath.Join(work, "new-video"))
+		newVideo(u, srv.URL)
+		u.finish()
+		return
+	}
 	check(c.Navigate(srv.URL + "/#editor"))
 	u.at(`document.querySelector(".tl-block")`)
-	time.Sleep(1200 * time.Millisecond)
+	nap(1200 * time.Millisecond)
 	if len(os.Args) > 3 && os.Args[3] == "media" {
 		newScreens(u, srv.URL)
 		u.finish()
@@ -364,12 +473,12 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.click(button("AI"))
 	u.click(`document.querySelector(".chat-box textarea")`)
 	u.write("Make the opening punchier")
-	time.Sleep(200 * time.Millisecond)
+	nap(200 * time.Millisecond)
 	u.click(`document.querySelector(".chat-send")`)
-	time.Sleep(700 * time.Millisecond)
+	nap(700 * time.Millisecond)
 	u.shot("chat-working")
 	u.click(button("Apply change"))
-	time.Sleep(600 * time.Millisecond)
+	u.wait(`!!document.querySelector(".chat-applied")`)
 	u.expect("the chat's change is in the video", strings.Contains(plan(), `"NEW"`))
 	u.shot("chat-applied")
 	u.click(`document.querySelector(".cot-head")`)
@@ -377,7 +486,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.shot("chat-thinking")
 
 	u.js(`(()=>{const s=document.querySelector(".chat-tools select");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"codex");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
-	time.Sleep(200 * time.Millisecond)
+	nap(200 * time.Millisecond)
 	u.expect("a signed-out AI offers to sign in", u.js(`!!document.querySelector(".chat-account button")`) == "true")
 	u.shot("chat-signed-out")
 
@@ -385,12 +494,12 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	shots := u.js(`document.querySelectorAll(".tl-shots").length`)
 	u.click(button("Text"))
 	u.click(button("Add text"))
-	time.Sleep(600 * time.Millisecond)
+	u.wait(`document.activeElement.isContentEditable`)
 	u.expect("the cursor is in the new text", u.js(`document.activeElement.isContentEditable`) == "true")
 	u.write("Hello world")
 	u.shot("typing")
 	u.click(`document.querySelector(".tl-bar")`)
-	time.Sleep(500 * time.Millisecond)
+	nap(500 * time.Millisecond)
 	u.expect("typed words are saved", text() != nil && text()["text"] == "Hello world")
 	u.expect("no clip was cut", u.js(`document.querySelectorAll(".tl-shots").length`) == shots)
 	u.expect("text has its own row", u.js(`document.querySelectorAll(".tl-text").length`) == "1")
@@ -412,7 +521,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.expect(fmt.Sprintf("a side sets the wrap width (%v%%)", text()["w"]), text()["w"] != nil)
 	u.shot("text-selected")
 	u.click(`document.querySelector('.side .insp-swatch[aria-label="#ffd400"]')`)
-	time.Sleep(400 * time.Millisecond)
+	nap(400 * time.Millisecond)
 	u.expect("a swatch changes the colour", text()["color"] == "#ffd400")
 	u.shot("text-yellow")
 	// Nudge with the arrow keys, turn it, and snap it to the middle.
@@ -423,7 +532,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	for range 3 {
 		u.key("ArrowRight")
 	}
-	time.Sleep(900 * time.Millisecond)
+	nap(900 * time.Millisecond)
 	now, _ := text()["x"].(float64)
 	u.expect(fmt.Sprintf("arrow keys nudge it (%.2f → %.2f)", was, now), now > was && now < was+5)
 	rx, ry := u.at(`document.querySelector(".pm-h-rotate")`)
@@ -438,14 +547,14 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.mouse("mouseReleased", x, y, 1)
 	u.mouse("mousePressed", x, y, 2)
 	u.mouse("mouseReleased", x, y, 2)
-	time.Sleep(400 * time.Millisecond)
+	nap(400 * time.Millisecond)
 	u.expect("double-click edits on the video", u.js(`document.activeElement.isContentEditable`) == "true")
 	u.click(`document.querySelector(".tl-bar")`)
 
 	// A diagram has normal fields, not code.
 	u.click(`[...document.querySelectorAll(".tl-block")].find(b=>b.title.includes("diagram")||b.textContent.includes("BORR"))`)
 	u.click(button("Add box"))
-	time.Sleep(500 * time.Millisecond)
+	nap(500 * time.Millisecond)
 	u.expect("a box is added to the diagram", strings.Contains(plan(), `"New box"`))
 	u.click(`[...document.querySelectorAll(".insp-list summary")].find(b=>b.textContent.includes("New box"))`)
 	u.shot("diagram-fields")
@@ -455,7 +564,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.expect("nothing overlaps in the timeline", u.js(`(()=>{const b=[...document.querySelectorAll(".tl-block")].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]);
 		return !b.some((p,i)=>b.some((q,j)=>j>i&&p[0]<q[0]+q[2]-1&&q[0]<p[0]+p[2]-1&&p[1]<q[1]+q[3]&&q[1]<p[1]+p[3]))})()`) == "true")
 	u.click(`document.querySelector("[data-back]")`)
-	time.Sleep(500 * time.Millisecond)
+	nap(500 * time.Millisecond)
 	u.expect("← Projects goes back", u.js(`!!document.querySelector(".home")`) == "true")
 	u.shot("projects")
 	u.click(button("Create"))

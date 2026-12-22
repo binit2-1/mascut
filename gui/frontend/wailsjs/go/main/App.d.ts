@@ -12,6 +12,8 @@ export function AddFound(arg1:string,arg2:string,arg3:number,arg4:boolean):Promi
 
 export function AgentAccounts():Promise<Array<agent.Account>>;
 
+export function AnswerCreate(arg1:string):Promise<void>;
+
 export function ApplyAtRevision(arg1:string,arg2:string,arg3:Array<plan.Edit>):Promise<gui.EditResult>;
 
 export function ApplyEdit(arg1:string,arg2:plan.Edit):Promise<gui.EditResult>;

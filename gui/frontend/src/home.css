@@ -645,8 +645,7 @@ button.home-status-block:hover strong {
   text-overflow: ellipsis;
 }
 .create-file small,
-.create-ai small,
-.create-log > p {
+.create-ai small {
   color: var(--fg-muted);
 }
 .create-shapes {
@@ -691,8 +690,4 @@ button.home-status-block:hover strong {
 }
 .create-ai small {
   grid-column: 1 / -1;
-}
-.create-log {
-  max-height: 46vh;
-  overflow-y: auto;
 }

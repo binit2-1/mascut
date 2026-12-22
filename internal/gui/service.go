@@ -27,12 +27,13 @@ type Service struct {
 	proxies      previewCache
 	posterMu     sync.Mutex
 	found        found
+	answers      chan string // to the question a draft is waiting with
 }
 
 // New uses ~/.config/mascut/gui.json for settings.
 func New() *Service {
 	dir, _ := os.UserConfigDir()
-	return &Service{SettingsPath: filepath.Join(dir, "mascut", "gui.json")}
+	return &Service{SettingsPath: filepath.Join(dir, "mascut", "gui.json"), answers: make(chan string)}
 }
 
 // Settings are the GUI's own preferences (not part of any video).

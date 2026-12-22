@@ -22,7 +22,8 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EventsOn, OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
 import { StickerPanel, TextPanel } from "../components/AddPanels";
-import AgentPanel from "../components/AgentPanel";
+import AgentPanel, { rememberCreation } from "../components/AgentPanel";
+import BuildPanel from "../components/BuildPanel";
 import { CaptionsPanel } from "../components/CaptionsPanel";
 import Inspector from "../components/Inspector";
 import MediaBin from "../components/MediaBin";
@@ -31,6 +32,7 @@ import SetupPanel from "../components/SetupPanel";
 import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan, type project as projectModels } from "../lib/api";
+import { useCreation } from "../lib/creation";
 import {
   copyOf,
   deletesFor,
@@ -66,14 +68,19 @@ type Props = {
 };
 
 export default function EditorView({ project, formats, onChanged, onBack, onCreateVideo }: Props) {
-  const ed = useEditor(project?.dir ?? null);
+  const made = useCreation();
+  const creation = made && made.dir === project?.dir ? made : null;
+  const making = !!creation?.running;
+  const [drafting, setDrafting] = useState<projectModels.Drafting | null>(null);
+  // Whoever makes the video writes the plan, so nobody else may until it is done.
+  const locked = making || !!drafting;
+  const ed = useEditor(project?.dir ?? null, locked);
   const [playhead] = useState(() => new Playhead());
   const [playing, setPlaying] = useState(false);
   const transport = useRef<Transport | null>(null);
   const [voice, setVoice] = useState<gui.Voice | null>(null);
   const [exporting, setExporting] = useState<{ done: number; total: number } | null>(null);
   // Another process may still be filling this video with pictures.
-  const [drafting, setDrafting] = useState<projectModels.Drafting | null>(null);
   const openDir = project?.dir ?? "";
   useEffect(() => {
     if (!openDir) return;
@@ -90,7 +97,10 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
   const importingRef = useRef(false);
   const [result, setResult] = useState("");
   const [showSetup, setShowSetup] = useState(false);
-  const [side, setSide] = useState<Panel>("media");
+  const [side, setSide] = useState<Panel>(creation ? "chat" : "media");
+  // When it is done the chat takes over, with the making of it as its start.
+  const shownBuild = making ? creation : null;
+  if (creation && !making) rememberCreation(creation);
   const [libW, setLibW] = useSize("library", 360, 280, 640);
   const [sideW, setSideW] = useSize("settings", 270, 220, 520);
   const [tlH, setTlH] = useSize("timeline3", 300, 160, 700);
@@ -126,7 +136,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
   const { accept, setError } = ed;
   const importMedia = useCallback(
     async (paths?: string[]) => {
-      if (!dir || !revision || importingRef.current) return;
+      if (!dir || !revision || locked || importingRef.current) return;
       importingRef.current = true;
       setImporting(true);
       try {
@@ -141,7 +151,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
         setImporting(false);
       }
     },
-    [dir, revision, accept, setError],
+    [dir, revision, locked, accept, setError],
   );
   useEffect(() => {
     OnFileDrop((_x, _y, paths) => {
@@ -297,6 +307,10 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     playing,
   ]);
 
+  useEffect(() => {
+    if (making) setSide("chat");
+  }, [making]);
+
   if (!project) {
     return (
       <div className="empty">
@@ -373,6 +387,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
             <NativeSelect
               size="sm"
               value={project.format}
+              disabled={locked}
               onChange={(e) => changeFormat(e.target.value)}
               aria-label="Video size"
             >
@@ -391,7 +406,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
               <NativeSelectOption value="draft">Quick draft</NativeSelectOption>
               <NativeSelectOption value="final">Best quality</NativeSelectOption>
             </NativeSelect>
-            <Button type="button" size="sm" onClick={exportVideo} disabled={!ed.doc}>
+            <Button type="button" size="sm" onClick={exportVideo} disabled={!ed.doc || locked}>
               <Export size={16} /> Export
             </Button>
           </div>
@@ -418,7 +433,23 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           </Button>
         </p>
       )}
-      {(empty || showSetup) && (
+      {empty && making && creation && (
+        <div className="studio studio-build" style={{ gridTemplateColumns: `${libW}px minmax(0, 1fr)` }}>
+          <div className="lib">
+            <BuildPanel creation={creation} />
+          </div>
+          <div className="build-stage" role="status">
+            <strong>{creation.steps.filter((s) => s.kind === "step").at(-1)?.text ?? "Starting"}</strong>
+            <p>{creation.script || "The timeline appears here once the voice is recorded."}</p>
+          </div>
+        </div>
+      )}
+      {empty && !making && creation?.error && (
+        <p className="notice error" role="alert">
+          The video was not finished: {creation.error}
+        </p>
+      )}
+      {((empty && !making) || showSetup) && (
         <SetupPanel
           dir={dir}
           onDone={() => setShowSetup(false)}
@@ -438,7 +469,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
             <Tabs className="lib" value={side} onValueChange={(value) => setSide(value as Panel)}>
               <TabsList variant="line" className="lib-tabs" aria-label="Things to add">
                 {PANELS.map(({ id, label, icon: Icon }) => (
-                  <TabsTrigger key={id} value={id}>
+                  <TabsTrigger key={id} value={id} disabled={locked && id !== "chat"}>
                     <Icon size={20} /> {label}
                   </TabsTrigger>
                 ))}
@@ -532,17 +563,21 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                 </div>
               </TabsContent>
               <TabsContent value="chat" className="lib-panel agent-host" keepMounted>
-                <AgentPanel
-                  key={dir}
-                  dir={dir}
-                  plan={ed.plan}
-                  playhead={playhead}
-                  selected={selected}
-                  revision={revision ?? ""}
-                  onSaved={accept}
-                  onSeek={seek}
-                  onCreateVideo={onCreateVideo}
-                />
+                {shownBuild ? (
+                  <BuildPanel creation={shownBuild} onSeek={seek} />
+                ) : (
+                  <AgentPanel
+                    key={dir}
+                    dir={dir}
+                    plan={ed.plan}
+                    playhead={playhead}
+                    selected={selected}
+                    revision={revision ?? ""}
+                    onSaved={accept}
+                    onSeek={seek}
+                    onCreateVideo={onCreateVideo}
+                  />
+                )}
               </TabsContent>
             </Tabs>
             <Splitter dir="x" size={libW} onSize={setLibW} />
@@ -558,7 +593,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
               onEdit={apply}
             />
             <Splitter dir="x" size={sideW} onSize={setSideW} invert />
-            <aside className="side" aria-label="Settings">
+            <aside className="side" aria-label="Settings" inert={locked}>
               <Inspector
                 plan={ed.plan}
                 selection={selection}

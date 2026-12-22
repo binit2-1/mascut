@@ -10,6 +10,10 @@ export function AgentAccounts() {
   return window['go']['main']['App']['AgentAccounts']();
 }
 
+export function AnswerCreate(arg1) {
+  return window['go']['main']['App']['AnswerCreate'](arg1);
+}
+
 export function ApplyAtRevision(arg1, arg2, arg3) {
   return window['go']['main']['App']['ApplyAtRevision'](arg1, arg2, arg3);
 }
