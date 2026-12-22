@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -55,7 +56,7 @@ func (s *Service) strip(projectDir, source string) (*studio.Strip, string) {
 			return &st, file
 		}
 	}
-	s.previewJob(projectDir, file, func() error { return makeStrip(source, file) })
+	s.previewJob(jobStrip, projectDir, file, func() error { return makeStrip(source, file) })
 	return nil, ""
 }
 
@@ -82,40 +83,112 @@ func (s *Service) photo(projectDir, source string) (key, file string) {
 	if st, err := os.Stat(file); err == nil && st.Size() > 0 {
 		return key, file
 	}
-	s.previewJob(projectDir, file, func() error {
-		return ffmpegTo(file, "-i", source, "-frames:v", "1",
+	target := file // the job outlives this call, whose results are reset on return
+	s.previewJob(jobPhoto, projectDir, target, func() error {
+		return ffmpegTo(target, "-i", source, "-frames:v", "1",
 			"-vf", fmt.Sprintf("scale='min(%d,iw)':-1", photoWidth), "-q:v", "3")
 	})
 	return "", ""
 }
 
-// previewJob makes one derived file in the background, two at a time, and
-// tells the editor when it is there.
-func (s *Service) previewJob(projectDir, file string, work func() error) {
+// Kinds of preview files, in the order they are made: strips help scrubbing
+// most and are quick, whole clips take longest.
+const (
+	jobStrip = iota
+	jobPhoto
+	jobProxy
+	jobKinds
+)
+
+type previewTask struct {
+	dir  string
+	work func() error
+}
+
+// backdrop returns a tiny blurred copy of a picture for the space around it.
+// It matches .bgblur in renderer/css.ts, which blurs at full size and is far
+// too slow to redo for every shot the playhead passes.
+func (s *Service) backdrop(projectDir, source string) (key, file string) {
+	switch strings.ToLower(filepath.Ext(source)) {
+	case ".jpg", ".jpeg", ".png", ".webp":
+	default:
+		return "", ""
+	}
+	key, ok := previewKey("blur", source)
+	if !ok {
+		return "", ""
+	}
+	target := filepath.Join(projectDir, ".mascut", "preview", key+".blur.png")
+	if st, err := os.Stat(target); err == nil && st.Size() > 0 {
+		return key, target
+	}
+	s.previewJob(jobPhoto, projectDir, target, func() error {
+		return ffmpegTo(target, "-i", source, "-frames:v", "1", "-vf",
+			"scale=96:-2,format=rgba,gblur=sigma=2,eq=saturation=1.2,format=rgba,colorchannelmixer=rr=0.45:gg=0.45:bb=0.45")
+	})
+	return "", ""
+}
+
+// previewJob makes one derived file in the background and tells the editor
+// when the last file of its kind is there: one refresh per batch, not per file.
+func (s *Service) previewJob(kind int, projectDir, file string, work func() error) {
 	q := &s.proxies
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.jobs == nil {
 		q.jobs = map[string]bool{}
-		q.slot = make(chan struct{}, 2)
 	}
 	if q.jobs[file] {
 		return
 	}
 	q.jobs[file] = true
-	q.waiting++
-	go func() {
-		q.slot <- struct{}{}
-		_ = work()
-		<-q.slot
+	q.queue[kind] = append(q.queue[kind], previewTask{projectDir, work})
+	// Leave weak machines to the editor: one conversion at a time there.
+	if limit := min(2, max(1, runtime.NumCPU()/6)); q.workers < limit {
+		q.workers++
+		go s.previewWorker()
+	}
+}
+
+func (s *Service) previewWorker() {
+	q := &s.proxies
+	for {
 		q.mu.Lock()
-		q.waiting--
-		last := q.waiting == 0
-		q.mu.Unlock()
-		if last { // one refresh for the whole batch, not one per file
-			s.watch.notify(projectDir)
+		kind := 0
+		for kind < jobKinds && len(q.queue[kind]) == 0 {
+			kind++
 		}
-	}()
+		if kind == jobKinds {
+			q.workers--
+			q.mu.Unlock()
+			return
+		}
+		task := q.queue[kind][0]
+		q.queue[kind] = q.queue[kind][1:]
+		q.busy[kind]++
+		q.mu.Unlock()
+
+		if err := task.work(); err != nil {
+			fmt.Fprintf(os.Stderr, "mascut: preview file for %s: %v\n", task.dir, err)
+		}
+
+		q.mu.Lock()
+		q.busy[kind]--
+		done := q.busy[kind] == 0 && len(q.queue[kind]) == 0
+		q.mu.Unlock()
+		if done {
+			s.watch.notify(task.dir)
+		}
+	}
+}
+
+// quietly runs a converter at the lowest priority where the system has nice,
+// so it only uses time the editor does not need.
+func quietly(ctx context.Context, name string, args ...string) *exec.Cmd {
+	if nice, err := exec.LookPath("nice"); err == nil {
+		return exec.CommandContext(ctx, nice, append([]string{"-n", "19", name}, args...)...)
+	}
+	return exec.CommandContext(ctx, name, args...)
 }
 
 func makeStrip(source, file string) error {
@@ -160,7 +233,7 @@ func ffmpegTo(file string, args ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	args = append([]string{"-hide_banner", "-loglevel", "error", "-y", "-threads", "2"}, append(args, tmp)...)
-	if err := exec.CommandContext(ctx, "ffmpeg", args...).Run(); err != nil {
+	if err := quietly(ctx, "ffmpeg", args...).Run(); err != nil {
 		return err
 	}
 	return os.Rename(tmp, file)

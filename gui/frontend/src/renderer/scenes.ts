@@ -351,7 +351,12 @@ function mediaScene(c: Ctx, v: Visual): Scene {
   // blurred copy of itself (or the theme background for video).
   const fit = v.fit ?? (v.type === "footage" && !vertical(c.L) ? "cover" : "contain");
   const from = v.trim?.[0] ?? 0;
-  const blur = fit === "contain" && m.kind === "image" ? mediaTag(c, v.asset, "bgblur") : "";
+  const blur =
+    fit !== "contain" || m.kind !== "image"
+      ? ""
+      : m.blur
+        ? `<img class="bgblur soft" src="${esc(c.url(m.blur))}" alt="" />`
+        : mediaTag(c, v.asset, "bgblur");
   return {
     html: `<div class="full">${blur}${mediaTag(c, v.asset, `fg fit-${fit}`, from)}</div>`,
     animate(q, tl) {

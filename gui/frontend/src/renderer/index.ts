@@ -373,6 +373,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   let restTimer = 0;
   // The playhead stopped: show the real clip instead of its strip.
   const rest = () => {
+    delete root.dataset.moving;
     if (!playing) for (const s of activeSpecs) for (const c of s.view?.clips ?? []) c.settle(time);
   };
 
@@ -580,6 +581,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       // Sound follows once the playhead rests; seeking it on every step is
       // what made scrubbing slow. play() puts it in the right place anyway.
       if (!exporting) {
+        if (!exporting) root.dataset.moving = "";
         clearTimeout(restTimer);
         restTimer = window.setTimeout(rest, 140);
         clearTimeout(audioTimer);

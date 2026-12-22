@@ -75,8 +75,12 @@ for _ in $(seq 1 240); do
   if [ "$now" != "$seen" ]; then seen=$now; idle=0; else idle=$((idle + 1)); fi
   [ "$idle" -ge 60 ] && break # stalled for 15 s
 done
+# Keep finished previews even when the run failed; half-written ones stay out.
+if [ -n "${WARM:-}" ] && [ -d "$work/project/.mascut/preview" ]; then
+  mkdir -p "$src/.mascut/preview"
+  find "$work/project/.mascut/preview" -type f ! -name '*.tmp.*' ! -name 'proxy-*' -exec cp -t "$src/.mascut/preview" {} +
+fi
 [ -s "$work/out.json" ] || { echo "no result"; grep -v libva "$work/log" | tail -12; exit 1; }
-if [ -n "${WARM:-}" ]; then mkdir -p "$src/.mascut"; cp -r "$work/project/.mascut/preview" "$src/.mascut/"; fi
 echo "peak memory: $((peak / 1048576)) MB, most open files: $files, cpu limit: $cpu%"
 grep "^bench: page error" "$work/log" | sort | uniq -c || true
 cat "$work/out.json"; echo

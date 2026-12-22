@@ -134,6 +134,7 @@ export interface Media {
   url: string;
   kind: "image" | "video";
   loop?: boolean;
+  blur?: string; // preview only: a tiny blurred copy for the backdrop
   // Preview only: a picture with the clip's frames in a grid, for scrubbing.
   strip?: { url: string; cols: number; count: number; fps: number; w: number; h: number; dur: number };
 }

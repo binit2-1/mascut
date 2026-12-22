@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,8 +14,9 @@ import (
 type previewCache struct {
 	mu      sync.Mutex
 	jobs    map[string]bool
-	waiting int
-	slot    chan struct{}
+	workers int
+	queue   [jobKinds][]previewTask
+	busy    [jobKinds]int
 }
 
 // proxy queues a bounded, short-GOP preview transcode. Exports never use it.
@@ -37,12 +37,13 @@ func (s *Service) proxy(projectDir, source string) (key, file string) {
 	if cached, err := os.Stat(file); err == nil && cached.Size() > 0 {
 		return key, file
 	}
-	s.previewJob(projectDir, file, func() error {
-		if err := makeProxy(source, file); err != nil {
+	target := file // the job outlives this call, whose results are reset on return
+	s.previewJob(jobProxy, projectDir, target, func() error {
+		if err := makeProxy(source, target); err != nil {
 			return err
 		}
-		return exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-			"-i", file, "-frames:v", "1", "-vf", "scale=160:-2", file+".jpg").Run()
+		return quietly(context.Background(), "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+			"-i", target, "-frames:v", "1", "-vf", "scale=160:-2", target+".jpg").Run()
 	})
 	return "", ""
 }
@@ -61,7 +62,7 @@ func makeProxy(source, target string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	if err := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+	if err := quietly(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
 		"-i", source, "-map", "0:v:0", "-map", "0:a:0?",
 		"-vf", "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
 		"-c:v", "libx264", "-preset", "ultrafast", "-threads", "2", "-crf", "23", "-pix_fmt", "yuv420p",

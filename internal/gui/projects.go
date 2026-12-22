@@ -144,6 +144,11 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string
 	for id, media := range doc.Media {
 		source := out.Copies[media.URL]
 		if media.Kind == "image" {
+			if key, file := s.backdrop(pr.Dir, source); file != "" {
+				media.Blur = "assets/photo/" + key + ".blur.png"
+				out.Copies[media.Blur] = file
+				doc.Media[id] = media
+			}
 			if key, file := s.photo(pr.Dir, source); file != "" {
 				media.URL = "assets/photo/" + key
 				out.Copies[media.URL] = file

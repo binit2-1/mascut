@@ -32,6 +32,9 @@ ${r} .full { position: absolute; inset: 0; overflow: hidden; }
 ${r} .fg { position: absolute; inset: 0; width: 100%; height: 100%; }
 ${r} .fit-cover { object-fit: cover; } ${r} .fit-contain { object-fit: contain; }
 ${r} .bgblur { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(40px) brightness(0.45) saturate(1.2); }
+${r} .bgblur.soft { filter: none; }
+/* While the playhead is dragged the preview leaves soft shadows out. */
+${r}[data-moving] :is(.cut-img, .logo-img, .ovm, .media) { filter: none; }
 ${r} .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 ${r} .gband { position: absolute; left: -12%; width: 124%; visibility: hidden; mix-blend-mode: screen; }
 ${r} .wipebar { position: absolute; top: -20%; left: 35%; width: 30%; height: 140%; background: #000; transform: skewX(-18deg); }

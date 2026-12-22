@@ -105,6 +105,8 @@ type Media struct {
 	Loop bool   `json:"loop,omitempty"` // a converted GIF: repeats to fill its beat
 	// Strip is set only by the editor's preview: small frames for scrubbing.
 	Strip *Strip `json:"strip,omitempty"`
+	// Blur is set only by the preview: a tiny, already blurred backdrop.
+	Blur string `json:"blur,omitempty"`
 }
 
 // Strip is one picture holding a clip's frames in a grid, left to right.

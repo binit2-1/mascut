@@ -180,6 +180,9 @@ ${r} .full { position: absolute; inset: 0; overflow: hidden; }
 ${r} .fg { position: absolute; inset: 0; width: 100%; height: 100%; }
 ${r} .fit-cover { object-fit: cover; } ${r} .fit-contain { object-fit: contain; }
 ${r} .bgblur { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(40px) brightness(0.45) saturate(1.2); }
+${r} .bgblur.soft { filter: none; }
+/* While the playhead is dragged the preview leaves soft shadows out. */
+${r}[data-moving] :is(.cut-img, .logo-img, .ovm, .media) { filter: none; }
 ${r} .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 ${r} .gband { position: absolute; left: -12%; width: 124%; visibility: hidden; mix-blend-mode: screen; }
 ${r} .wipebar { position: absolute; top: -20%; left: 35%; width: 30%; height: 140%; background: #000; transform: skewX(-18deg); }
@@ -782,7 +785,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const fit = v.fit ?? (v.type === "footage" && !vertical$1(c.L) ? "cover" : "contain");
 		const from = v.trim?.[0] ?? 0;
 		return {
-			html: `<div class="full">${fit === "contain" && m.kind === "image" ? mediaTag(c, v.asset, "bgblur") : ""}${mediaTag(c, v.asset, `fg fit-${fit}`, from)}</div>`,
+			html: `<div class="full">${fit !== "contain" || m.kind !== "image" ? "" : m.blur ? `<img class="bgblur soft" src="${esc(c.url(m.blur))}" alt="" />` : mediaTag(c, v.asset, "bgblur")}${mediaTag(c, v.asset, `fg fit-${fit}`, from)}</div>`,
 			animate(q, tl) {
 				if (v.type === "clip") tl.from(q(".fg"), {
 					scale: .92,
@@ -1531,6 +1534,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		let audioTimer = 0;
 		let restTimer = 0;
 		const rest = () => {
+			delete root.dataset.moving;
 			if (!playing) for (const s of activeSpecs) for (const c of s.view?.clips ?? []) c.settle(time);
 		};
 		let activeSpecs = [];
@@ -1710,6 +1714,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				t = Math.max(0, Math.min(t, doc.duration));
 				clock0 = performance.now() - t * 1e3;
 				if (!exporting) {
+					if (!exporting) root.dataset.moving = "";
 					clearTimeout(restTimer);
 					restTimer = window.setTimeout(rest, 140);
 					clearTimeout(audioTimer);
