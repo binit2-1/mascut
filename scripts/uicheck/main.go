@@ -369,6 +369,14 @@ func (u *user) wait(expr string) {
 
 func (u *user) click(sel string) {
 	x, y := u.at(sel)
+	for range 20 { // not while it is still moving
+		time.Sleep(50 * time.Millisecond)
+		x2, y2 := u.at(sel)
+		if x2 == x && y2 == y {
+			break
+		}
+		x, y = x2, y2
+	}
 	u.mouse("mousePressed", x, y, 1)
 	u.mouse("mouseReleased", x, y, 1)
 	nap(350 * time.Millisecond)
