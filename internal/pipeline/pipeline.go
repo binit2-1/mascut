@@ -206,14 +206,19 @@ func RenderContext(ctx context.Context, pr *project.Project, pl *plan.Plan, qual
 	if err := os.Rename(tempPath, outPath); err != nil {
 		return "", err
 	}
-	credits := filepath.Join(filepath.Dir(outPath), strings.TrimSuffix(filepath.Base(outPath), filepath.Ext(outPath))+".credits.md")
-	if filepath.Dir(outPath) == pr.RendersDir() {
-		credits = filepath.Join(pr.RendersDir(), "credits.md")
-	}
-	if err := os.WriteFile(credits, []byte(validate.Credits(pl)), 0o644); err != nil {
+	if err := os.WriteFile(CreditsPath(pr, outPath), []byte(validate.Credits(pl)), 0o644); err != nil {
 		return "", err
 	}
 	return outPath, nil
+}
+
+// CreditsPath is where the credits of a video are written: next to it, or
+// renders/credits.md for a video in renders/.
+func CreditsPath(pr *project.Project, video string) string {
+	if filepath.Dir(video) == pr.RendersDir() {
+		return filepath.Join(pr.RendersDir(), "credits.md")
+	}
+	return strings.TrimSuffix(video, filepath.Ext(video)) + ".credits.md"
 }
 
 // Preview opens HyperFrames Studio on build/.

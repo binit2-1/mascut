@@ -259,7 +259,7 @@ func cmdRender(args []string) error {
 		return err
 	}
 	fmt.Print(rep)
-	fmt.Println("credits  ", filepath.Join(pr.RendersDir(), "credits.md"))
+	fmt.Println("credits  ", pipeline.CreditsPath(pr, video))
 	return nil
 }
 

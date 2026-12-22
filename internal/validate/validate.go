@@ -376,6 +376,23 @@ func Credits(p *plan.Plan) string {
 	if p.Audio.Music != "" {
 		used[p.Audio.Music] = p.Duration()
 	}
+	// Pictures on top of a shot, logos, backgrounds and avatars need credit too.
+	for _, b := range p.Beats {
+		for _, o := range b.Overlays {
+			if o.Asset != "" {
+				end := b.End - b.Start
+				if o.Dur > 0 {
+					end = min(end, o.At+o.Dur)
+				}
+				used[o.Asset] += max(end-o.At, 0)
+			}
+		}
+		for _, id := range b.Assets() {
+			if _, ok := used[id]; !ok {
+				used[id] = 0
+			}
+		}
+	}
 	ids := make([]string, 0, len(used))
 	for id := range used {
 		if a, ok := p.Assets[id]; ok && a.Source != "own" {

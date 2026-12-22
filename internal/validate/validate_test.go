@@ -145,3 +145,14 @@ func TestNonCommercialAndNoDerivativesWarn(t *testing.T) {
 		t.Fatal("expected ND warning")
 	}
 }
+
+func TestCreditsNameEveryPictureOnScreen(t *testing.T) {
+	p := &plan.Plan{Title: "t", Assets: map[string]plan.Asset{
+		"shot": {Source: "unsplash"}, "sticker": {Source: "giphy"}, "mine": {Source: "own"}},
+		Beats: []plan.Beat{{Start: 0, End: 4, Visual: plan.Visual{Type: "image", Asset: "shot"},
+			Overlays: []plan.Overlay{{Type: "image", Asset: "sticker", At: 1, Dur: 2}, {Type: "image", Asset: "mine"}}}}}
+	c := Credits(p)
+	if !strings.Contains(c, "- sticker by") || !strings.Contains(c, "2.0s used") || !strings.Contains(c, "- shot by") || strings.Contains(c, "mine") {
+		t.Fatal(c)
+	}
+}
