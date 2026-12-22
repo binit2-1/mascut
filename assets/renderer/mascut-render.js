@@ -6,6 +6,7 @@ var MascutRender = (function(exports) {
 	var ClipPool = class {
 		idle = [];
 		strips = /* @__PURE__ */ new Map();
+		decoded = /* @__PURE__ */ new WeakSet();
 		strip(url) {
 			let img = this.strips.get(url);
 			if (img) this.strips.delete(url);
@@ -14,6 +15,11 @@ var MascutRender = (function(exports) {
 				img.decoding = "async";
 				img.crossOrigin = "anonymous";
 				img.src = url;
+				const made = img;
+				made.decode().then(() => {
+					this.decoded.add(made);
+					made.dispatchEvent(new Event("ready"));
+				}, () => {});
 			}
 			this.strips.set(url, img);
 			if (this.strips.size > STRIPS) {
@@ -21,6 +27,9 @@ var MascutRender = (function(exports) {
 				if (oldest) this.strips.delete(oldest);
 			}
 			return img;
+		}
+		ready(img) {
+			return this.decoded.has(img);
 		}
 		take(url) {
 			const i = this.idle.findIndex((v) => v.dataset.url === url);
@@ -63,6 +72,8 @@ var MascutRender = (function(exports) {
 		from;
 		shown = -1;
 		swapped = false;
+		wanted = 0;
+		waiting = null;
 		constructor(pool, canvas, url, stripUrl, media, t0) {
 			this.pool = pool;
 			this.canvas = canvas;
@@ -84,9 +95,13 @@ var MascutRender = (function(exports) {
 			const n = Math.max(0, Math.min(st.count - 1, Math.floor(want * st.fps)));
 			if (n === this.shown) return;
 			const img = this.pool.strip(this.stripUrl);
-			if (!img.complete || img.naturalWidth === 0) {
+			if (!this.pool.ready(img)) {
 				this.canvas.dataset.wait = "";
-				img.addEventListener("load", () => !this.swapped && this.paint(want), { once: true });
+				this.wanted = want;
+				if (this.waiting !== img) {
+					this.waiting = img;
+					img.addEventListener("ready", () => !this.swapped && this.paint(this.wanted), { once: true });
+				}
 				return;
 			}
 			delete this.canvas.dataset.wait;
@@ -1291,6 +1306,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				clips: []
 			};
 			fill(view);
+			if (!exporting) for (const img of el.querySelectorAll("img")) img.decoding = "async";
 			for (const c of el.querySelectorAll("canvas[data-clip]")) {
 				const m = doc.media[c.dataset.clip ?? ""];
 				if (m?.strip) view.clips.push(new Clip(pool, c, url(m.url), url(m.strip.url), m, t0));

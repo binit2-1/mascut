@@ -121,6 +121,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     const tl = gsap.timeline({ paused: true });
     const view: View = { el, start, end, tl, videos: [], clips: [] };
     fill(view);
+    if (!exporting) for (const img of el.querySelectorAll("img")) img.decoding = "async";
     for (const c of el.querySelectorAll<HTMLCanvasElement>("canvas[data-clip]")) {
       const m = doc.media[c.dataset.clip ?? ""];
       if (m?.strip) view.clips.push(new Clip(pool, c, url(m.url), url(m.strip.url), m, t0));

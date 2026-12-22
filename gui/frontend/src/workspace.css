@@ -1071,3 +1071,8 @@
 .tl .tl-block[data-tiny]:not([data-selected]) {
   border-width: 0;
 }
+/* Its own layer: a new picture must not repaint the rest of the screen. */
+.player-frame {
+  contain: strict;
+  will-change: transform;
+}

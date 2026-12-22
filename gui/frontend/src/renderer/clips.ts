@@ -11,6 +11,7 @@ const STRIPS = 16;
 export class ClipPool {
   private idle: HTMLVideoElement[] = [];
   private strips = new Map<string, HTMLImageElement>();
+  private decoded = new WeakSet<HTMLImageElement>();
 
   // A strip's picture, loading it on first use. The least used go first.
   strip(url: string): HTMLImageElement {
@@ -21,6 +22,16 @@ export class ClipPool {
       img.decoding = "async";
       img.crossOrigin = "anonymous";
       img.src = url;
+      // Unpack it off the main thread. Drawing it first would do that in the
+      // middle of a drag, and a strip is as large as a photo.
+      const made = img;
+      made.decode().then(
+        () => {
+          this.decoded.add(made);
+          made.dispatchEvent(new Event("ready"));
+        },
+        () => {}, // gone or broken: the clip stays empty until its video shows
+      );
     }
     this.strips.set(url, img);
     if (this.strips.size > STRIPS) {
@@ -28,6 +39,10 @@ export class ClipPool {
       if (oldest) this.strips.delete(oldest);
     }
     return img;
+  }
+
+  ready(img: HTMLImageElement) {
+    return this.decoded.has(img);
   }
 
   take(url: string): HTMLVideoElement {
@@ -70,6 +85,8 @@ export class Clip {
   private from: number;
   private shown = -1; // the strip frame on the canvas
   private swapped = false;
+  private wanted = 0;
+  private waiting: HTMLImageElement | null = null;
 
   constructor(
     private pool: ClipPool,
@@ -95,9 +112,13 @@ export class Clip {
     const n = Math.max(0, Math.min(st.count - 1, Math.floor(want * st.fps)));
     if (n === this.shown) return;
     const img = this.pool.strip(this.stripUrl);
-    if (!img.complete || img.naturalWidth === 0) {
+    if (!this.pool.ready(img)) {
       this.canvas.dataset.wait = "";
-      img.addEventListener("load", () => !this.swapped && this.paint(want), { once: true });
+      this.wanted = want;
+      if (this.waiting !== img) {
+        this.waiting = img;
+        img.addEventListener("ready", () => !this.swapped && this.paint(this.wanted), { once: true });
+      }
       return;
     }
     delete this.canvas.dataset.wait;
