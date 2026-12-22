@@ -5,6 +5,7 @@ package validate
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -64,7 +65,7 @@ var moving = map[string]bool{"clip": true, "screen": true, "footage": true, "cou
 // building visuals may hold the screen longer because something keeps arriving.
 var building = map[string]bool{"diagram": true, "counter": true, "cards": true, "code": true, "plain": true}
 
-var overlayTypes = map[string]bool{"text": true, "sticker": true, "nametag": true, "arrow": true, "pointer": true,
+var overlayTypes = map[string]bool{"text": true, "sticker": true, "nametag": true, "arrow": true, "pointer": true, "character": true,
 	"image": true, "emoji": true, "label": true}
 
 var imageStyles = map[string]bool{"": true, "bw": true, "outline": true, "glow": true, "soft": true}
@@ -250,7 +251,7 @@ func checkVisual(add func(Level, string, string, ...any), id string, v plan.Visu
 func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Beat) {
 	for _, o := range b.Overlays {
 		if !overlayTypes[o.Type] {
-			add(Error, id, "unknown overlay type %q (text, sticker, nametag, arrow, pointer, image, emoji, label)", o.Type)
+			add(Error, id, "unknown overlay type %q (text, sticker, nametag, arrow, pointer, image, emoji, label, character)", o.Type)
 			continue
 		}
 		if !enters[o.Enter] || !exits[o.Exit] || !moves[o.Move] {
@@ -263,6 +264,13 @@ func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Be
 			}
 			if !imageStyles[o.Style] {
 				add(Error, id, "image overlay style %q (bw, outline, glow, soft, or empty)", o.Style)
+			}
+		case "character":
+			if o.Asset == "" {
+				add(Error, id, "character overlay needs an asset id")
+			}
+			if o.Mood != "" && !slices.Contains(plan.Moods, o.Mood) {
+				add(Error, id, "there is no mood %q (%s)", o.Mood, strings.Join(plan.Moods, ", "))
 			}
 		case "arrow":
 			if o.TX == 0 && o.TY == 0 {

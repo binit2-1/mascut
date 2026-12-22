@@ -1,0 +1,91 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// characterAgent pretends to be the AI that finds the parts of a drawing and
+// thinks up its moods: it answers with those of the sample character.
+func characterAgent(bin string) {
+	b, err := os.ReadFile("assets/characters/milo/character.json")
+	check(err)
+	var c map[string]any
+	check(json.Unmarshal(b, &c))
+	answer := func(name string, v any) {
+		text, err := json.Marshal(v)
+		check(err)
+		line, err := json.Marshal(map[string]string{"type": "result", "result": string(text)})
+		check(err)
+		check(os.WriteFile(filepath.Join(bin, name), line, 0o644))
+	}
+	answer("make", map[string]any{"ink": c["ink"], "skin": c["skin"], "parts": c["parts"], "moods": c["moods"]})
+	sad := c["moods"].(map[string]any)["sad"].(map[string]any)
+	sad["mouth"] = -0.33
+	answer("redo", map[string]any{"moods": map[string]any{"sad": sad}})
+	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
+if [ "$1" = auth ]; then echo '{"loggedIn":true,"subscriptionType":"pro"}'; exit; fi
+sleep 0.5
+if cat | grep -q 'wants this mood changed'; then cat `+bin+`/redo; else cat `+bin+`/make; fi
+echo
+`), 0o755))
+}
+
+// characters uploads a drawing, changes a mood, and puts the figure on the video.
+func characters(u *user, dir string) {
+	svg, err := filepath.Abs("assets/characters/milo/milo.svg")
+	check(err)
+	check(os.Setenv("UICHECK_FILE", svg))
+	in := func(sel string) string { return `document.querySelector('dialog.chars ` + sel + `')` }
+	u.click(button("Stickers"))
+	u.click(`document.querySelector(".lib-panel .char-pick button:last-child")`)
+	u.wait(`!!` + in(".create-file"))
+	u.shot("characters-empty")
+	u.click(in(".create-file"))
+	u.wait(`!!` + in(".chars-name"))
+	u.shot("characters-chosen")
+	u.click(button("Make its moods"))
+	u.wait(`document.querySelectorAll("dialog.chars .chars-moods svg.figure").length===10`)
+	nap(700 * time.Millisecond)
+	u.shot("characters-moods")
+	u.expect("an uploaded drawing gets all ten moods", true)
+	before := u.js(`document.querySelector('dialog.chars .chars-moods [data-mouth]').innerHTML`)
+	moved := false
+	for range 12 {
+		nap(90 * time.Millisecond)
+		moved = moved || u.js(`document.querySelector('dialog.chars .chars-moods [data-mouth]').innerHTML`) != before
+	}
+	u.expect("and talks", moved)
+	home := filepath.Join(os.Getenv("XDG_DATA_HOME"), "mascut", "characters", "milo", "character.json")
+	was, err := os.ReadFile(home)
+	check(err)
+	u.click(`[...document.querySelectorAll("dialog.chars .chars-moods button")].find(b=>b.textContent.includes("Sad"))`)
+	u.click(in(`input[aria-label="What should change?"]`))
+	u.write("less sad")
+	u.click(button("Redo"))
+	u.wait(`!document.querySelector("dialog.chars .chars-busy") && !!` + in(".chars-moods"))
+	now, err := os.ReadFile(home)
+	check(err)
+	u.expect("a remark changes one mood", string(now) != string(was))
+	u.shot("characters-redone")
+	u.click(in(`[aria-label="Close"]`))
+	u.wait(`!document.querySelector("dialog.chars").open`)
+	u.click(`document.querySelector('.char-pick [aria-label="Add milo"]')`)
+	u.wait(`!!document.querySelector("[data-mr] .ov-figure svg")`)
+	u.shot("character-on-video")
+	n := 0
+	for _, b := range read(dir).Beats {
+		for _, o := range b.Overlays {
+			if o.Type == "character" {
+				n++
+				u.expect("its files are copied into the project", read(dir).Assets[o.Asset].File != "")
+			}
+		}
+	}
+	u.expect("the character is on the video once", n == 1)
+	u.expect("its mood can be chosen", u.js(`document.querySelector(".side").innerText.includes("Mood")`) == "true")
+	u.key("Escape")
+	nap(200 * time.Millisecond)
+}

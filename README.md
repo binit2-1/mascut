@@ -49,6 +49,7 @@ mascut golden .
 ```
 
 In the editor, right-click a picture, clip, sticker, sentence or the music and choose **Ask AI**: only that part changes.
+Under **Characters** on the home screen, upload a drawing of your own character and look at its moods; then choose it under **Told by** when you create a video, or add it by hand from **Stickers**.
 
 With an agent: open the `videos` folder in Claude Code or Codex and ask for a video ("make a 30-second short about
 Go channels"). CLAUDE.md / AGENTS.md point it at `.claude/skills/mascut-video/SKILL.md`, which walks it through
@@ -59,7 +60,8 @@ script → narration → plan → assets → validate → freeze → render.
 | Command | What it does |
 |---|---|
 | `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude` or `codex`, `--resume <dir>`) |
-| `mascut create --idea "..." <dir>` | The same from a line of text. It is built on pages Mascut has opened (news articles, official documentation, repositories, papers), listed in `sources.md`; it asks for a link when it finds none (`--source URL` gives one up front). `--background` sets what is behind everything: `black`, `#rrggbb`, or a picture or video file. It stops twice for your approval, at the script and at the plan of shots, before anything is spent or downloaded (`--yes` skips that) |
+| `mascut create --idea "..." <dir>` | The same from a line of text. It is built on pages Mascut has opened (news articles, official documentation, repositories, papers), listed in `sources.md`; it asks for a link when it finds none (`--source URL` gives one up front). `--background` sets what is behind everything: `black`, `#rrggbb`, or a picture or video file. It stops twice for your approval, at the script and at the plan of shots, before anything is spent or downloaded (`--yes` skips that). `--character NAME` has a saved character tell it |
+| `mascut character new <drawing.svg>` | Your own character: the AI gives one drawing ten moods (explaining, pointing, happy, sad, …) and its mouth follows the voice. A PNG works too, with less movement (`--redraw` turns it into an SVG first). Also `list`, `sample`, `redo <name> <mood> "arms higher"`, `remove` |
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
 | `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list` |

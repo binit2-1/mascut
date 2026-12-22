@@ -21,6 +21,27 @@ export namespace agent {
 
 }
 
+export namespace character {
+	
+	export class MoodInfo {
+	    id: string;
+	    name: string;
+	    about: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MoodInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.about = source["about"];
+	    }
+	}
+
+}
+
 export namespace draft {
 	
 	export class Decision {
@@ -183,6 +204,22 @@ export namespace gui {
 		}
 	}
 	
+	export class CharacterInfo {
+	    id: string;
+	    name: string;
+	    data: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CharacterInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.data = source["data"];
+	    }
+	}
 	export class Connection {
 	    id: string;
 	    name: string;
@@ -347,6 +384,7 @@ export namespace gui {
 	    engine: string;
 	    background: plan.Background;
 	    backgroundFile: string;
+	    character: string;
 	    approve: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -364,6 +402,7 @@ export namespace gui {
 	        this.engine = source["engine"];
 	        this.background = this.convertValues(source["background"], plan.Background);
 	        this.backgroundFile = source["backgroundFile"];
+	        this.character = source["character"];
 	        this.approve = source["approve"];
 	    }
 	
@@ -669,6 +708,8 @@ export namespace plan {
 	    exit?: string;
 	    move?: string;
 	    color?: string;
+	    mood?: string;
+	    flip?: boolean;
 	    size?: number;
 	    w?: number;
 	    weight?: number;
@@ -699,6 +740,8 @@ export namespace plan {
 	        this.exit = source["exit"];
 	        this.move = source["move"];
 	        this.color = source["color"];
+	        this.mood = source["mood"];
+	        this.flip = source["flip"];
 	        this.size = source["size"];
 	        this.w = source["w"];
 	        this.weight = source["weight"];

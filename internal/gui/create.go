@@ -28,6 +28,8 @@ type NewVideo struct {
 	Background     plan.Background `json:"background"`
 	BackgroundFile string          `json:"backgroundFile"` // a picture or video of your own
 
+	Character string `json:"character"` // id of a saved character that tells the story
+
 	Approve bool `json:"approve"` // stop for a person to approve the script and the shots
 }
 
@@ -44,7 +46,7 @@ func (s *Service) CreateVideo(ctx context.Context, v NewVideo, on func(agent.Eve
 		return ProjectInfo{}, err
 	}
 	o := draft.Options{Audio: v.Audio, Idea: v.Idea, Seconds: v.Seconds, Voice: v.Voice, Language: v.Language, Dir: dir, Format: v.Format, Engine: v.Engine, Looks: 1,
-		Background: v.Background, BackgroundFile: v.BackgroundFile, On: on, Ask: s.asker(on)}
+		Background: v.Background, BackgroundFile: v.BackgroundFile, Character: v.Character, On: on, Ask: s.asker(on)}
 	if v.Approve {
 		o.Review = s.reviewer(on)
 	}

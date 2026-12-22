@@ -27,6 +27,17 @@ var Engine = orDefault(os.Getenv("MASCUT_ENGINE"), "studio")
 
 // StudioBundle compiles the plan for Mascut's renderer. The output is not
 // written anywhere: serve it with Output.Handler (preview and export).
+func hasCharacter(pl *plan.Plan) bool {
+	for _, b := range pl.Beats {
+		for _, o := range b.Overlays {
+			if o.Type == "character" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func StudioBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.Doc, error) {
 	th, err := theme.Load(orDefault(pl.Theme, "catppuccin-mocha"))
 	if err != nil {
@@ -46,8 +57,14 @@ func StudioBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.
 			return nil, nil, err
 		}
 	}
+	var spoken []transcript.Word
+	if hasCharacter(pl) {
+		if spoken, err = transcript.Load(pr.Abs(pl.Audio.Transcript)); err != nil {
+			spoken = SyntheticWords(pl)
+		}
+	}
 	return studio.Compile(studio.Input{
-		Plan: pl, ProjectDir: pr.Dir, Words: words, Theme: th, Caption: cs,
+		Plan: pl, ProjectDir: pr.Dir, Words: words, Spoken: spoken, Theme: th, Caption: cs,
 		AssetFile: func(id string) (string, error) {
 			p, err := assetFile(pr, pl, id)
 			if err != nil {

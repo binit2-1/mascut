@@ -425,7 +425,22 @@ export function useCanvas(p: {
         if (kind === "text") {
           value.size = Math.max(4, Math.round(num(obj.size, 90) * d.k));
           if (obj.w) value.w = r1(num(obj.w, 0) * d.k);
-        } else value.scale = Math.max(1, Math.round(num(obj.scale, obj.type === "image" ? 30 : 100) * d.k));
+        } else
+          value.scale = Math.max(
+            1,
+            Math.round(
+              num(
+                obj.scale,
+                obj.type === "image"
+                  ? 30
+                  : obj.type === "character"
+                    ? f.clientHeight > f.clientWidth
+                      ? 62
+                      : 32
+                    : 100,
+              ) * d.k,
+            ),
+          );
       } else if (d.how === "e" || d.how === "w") value.w = r1((now.w / f.clientWidth) * 100);
     }
     const el = d.el;

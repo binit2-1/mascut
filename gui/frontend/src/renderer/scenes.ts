@@ -16,6 +16,8 @@ export interface Scene {
   html: string;
   // Called after the HTML is in the DOM. q finds one element, qa all of them.
   animate(q: (sel: string) => Element | null, tl: Timeline, qa: (sel: string) => Element[]): void;
+  // For what is computed instead of animated; t is in seconds of the video.
+  tick?(el: Element, t: number): void;
 }
 
 export interface Ctx {

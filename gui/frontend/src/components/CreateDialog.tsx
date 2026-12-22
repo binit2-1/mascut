@@ -7,9 +7,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
+import { showCharacters, useCharacters } from "../lib/characters";
 import { startCreation } from "../lib/creation";
 import type { Background } from "../renderer/types";
 import BackgroundPicker from "./BackgroundPicker";
+import Figure from "./Figure";
 import VoicePicker, { LanguageSelect, useVoice } from "./VoicePicker";
 
 const shapes: Record<string, string> = {
@@ -40,6 +42,8 @@ export default function CreateDialog({
   const [format, setFormat] = useState("landscape");
   const [background, setBackground] = useState<Background | null>(null);
   const [backgroundFile, setBackgroundFile] = useState("");
+  const characters = useCharacters();
+  const [character, setCharacter] = useState("");
   const [approve, setApprove] = useState(() => localStorage.getItem("approve") !== "no");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
@@ -91,6 +95,7 @@ export default function CreateDialog({
             engine,
             background: background ?? {},
             backgroundFile,
+            character: characters.some((c) => c.id === character) ? character : "",
             approve,
           } as unknown as gui.NewVideo),
         onCreated,
@@ -197,6 +202,29 @@ export default function CreateDialog({
                 setBackground({ dim: 0.3 });
               }}
             />
+          </fieldset>
+          <fieldset className="create-part">
+            <legend>Told by</legend>
+            <div className="char-pick">
+              <button type="button" aria-pressed={!character} onClick={() => setCharacter("")}>
+                Only the voice
+              </button>
+              {open &&
+                characters.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={character === c.id}
+                    onClick={() => setCharacter(c.id)}
+                  >
+                    <Figure of={c} />
+                    {c.name}
+                  </button>
+                ))}
+              <button type="button" onClick={() => showCharacters()}>
+                {characters.length ? "Edit characters" : "Add a character"}
+              </button>
+            </div>
           </fieldset>
           <div className="create-ai">
             <span>Made with</span>

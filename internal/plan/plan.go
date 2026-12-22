@@ -249,11 +249,14 @@ func (b Beat) Assets() []string {
 	return out
 }
 
+// Moods are what a character overlay can look like.
+var Moods = []string{"explaining", "pointing", "happy", "excited", "thinking", "unsure", "surprised", "sad", "angry", "neutral"}
+
 // Overlay is an element on top of whatever shot is showing. X/Y are % of the
 // frame (the element's centre); 0 means "the type's default place".
 type Overlay struct {
 	Typeface string  `json:"typeface,omitempty"`
-	Type     string  `json:"type"` // text | sticker | nametag | arrow | pointer | image | emoji | label
+	Type     string  `json:"type"` // text | sticker | nametag | arrow | pointer | image | emoji | label | character
 	Text     string  `json:"text,omitempty"`
 	At       float64 `json:"at,omitempty"`  // seconds into the beat
 	Dur      float64 `json:"dur,omitempty"` // seconds; 0 = until the beat ends
@@ -269,6 +272,8 @@ type Overlay struct {
 	Exit     string  `json:"exit,omitempty"` // how it leaves; empty = cut away
 	Move     string  `json:"move,omitempty"` // what it keeps doing: float | bob | wiggle | shake | spin | grow
 	Color    string  `json:"color,omitempty"`
+	Mood     string  `json:"mood,omitempty"` // character: explaining, happy, sad, ...
+	Flip     bool    `json:"flip,omitempty"` // character: mirrored, to face the other way
 	// Free text (type "text"): size in px on a 1080-wide frame, wrap width in %
 	// of the frame (0 = one line per typed line), and its look.
 	Size    float64 `json:"size,omitempty"`
@@ -283,7 +288,7 @@ type Overlay struct {
 // from the beats that reference it (see Plan.SecondsUsed).
 type Asset struct {
 	File      string  `json:"file"`             // local cached path (absolute or relative to library)
-	Kind      string  `json:"kind"`             // image | gif | video | audio
+	Kind      string  `json:"kind"`             // image | gif | video | audio | character
 	Source    string  `json:"source"`           // provider id: pexels, giphy, wikimedia, user-url, ...
 	SourceURL string  `json:"sourceUrl"`        // page the file came from
 	License   string  `json:"license"`          // e.g. "Pexels License", "CC BY-SA 4.0", "unverified, user-supplied"

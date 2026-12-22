@@ -4,10 +4,13 @@ import {gui} from '../models';
 import {agent} from '../models';
 import {plan} from '../models';
 import {theme} from '../models';
+import {character} from '../models';
 import {project} from '../models';
 import {voice} from '../models';
 import {draft} from '../models';
 import {transcript} from '../models';
+
+export function AddCharacter(arg1:string,arg2:string,arg3:string,arg4:string,arg5:number):Promise<gui.EditResult>;
 
 export function AddFound(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<gui.EditResult>;
 
@@ -32,6 +35,12 @@ export function BenchStage(arg1:string):Promise<void>;
 export function CancelExport():Promise<void>;
 
 export function CaptionStyles():Promise<Array<theme.CaptionStyle>>;
+
+export function ChangeMood(arg1:string,arg2:string,arg3:string,arg4:string):Promise<gui.CharacterInfo>;
+
+export function CharacterMoods():Promise<Array<character.MoodInfo>>;
+
+export function Characters():Promise<Array<gui.CharacterInfo>>;
 
 export function CheckKey(arg1:string):Promise<string>;
 
@@ -67,6 +76,10 @@ export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 
 export function MediaBase():Promise<string>;
 
+export function MoodPicture(arg1:string,arg2:string,arg3:string):Promise<gui.CharacterInfo>;
+
+export function NewCharacter(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<gui.CharacterInfo>;
+
 export function OpenFoundPage(arg1:string):Promise<void>;
 
 export function OpenKeyPage(arg1:string):Promise<void>;
@@ -76,6 +89,8 @@ export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 export function PickAudio():Promise<string>;
 
 export function PickBackground():Promise<string>;
+
+export function PickDrawing():Promise<string>;
 
 export function PickFont(arg1:string,arg2:string,arg3:plan.Ref):Promise<gui.FontImport>;
 
@@ -95,6 +110,10 @@ export function ProposeEdits(arg1:string,arg2:gui.AgentRequest):Promise<gui.Agen
 
 export function RecentProjects():Promise<Array<gui.ProjectInfo>>;
 
+export function RemoveCharacter(arg1:string):Promise<void>;
+
+export function RenameCharacter(arg1:string,arg2:string):Promise<gui.CharacterInfo>;
+
 export function RestoreAtRevision(arg1:string,arg2:string,arg3:string):Promise<gui.EditResult>;
 
 export function RestorePlan(arg1:string,arg2:string):Promise<gui.EditResult>;
@@ -102,6 +121,8 @@ export function RestorePlan(arg1:string,arg2:string):Promise<gui.EditResult>;
 export function RevealFile(arg1:string):Promise<void>;
 
 export function ReviewCreate(arg1:draft.Decision):Promise<void>;
+
+export function SampleCharacter():Promise<gui.CharacterInfo>;
 
 export function SaveCaptionWords(arg1:string,arg2:string,arg3:Array<transcript.Word>):Promise<gui.EditResult>;
 

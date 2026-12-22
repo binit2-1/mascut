@@ -17,7 +17,7 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // keyboard reads the lines typed by the person at the terminal, or is nil when
@@ -97,6 +97,7 @@ func cmdCreate(args []string) error {
 	resume := fs.Bool("resume", false, "carry on with a draft that was stopped: mascut create --resume <folder>")
 	back := fs.String("background", "", "behind everything: black, white, #rrggbb, or a picture or video file (default: a faint grid)")
 	dim := fs.Float64("dim", 0, "how much darker a background picture is, 0 to 0.9")
+	figure := fs.String("character", "", "the saved character that tells the story: see mascut character")
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
 	var sources []string
 	fs.Func("source", "link to an article the video must be built on (may be given more than once)", func(s string) error {
@@ -133,7 +134,14 @@ func cmdCreate(args []string) error {
 	} else {
 		bg.Color = *back
 	}
-	o := draft.Options{Background: bg, BackgroundFile: bgFile, Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources,
+	if *figure != "" {
+		c, err := findCharacter(*figure)
+		if err != nil {
+			return err
+		}
+		*figure = c.ID
+	}
+	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":

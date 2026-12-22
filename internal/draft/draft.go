@@ -6,6 +6,7 @@
 package draft
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +22,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/align"
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/news"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -45,6 +48,7 @@ type Options struct {
 	// video of the person's own to use for it.
 	Background     plan.Background
 	BackgroundFile string
+	Character      string   // id of a saved character that tells the story; empty: none
 	Resume         bool     // carry on with a draft that was stopped in Dir
 	Looks          int      // how often to look at the finished frames and improve them
 	Sources        []string // links to articles the video must be built on
@@ -57,6 +61,7 @@ type Options struct {
 	Review func(context.Context, Review) (Decision, error)
 
 	wishes []string // changes the person asked for, which later rounds must keep
+	figure string   // the character as an asset of this video
 	script string   // FromIdea: what the voice was given to read
 }
 
@@ -160,6 +165,11 @@ func begin(o Options) (*job, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	for id, a := range d.pl.Assets {
+		if a.Kind == "character" {
+			d.o.figure = id
+		}
 	}
 	d.slug = slugOf(d.pl.Title)
 	if err := os.MkdirAll(d.pr.Path(".mascut"), 0o755); err != nil {
@@ -309,6 +319,14 @@ func (d *job) create() error {
 	}
 	if err := d.setBackground(); err != nil {
 		return err
+	}
+	if d.o.Character != "" {
+		if _, err := character.Use(d.o.Character, d.pr.Dir, d.pl); err != nil {
+			return fmt.Errorf("the character: %w", err)
+		}
+		if err := d.pr.Save(d.pl); err != nil {
+			return err
+		}
 	}
 	return os.MkdirAll(d.pr.Path(".mascut"), 0o755)
 }
@@ -614,6 +632,18 @@ func (d *job) assemble() []string {
 		b.Visual, b.Shots = kept[0].Visual, kept[1:]
 		var overlays []plan.Overlay
 		for _, o := range b.Overlays {
+			if o.Type == "character" {
+				if d.o.figure == "" || o.At > length-0.35 {
+					continue
+				}
+				o.Asset, o.Exit, o.Text = d.o.figure, orText(o.Exit, "bottom"), ""
+				if !slices.Contains(plan.Moods, o.Mood) {
+					o.Mood = "explaining"
+				}
+				o.At = d.snap(b, o.At)
+				overlays = append(overlays, o)
+				continue
+			}
 			if o.At > length-0.35 || !resolve(&o.Asset, o.Type+" overlay") {
 				continue
 			}
@@ -631,10 +661,59 @@ func (d *job) assemble() []string {
 			}
 			overlays = append(overlays, o)
 		}
-		b.Overlays = overlays
+		b.Overlays = oneFigure(overlays, kept, length)
 		d.pl.Beats = append(d.pl.Beats, b)
 	}
 	return missing
+}
+
+// oneFigure gives every appearance of the character its end: when it changes
+// its mood, or with the shot it began on. It is never on screen twice.
+func oneFigure(list []plan.Overlay, shots []plan.Shot, length float64) []plan.Overlay {
+	slices.SortStableFunc(list, func(a, b plan.Overlay) int { return cmp.Compare(a.At, b.At) })
+	var out []plan.Overlay
+	last := -1
+	for _, o := range list {
+		if o.Type == "character" {
+			end := length
+			if o.Dur > 0 {
+				end = min(length, o.At+o.Dur)
+			} else {
+				for _, s := range shots {
+					if s.At > o.At+0.8 { // a mood needs time to be read
+						end = s.At
+						break
+					}
+				}
+			}
+			for _, s := range shots { // no flash of it over the next shot
+				if s.At < end && end-s.At < 0.35 && s.At > o.At+0.3 {
+					end = s.At
+				}
+			}
+			if last >= 0 {
+				before := &out[last]
+				if o.At-before.At < 0.35 { // too short to be seen
+					before.Dur = round(max(before.Dur, end-before.At))
+					continue
+				}
+				if gap := o.At - before.At - before.Dur; gap < 0.35 { // no blink between two moods
+					before.Dur, before.Exit = round(o.At-before.At), ""
+				}
+			}
+			o.Dur = round(end - o.At)
+			last = len(out)
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+func orText(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }
 
 func (d *job) byAsset(id string) *need {

@@ -511,7 +511,15 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                 <TextPanel onAdd={addOverlay} />
               </TabsContent>
               <TabsContent value="stickers" className="lib-panel">
-                <StickerPanel onAdd={addOverlay} />
+                <StickerPanel
+                  onAdd={addOverlay}
+                  onCharacter={(id) => {
+                    const at = Math.floor(playhead.time * 100) / 100;
+                    void Api.AddCharacter(dir, "", id, "explaining", at)
+                      .then(accept)
+                      .catch((e) => setError(errorText(e)));
+                  }}
+                />
               </TabsContent>
               <TabsContent value="captions" className="lib-panel">
                 <CaptionsPanel

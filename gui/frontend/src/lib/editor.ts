@@ -260,6 +260,7 @@ export function useEditor(dir: string | null, locked = false) {
         redo.current = [];
       }
       take(r);
+      if (r.ref?.beat) setSelected([r.ref as Ref]); // what was just added
     },
     [res, take],
   );

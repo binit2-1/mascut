@@ -99,6 +99,7 @@ ${r} .vsword { font-family: var(--font-comic); font-size: ${px(120)}; color: var
 ${r} .logoname { font-family: var(--font-condensed); font-size: ${px(96)}; text-transform: uppercase; color: var(--fg); }
 ${r} .ov { position: absolute; visibility: hidden; pointer-events: auto; }
 ${r} .ovk { transform-origin: 50% 50%; }
+${r} .ov-figure svg { display: block; width: 100%; height: auto; overflow: visible; }
 ${r} svg.ov.arrow { pointer-events: none; }
 ${r} svg.ov.arrow path { pointer-events: stroke; }
 ${r} .stk span { display: inline-block; white-space: nowrap; padding: ${px(8)} ${px(26)}; font-family: var(--font-condensed); font-size: ${px(72)}; line-height: 1.1; text-transform: uppercase; }

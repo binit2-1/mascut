@@ -1513,3 +1513,132 @@ textarea:not([data-slot]) {
 .conn-said.bad {
   color: var(--danger);
 }
+
+/* Characters */
+.figure-box {
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+}
+.figure-box svg {
+  width: 100%;
+  height: 100%;
+}
+.chars {
+  width: min(860px, 94vw);
+}
+.chars-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px 20px 20px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.chars-list,
+.char-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chars-list button,
+.chars-moods button,
+.char-pick button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.chars-list button,
+.char-pick button {
+  min-width: 76px;
+}
+.chars-list button > svg {
+  margin-bottom: 18px;
+}
+.chars-list .figure-box,
+.char-pick .figure-box {
+  width: 52px;
+  height: 56px;
+}
+.chars-list button[aria-pressed="true"],
+.chars-moods button[aria-pressed="true"],
+.char-pick button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.chars-moods {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.chars-moods .figure-box {
+  width: 74%;
+  aspect-ratio: 5 / 6;
+  margin-top: 14px;
+}
+.chars-new,
+.chars-one {
+  display: grid;
+  gap: 14px;
+}
+.chars-new p {
+  margin: 0;
+}
+.chars-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chars-row > input {
+  flex: 1;
+}
+.chars-name {
+  display: grid;
+  gap: 6px;
+}
+.chars-busy {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.chars-busy ol {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+}
+.chars-busy li:last-child {
+  color: var(--fg);
+}
+@media (max-width: 720px) {
+  .chars-moods {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* The create dialog is taller than a small window: its middle scrolls and the
+   button stays in sight. */
+.np-dialog.create[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 94vh;
+  overflow: hidden;
+}
+.np-dialog.create .create-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+.np-dialog.create > header,
+.np-dialog.create > footer {
+  flex: none;
+}

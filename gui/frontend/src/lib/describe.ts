@@ -24,6 +24,7 @@ export const typeNames: Record<string, string> = {
   pointer: "pointer",
   label: "label",
   text: "text",
+  character: "character",
 };
 
 const quote = (s?: string) => (s ? ` “${s.length > 40 ? `${s.slice(0, 39)}…` : s}”` : "");

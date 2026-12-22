@@ -1,7 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
 // A third argument "media" checks the voices, keys and online search instead,
-// "background" the backgrounds, "ask" the AI about one item, and "create" checks how a new video is made, with a pretend draft.
+// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -191,7 +191,7 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 		if name == "ProposeEdits" { // the app's name for it
 			name = "Propose"
 		}
-		if name == "PickBackground" { // a native dialog; the check chose the file
+		if name == "PickBackground" || name == "PickDrawing" { // a native dialog; the check chose the file
 			check(json.NewEncoder(w).Encode(os.Getenv("UICHECK_FILE")))
 			return
 		}
@@ -207,7 +207,13 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 					continue
 				}
 				if m.Type().In(i) == reflect.TypeFor[func(agent.Event)]() {
-					in = append(in, reflect.ValueOf(func(e agent.Event) { emit("agent:event", e) }))
+					in = append(in, reflect.ValueOf(func(e agent.Event) {
+						if name == "NewCharacter" || name == "ChangeMood" {
+							emit("character:event", e)
+							return
+						}
+						emit("agent:event", e)
+					}))
 					continue
 				}
 				v := reflect.New(m.Type().In(i))
@@ -463,6 +469,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	check(os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexit 1\n"), 0o755)) // signed out
 	check(os.Setenv("PATH", bin+":"+os.Getenv("PATH")))
 
+	if mode == "character" {
+		check(os.Setenv("XDG_DATA_HOME", filepath.Join(work, "data")))
+		characterAgent(bin)
+	}
+
 	svc := gui.New()
 	_, err = svc.OpenProject(dir)
 	check(err)
@@ -518,6 +529,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	}
 	if mode == "ask" {
 		asking(u, dir, work)
+		u.finish()
+		return
+	}
+	if mode == "character" {
+		characters(u, dir)
 		u.finish()
 		return
 	}

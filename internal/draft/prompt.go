@@ -89,7 +89,7 @@ How the shots and overlays are written:
 Answer with only one JSON object:
 {"title":"short video title","names":[{"say":"DeepSeek","media":"deepseeklogo"}],"beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
 "names" has every company, product, model and person the narration names, spelled as in the word list, with the "media" key that shows it (a "logo" for companies and products, a "photo" or "cutout" for people).
-Include every beat, in order.`, skill.Guide(o.Dir, "shots", "collage", "memes", "motion"), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, schema(o.Dir))
+Include every beat, in order.`, skill.Guide(o.Dir, o.guides("shots", "collage", "memes", "motion")...), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp+o.narrator(), schema(o.Dir))
 }
 
 func schema(dir string) string { return skill.Guide(dir, "plan-schema") }
@@ -152,7 +152,7 @@ How shots and overlays are written:
 %s
 </schema>
 
-Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, "collage", "memes"), task, languageRule(o.Language), list, times, boardRules, media, mediaHelp, cur, schema(o.Dir))
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, o.guides("collage", "memes")...), task, languageRule(o.Language), list, times, boardRules, media, mediaHelp+o.narrator(), cur, schema(o.Dir))
 }
 
 func messages(is []validate.Issue) []string {
@@ -165,4 +165,21 @@ func messages(is []validate.Issue) []string {
 		out = append(out, m)
 	}
 	return out
+}
+
+// guides adds the one on characters when the video has one.
+func (o Options) guides(names ...string) []string {
+	if o.figure != "" {
+		names = append(names, "character")
+	}
+	return names
+}
+
+func (o Options) narrator() string {
+	if o.figure == "" {
+		return ""
+	}
+	return `
+
+This video has a narrator: the owner's own drawn character, who speaks every word of the narration. Place it with {"type":"character","mood":"explaining","at":1.2} overlays, as the character guide says. It is not a picture for "media", and needs no "asset". It has to be on screen 40 to 60% of the time.`
 }

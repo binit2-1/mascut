@@ -291,6 +291,36 @@ func settle(a item, others []item) (item, float64, bool) {
 	return least, leastK, false
 }
 
+// stand finds the place for a character that covers the least of what others
+// is made of: where it is, on the other side, or smaller. It always stands on
+// the lower edge when it has to move.
+func stand(a rect, others []item) (rect, bool, bool) {
+	covers := func(r rect) float64 {
+		most := 0.0
+		for _, o := range others {
+			most = max(most, r.shared(o.rect)/max(1, min(r.w*r.h, o.w*o.h)))
+		}
+		return most
+	}
+	best, least := a, covers(a)
+	if least <= 0.12 {
+		return a, false, true
+	}
+	for _, k := range []float64{1, 0.8, 0.62} {
+		w, h := a.w*k, a.h*k
+		for _, x := range []float64{a.x + a.w/2, 100 - a.x - a.w/2, 100 - w/2 - 2, w/2 + 2} {
+			r := rect{x - w/2, 101.5 - h, w, h}
+			if c := covers(r); c < least-0.02 {
+				best, least = r, c
+			}
+		}
+		if least <= 0.12 {
+			break
+		}
+	}
+	return best, best != a, least <= 0.45
+}
+
 // arrange measures every shot as drawn and moves whatever covers something
 // else. Stickers that fit nowhere go: they are only decoration.
 func (d *job) arrange(ctx context.Context) error {
@@ -345,6 +375,28 @@ func (d *job) arrange(ctx context.Context) error {
 			case "top":
 				fixed = append(fixed, item{rect{8, 4, 84, 28}, "text"})
 			}
+		}
+		// The character stands where it fits best, and the rest goes around it.
+		for k, m := range slices.Backward(movers) {
+			if m.Kind != "figure" {
+				continue
+			}
+			movers = slices.Delete(movers, k, k+1)
+			settled[[2]int{l.beat, m.Overlay}] = true
+			at, change, ok := stand(rect{m.X, m.Y, m.W, m.H}, fixed)
+			if !ok {
+				gone[l.beat] = append(gone[l.beat], m.Overlay)
+				continue
+			}
+			if change {
+				o := &b.Overlays[m.Overlay]
+				if side := at.x + at.w/2; (side < 50) != (m.X+m.W/2 < 50) {
+					o.Flip = !o.Flip
+				}
+				o.X, o.Y, o.Scale = round(at.x+at.w/2), 0, round(at.w)
+				moved++
+			}
+			fixed = append(fixed, item{at, "picture"})
 		}
 		// Pictures first, big before small: words find a gap more easily.
 		slices.SortStableFunc(movers, func(a, b pipeline.Box) int {

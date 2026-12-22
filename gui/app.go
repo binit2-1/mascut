@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -104,6 +105,45 @@ func (a *App) CreateVideo(v gui.NewVideo) (gui.ProjectInfo, error) {
 	return a.svc.CreateVideo(ctx, v, func(e agent.Event) {
 		runtime.EventsEmit(a.ctx, "create:event", e)
 	})
+}
+
+// Characters are the drawn figures that can speak a narration. Making one
+// reports its progress as "character:event"; StopAgent stops it.
+func (a *App) Characters() ([]gui.CharacterInfo, error)    { return a.svc.Characters() }
+func (a *App) CharacterMoods() []character.MoodInfo        { return a.svc.CharacterMoods() }
+func (a *App) SampleCharacter() (gui.CharacterInfo, error) { return a.svc.SampleCharacter() }
+func (a *App) RemoveCharacter(id string) error             { return a.svc.RemoveCharacter(id) }
+func (a *App) RenameCharacter(id, name string) (gui.CharacterInfo, error) {
+	return a.svc.RenameCharacter(id, name)
+}
+
+// PickDrawing chooses the SVG or picture a character or a mood is made from.
+func (a *App) PickDrawing() (string, error) {
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a drawing",
+		Filters: []runtime.FileFilter{{DisplayName: "SVG and pictures", Pattern: "*.svg;*.png;*.jpg;*.jpeg;*.webp"}}})
+}
+func (a *App) NewCharacter(file, name, engine string, redraw bool) (gui.CharacterInfo, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.CharacterInfo{}, err
+	}
+	defer done()
+	return a.svc.NewCharacter(ctx, file, name, engine, redraw, a.characterEvent)
+}
+func (a *App) ChangeMood(id, mood, remark, engine string) (gui.CharacterInfo, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.CharacterInfo{}, err
+	}
+	defer done()
+	return a.svc.ChangeMood(ctx, id, mood, remark, engine, a.characterEvent)
+}
+func (a *App) characterEvent(e agent.Event) { runtime.EventsEmit(a.ctx, "character:event", e) }
+func (a *App) MoodPicture(id, mood, file string) (gui.CharacterInfo, error) {
+	return a.svc.MoodPicture(a.ctx, id, mood, file)
+}
+func (a *App) AddCharacter(dir, revision, id, mood string, at float64) (gui.EditResult, error) {
+	return a.svc.AddCharacter(dir, revision, id, mood, at)
 }
 
 // AnswerCreate answers the question an "ask" event put. "" skips it.

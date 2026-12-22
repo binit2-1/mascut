@@ -11,6 +11,7 @@
 package studio
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -23,7 +24,9 @@ import (
 
 	"github.com/wrenlyte/mascut"
 	"github.com/wrenlyte/mascut/internal/captions"
+	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/compile"
+	"github.com/wrenlyte/mascut/internal/lipsync"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
@@ -43,6 +46,7 @@ type Input struct {
 	Plan       *plan.Plan
 	ProjectDir string
 	Words      []transcript.Word // caption words (script text, Whisper timing)
+	Spoken     []transcript.Word // every spoken word, for the mouth of a character
 	Theme      *theme.Theme
 	Caption    *theme.CaptionStyle
 	// AssetFile resolves an asset id to an absolute file path (library cache).
@@ -67,6 +71,17 @@ type Doc struct {
 	NarrationGain float64           `json:"narrationGain"`
 	MusicGain     float64           `json:"musicGain"`
 	Background    *plan.Background  `json:"background,omitempty"`
+	// Characters are the talking figures by asset id, and Mouth is what their
+	// mouth does over the whole video.
+	Characters map[string]Figure `json:"characters,omitempty"`
+	Mouth      []lipsync.Cue     `json:"mouth,omitempty"`
+}
+
+// Figure is a character with the addresses of its pictures.
+type Figure struct {
+	*character.Character
+	URLs map[string]string `json:"urls,omitempty"` // of its pictures, by file name
+	Rev  string            `json:"rev"`            // changes with its file
 }
 
 // Font is a family and, when it ships with the video, the file URL.
@@ -165,6 +180,9 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 	}
 	doc.Background = p.Background
 	use := func(where, id string, back bool) error {
+		if p.Assets[id].Kind == "character" {
+			return doc.figure(in, out, where, id)
+		}
 		m, done := doc.Media[id]
 		if !done {
 			if in.AssetFile == nil {
@@ -208,6 +226,9 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 				}
 			}
 		}
+	}
+	if len(doc.Characters) > 0 {
+		doc.Mouth = lipsync.Track(in.Spoken, loudness(out.Copies[doc.Narration]))
 	}
 	if p.Audio.Music != "" {
 		if in.AssetFile == nil {
@@ -434,4 +455,58 @@ func remember[T any](what, file string, measure func() (T, bool)) T {
 		known.Store(key, v)
 	}
 	return v
+}
+
+// figure adds a character to the document.
+func (doc *Doc) figure(in Input, out *compile.Output, where, id string) error {
+	if _, done := doc.Characters[id]; done {
+		return nil
+	}
+	if in.AssetFile == nil {
+		return fmt.Errorf("%s: character %q: no asset library available", where, id)
+	}
+	file, err := in.AssetFile(id)
+	if err != nil {
+		return fmt.Errorf("%s: %w", where, err)
+	}
+	c, err := character.Load(file)
+	if err != nil {
+		return fmt.Errorf("%s: %w", where, err)
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	f := Figure{Character: c, Rev: fmt.Sprintf("%x", sha256.Sum256(raw))[:12]}
+	for _, name := range c.Files() {
+		if f.URLs == nil {
+			f.URLs = map[string]string{}
+		}
+		f.URLs[name] = "assets/media/" + safeID(id) + "-" + f.Rev + "-" + name
+		out.Copies[f.URLs[name]] = filepath.Join(filepath.Dir(file), name)
+	}
+	if doc.Characters == nil {
+		doc.Characters = map[string]Figure{}
+	}
+	doc.Characters[id] = f
+	return nil
+}
+
+// loudness of the narration, for closing a character's mouth in pauses.
+func loudness(file string) []float64 {
+	if file == "" {
+		return nil
+	}
+	const rate = 8000
+	return remember("loudness", file, func() ([]float64, bool) {
+		raw, err := exec.Command("ffmpeg", "-v", "error", "-i", file, "-f", "s16le", "-ac", "1", "-ar", fmt.Sprint(rate), "-").Output()
+		if err != nil {
+			return nil, false
+		}
+		pcm := make([]int16, len(raw)/2)
+		for i := range pcm {
+			pcm[i] = int16(uint16(raw[2*i]) | uint16(raw[2*i+1])<<8)
+		}
+		return lipsync.Loudness(pcm, rate), true
+	})
 }

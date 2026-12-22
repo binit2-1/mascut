@@ -3,7 +3,10 @@
 
 import { TextT } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { showCharacters, useCharacters } from "../lib/characters";
 import type { POverlay } from "../lib/editor";
+
+import Figure from "./Figure";
 
 type Add = (o: POverlay) => void;
 
@@ -71,9 +74,22 @@ const STICKERS: [string, string, string][] = [
 ];
 const EMOJI = ["😂", "🔥", "💀", "🤯", "👀", "🚀", "💸", "❌", "✅", "🤡", "🧠", "⚠️"];
 
-export function StickerPanel({ onAdd }: { onAdd: Add }) {
+export function StickerPanel({ onAdd, onCharacter }: { onAdd: Add; onCharacter: (id: string) => void }) {
+  const characters = useCharacters();
   return (
     <div className="add">
+      <h3>Characters</h3>
+      <div className="char-pick">
+        {characters.map((c) => (
+          <button key={c.id} type="button" aria-label={`Add ${c.name}`} onClick={() => onCharacter(c.id)}>
+            <Figure of={c} />
+            {c.name}
+          </button>
+        ))}
+        <button type="button" onClick={() => showCharacters()}>
+          {characters.length ? "Edit" : "Add a character"}
+        </button>
+      </div>
       <h3>Stickers</h3>
       <div className="add-grid">
         {STICKERS.map(([style, background, color]) => (

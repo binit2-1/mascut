@@ -15,7 +15,7 @@ import (
 type Box struct {
 	Beat    string  `json:"beat"`
 	Overlay int     `json:"overlay"` // index in the beat, -1 for a part of the shot
-	Kind    string  `json:"kind"`    // text | card | picture
+	Kind    string  `json:"kind"`    // text | card | picture | figure
 	X       float64 `json:"x"`       // left edge
 	Y       float64 `json:"y"`       // top edge
 	W       float64 `json:"w"`
@@ -38,6 +38,7 @@ const boxesJS = `(() => {
     const [beat, layer, i] = el.dataset.ref.split(":");
     if (layer === "overlay") {
       if (el.matches(".arrow, .pointer")) continue;
+      if (el.matches(".ov-figure")) { add(el.querySelector(".figure"), beat, +i, "figure"); continue; }
       const pic = el.querySelector(".ovm");
       add(pic || el.querySelector("span") || el, beat, +i, pic ? "picture" : "text");
     } else {

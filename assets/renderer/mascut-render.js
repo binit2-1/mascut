@@ -989,6 +989,7 @@ ${r} .vsword { font-family: var(--font-comic); font-size: ${px(120)}; color: var
 ${r} .logoname { font-family: var(--font-condensed); font-size: ${px(96)}; text-transform: uppercase; color: var(--fg); }
 ${r} .ov { position: absolute; visibility: hidden; pointer-events: auto; }
 ${r} .ovk { transform-origin: 50% 50%; }
+${r} .ov-figure svg { display: block; width: 100%; height: auto; overflow: visible; }
 ${r} svg.ov.arrow { pointer-events: none; }
 ${r} svg.ov.arrow path { pointer-events: stroke; }
 ${r} .stk span { display: inline-block; white-space: nowrap; padding: ${px(8)} ${px(26)}; font-family: var(--font-condensed); font-size: ${px(72)}; line-height: 1.1; text-transform: uppercase; }
@@ -1159,6 +1160,223 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}
 		};
 	}
+	// src/renderer/character.ts
+	var parents = {
+		head: "body",
+		armL: "body",
+		armR: "body",
+		eyeL: "head",
+		eyeR: "head",
+		browL: "head",
+		browR: "head",
+		mouth: "head"
+	};
+	var mul = (a, b) => [
+		a[0] * b[0] + a[2] * b[1],
+		a[1] * b[0] + a[3] * b[1],
+		a[0] * b[2] + a[2] * b[3],
+		a[1] * b[2] + a[3] * b[3],
+		a[0] * b[4] + a[2] * b[5] + a[4],
+		a[1] * b[4] + a[3] * b[5] + a[5]
+	];
+	var about = (p, [px, py]) => {
+		const r = (p.rot ?? 0) * Math.PI / 180;
+		const [c, s, sx, sy] = [
+			Math.cos(r),
+			Math.sin(r),
+			p.sx ?? 1,
+			p.sy ?? 1
+		];
+		return mul([
+			c * sx,
+			s * sx,
+			-s * sy,
+			c * sy,
+			px + (p.x ?? 0),
+			py + (p.y ?? 0)
+		], [
+			1,
+			0,
+			0,
+			1,
+			-px,
+			-py
+		]);
+	};
+	var css = (m) => `matrix(${m.map((v) => +v.toFixed(4)).join(" ")})`;
+	var n = (v) => +v.toFixed(2);
+	/** The mouth in one of five shapes, bent by the mood. */
+	function mouthSVG(shape, curve, box, ink) {
+		const [cx, cy, w] = box;
+		const k = Math.max(-1, Math.min(1, curve));
+		const line = `fill="none" stroke="${ink}" stroke-width="${n(w * .085)}" stroke-linecap="round" stroke-linejoin="round"`;
+		const half = w / 2;
+		const cornerY = cy - k * w * .13;
+		if (shape === 0) return `<path d="M${n(cx - half)} ${n(cornerY)}Q${n(cx)} ${n(cy + k * w * .42)} ${n(cx + half)} ${n(cornerY)}" ${line}/>`;
+		if (shape === 3) return `<ellipse cx="${n(cx)}" cy="${n(cy + w * .06)}" rx="${n(w * .23)}" ry="${n(w * .29)}" fill="#5b1622" stroke="${ink}" stroke-width="${n(w * .085)}"/>`;
+		const H = w * (shape === 1 ? .26 : shape === 2 ? .62 : .34);
+		const hw = half * (shape === 1 ? .8 : shape === 2 ? .96 : 1);
+		const top = cornerY + (k < 0 ? -H * (.5 - k * .7) : -H * .12 + k * w * .1);
+		const bottom = cornerY + (k < 0 ? H * (1.5 + k * .7) : H * 1.75 + k * w * .1);
+		const bow = (y1, y2) => `M${n(cx - hw)} ${n(cornerY)}Q${n(cx)} ${n(y1)} ${n(cx + hw)} ${n(cornerY)}Q${n(cx)} ${n(y2)} ${n(cx - hw)} ${n(cornerY)}Z`;
+		const gap = bottom - top;
+		return `${shape === 4 ? `<path d="${bow(top, bottom)}" fill="#fff"/><path d="M${n(cx - hw)} ${n(cornerY)}Q${n(cx)} ${n((top + bottom) / 2)} ${n(cx + hw)} ${n(cornerY)}" fill="none" stroke="${ink}" stroke-width="${n(w * .04)}"/>` : `<path d="${bow(top, bottom)}" fill="#5b1622"/><path d="${bow(bottom - gap * .42, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * (shape === 2 ? .3 : .36))}" fill="#fff"/>`}<path d="${bow(top, bottom)}" ${line}/>`;
+	}
+	function shutEye(box, least, happy, ink) {
+		const [x, y] = box;
+		const [w, h] = [Math.max(box[2], least), Math.max(box[3], least)];
+		const r = w * .46;
+		const lift = Math.max(h, w) * .34 * (happy ? -1 : 1);
+		return `<path d="M${n(x - r)} ${n(y - lift * .35)}Q${n(x)} ${n(y + lift * 1.5)} ${n(x + r)} ${n(y - lift * .35)}" fill="none" stroke="${ink}" stroke-width="${n(w * .15)}" stroke-linecap="round"/>`;
+	}
+	var partOf = (c) => {
+		const of = {};
+		for (const part of [
+			"body",
+			"armL",
+			"armR",
+			"head",
+			"mouth",
+			"browL",
+			"browR",
+			"eyeL",
+			"eyeR"
+		]) for (const u of c.parts[part]?.units ?? []) of[u] = part;
+		return of;
+	};
+	/** The figure in one mood, as markup. poseFigure moves it. */
+	function figureSVG(c, moodName, urls) {
+		const mood = c.moods[moodName] ?? c.moods.explaining ?? {};
+		if (mood.art) {
+			const [x, y, w, h] = c.view;
+			return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><g data-all=""><image href="${urls[mood.art] ?? ""}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
+		}
+		const of = partOf(c);
+		const hide = /* @__PURE__ */ new Set([...mood.hide ?? [], ...c.parts.mouth?.units ?? []]);
+		const g = (part, inner, more = "") => `<g data-p="${part}"${more}>${inner}</g>`;
+		const [vx, vy, vw, vh] = c.view;
+		const units = c.art ? [`<image href="${urls[c.art] ?? ""}" x="${vx}" y="${vy}" width="${vw}" height="${vh}"/>`] : c.units.map((u) => u.svg);
+		const extras = (under) => (mood.draw ?? []).filter((e) => !!e.under === under).map((e) => g(e.part ?? "body", `<g data-x="${e.move ?? ""}">${e.svg}</g>`)).join("");
+		const eyes = ["eyeL", "eyeR"].map((side) => {
+			const box = c.parts[side]?.box;
+			if (!box) return "";
+			const cover = c.parts[side]?.units?.length ? "" : `<ellipse cx="${n(box[0])}" cy="${n(box[1])}" rx="${n(box[2] * .62)}" ry="${n(box[3] * .62)}" fill="${c.parts[side]?.skin ?? c.skin}"/>`;
+			return g("head", cover + shutEye(box, (c.parts.mouth?.box?.[2] ?? 0) * .42, mood.eyes === "happy", c.ink), ` data-shut=""`);
+		}).join("");
+		const mouthBox = c.parts.mouth?.box;
+		const cover = mouthBox && !c.parts.mouth?.units?.length ? g("head", `<ellipse cx="${n(mouthBox[0])}" cy="${n(mouthBox[1])}" rx="${n(mouthBox[2] * .62)}" ry="${n(Math.max(mouthBox[3] * .8, mouthBox[2] * .3))}" fill="${c.parts.mouth?.skin ?? c.skin}"/>`) : "";
+		const mouth = mouthBox ? cover + g("head", "", ` data-mouth=""`) : "";
+		const drawnAt = Math.max(-1, ...c.parts.mouth?.units ?? []);
+		const lastHead = Math.max(-1, ...units.map((_, i) => of[i] && of[i] !== "body" && !of[i].startsWith("arm") ? i : -1));
+		const mouthAt = drawnAt >= 0 ? drawnAt : lastHead >= 0 ? lastHead : units.length - 1;
+		const eyesAt = Math.max(-1, ...c.parts.eyeL?.units ?? [], ...c.parts.eyeR?.units ?? []);
+		const body = units.map((svg, i) => (hide.has(i) ? "" : g(of[i] ?? "body", svg)) + (i === mouthAt ? mouth : "") + (i === (eyesAt >= 0 ? eyesAt : mouthAt) ? eyes : "")).join("");
+		return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${c.defs ?? ""}</defs><g data-all="">${extras(true)}${body}${extras(false)}</g></svg>`;
+	}
+	var hash = (v) => {
+		const s = Math.sin(v * 127.1) * 43758.5453;
+		return s - Math.floor(s);
+	};
+	/** Blinks about every three seconds, never at an even beat. */
+	function blinking(t) {
+		const slot = Math.floor(t / 3.1);
+		const at = slot * 3.1 + .9 + hash(slot + 3) * 1.8;
+		return t >= at && t < at + .13;
+	}
+	/** Puts the figure in its place for time t (seconds since the mood began). */
+	function poseFigure(svg, c, moodName, t, mouth, clock = t) {
+		const mood = c.moods[moodName] ?? c.moods.explaining ?? {};
+		const [vx, vy, vw, vh] = c.view;
+		const foot = [vx + vw / 2, vy + vh];
+		const talk = mouth === 0 ? 0 : mouth === 2 ? 1 : .5;
+		const poses = {};
+		for (const [part, p] of Object.entries(mood.poses ?? {})) poses[part] = {
+			...p,
+			rot: (p.rot ?? 0) + (p.swing ? Math.sin(t * 7.5) * p.swing : 0)
+		};
+		const head = { ...poses.head };
+		head.rot = (head.rot ?? 0) + Math.sin(clock * 1.7) * .9;
+		head.y = (head.y ?? 0) - talk * vh * .005;
+		poses.head = head;
+		const body = { ...poses.body };
+		body.sy = (body.sy ?? 1) * (1 + Math.sin(clock * 2.1) * .006);
+		poses.body = body;
+		const made = {};
+		const matrix = (part) => {
+			if (made[part]) return made[part];
+			const pivot = c.parts[part]?.pivot ?? (part === "body" ? foot : middle(c, part));
+			const own = about(poses[part] ?? {}, pivot);
+			const up = parents[part];
+			made[part] = up ? mul(matrix(up), own) : own;
+			return made[part];
+		};
+		const spring = .09 * Math.exp(-13 * t) * Math.cos(26 * t);
+		const all = {
+			sy: 1 - spring,
+			sx: 1 + spring * .6
+		};
+		if (mood.art) all.y = -talk * vh * .012;
+		switch (mood.motion) {
+			case "bounce":
+				all.y = (all.y ?? 0) - Math.abs(Math.sin(t * 6.5)) * vh * .035;
+				break;
+			case "shake":
+				all.x = Math.sin(t * 58) * vw * .008;
+				break;
+			case "sway":
+				all.rot = Math.sin(t * 2.4) * 1.6;
+				break;
+			case "sob": all.y = (all.y ?? 0) + Math.abs(Math.sin(t * 9)) * vh * .008;
+		}
+		svg.querySelector("[data-all]")?.setAttribute("transform", css(about(all, foot)));
+		const shut = mood.eyes === "happy" || mood.eyes === "closed";
+		const blink = !shut && blinking(clock);
+		const open = mood.eyes === "wide" ? 1.14 : mood.eyes === "half" ? .62 : 1;
+		for (const el of svg.querySelectorAll("[data-p]")) {
+			const part = el.dataset.p ?? "body";
+			let m = matrix(part);
+			const box = c.parts[part]?.box;
+			if ((part === "eyeL" || part === "eyeR") && box) {
+				el.style.visibility = shut || blink ? "hidden" : "";
+				if (open !== 1) m = mul(m, about({
+					sx: open > 1 ? open : 1,
+					sy: open
+				}, [box[0], box[1]]));
+			}
+			if ("shut" in el.dataset) el.style.visibility = shut || blink ? "" : "hidden";
+			el.setAttribute("transform", css(m));
+		}
+		const lips = svg.querySelector("[data-mouth]");
+		const box = c.parts.mouth?.box;
+		if (lips && box) {
+			const key = `${mouth}`;
+			if (lips.dataset.mouth !== key) {
+				lips.dataset.mouth = key;
+				lips.innerHTML = mouthSVG(mouth, mood.mouth ?? .4, box, c.ink);
+			}
+		}
+		for (const el of svg.querySelectorAll("[data-x]")) {
+			const turn = t * 1.1 % 1;
+			switch (el.dataset.x) {
+				case "fall":
+					el.setAttribute("transform", `translate(0 ${n(turn * vh * .09)})`);
+					el.style.opacity = String(n(1 - turn ** 3));
+					break;
+				case "rise":
+					el.setAttribute("transform", `translate(0 ${n(-turn * vh * .07)})`);
+					el.style.opacity = String(n(1 - turn ** 2));
+					break;
+				case "pulse":
+					el.style.opacity = String(n(.65 + .35 * Math.sin(t * 8)));
+					break;
+				case "shake": el.setAttribute("transform", `translate(${n(Math.sin(t * 30) * vw * .006)} 0)`);
+			}
+		}
+	}
+	function middle(c, part) {
+		const box = c.parts[part]?.box;
+		return box ? [box[0], box[1]] : [c.view[0] + c.view[2] / 2, c.view[1] + c.view[3] / 2];
+	}
 	// src/renderer/overlays.ts
 	var vertical = (L) => L.h > L.w * 1.15;
 	function spot(L, o, i) {
@@ -1174,9 +1392,54 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		}[o.type] ?? [50, 50];
 		return [o.x || x, o.y || y + (o.type === "sticker" ? i % 3 * 7 : 0)];
 	}
-	function overlaysScene(c, overlays, beatDur) {
+	function stands(d) {
+		return d.beats.flatMap((b) => (b.overlays ?? []).filter((o) => o.type === "character").map((o) => {
+			const from = b.start + (o.at ?? 0);
+			return {
+				o,
+				from,
+				to: o.dur ? Math.min(b.end, from + o.dur) : b.end
+			};
+		})).sort((a, b) => a.from - b.from);
+	}
+	/** Since when a figure has been there, and since when in this mood. */
+	function since(d, asset, mood, from) {
+		const list = stands(d).filter((s) => s.o.asset === asset);
+		let [there, inMood] = [from, from];
+		let same = true;
+		for (let i = list.length - 1; i >= 0; i--) {
+			const s = list[i];
+			if (s.from >= there - .001 || Math.abs(s.to - there) > .07) continue;
+			there = s.from;
+			same = same && s.o.mood === mood;
+			if (same) inMood = s.from;
+		}
+		return {
+			there,
+			inMood
+		};
+	}
+	var mouthAt = (d, t) => {
+		const cues = d.mouth ?? [];
+		let [lo, hi] = [0, cues.length];
+		while (lo < hi) {
+			const mid = lo + hi >> 1;
+			if (cues[mid].t <= t + 1e-4) lo = mid + 1;
+			else hi = mid;
+		}
+		return cues[lo - 1]?.s ?? 0;
+	};
+	/** What the look of a sentence's figures depends on besides its overlays. */
+	function figuresIn(d, b, overlays) {
+		const own = overlays.filter((o) => o.type === "character");
+		if (own.length === 0) return null;
+		return [own.map((o) => [d.characters?.[o.asset ?? ""]?.rev, since(d, o.asset, o.mood, b.start + (o.at ?? 0))]), (d.mouth ?? []).filter((c) => c.t >= b.start - 1 && c.t <= b.end)];
+	}
+	function overlaysScene(c, overlays, beat) {
+		const beatDur = beat.end - beat.start;
 		const r = rng(c.seed + 101);
-		const parts = overlays.map((o, i) => overlayHTML(c, o, i, r));
+		const parts = overlays.map((o, i) => overlayHTML(c, o, i, r, beat.start));
+		const ticks = parts.some((p) => p.tick);
 		return {
 			html: parts.map((p) => p.html).join(""),
 			animate(q, tl, qa) {
@@ -1195,7 +1458,15 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					if (o.exit) leave(c, o.exit, el, tl, end);
 					if (o.dur && at + o.dur < beatDur) tl.set(el, { autoAlpha: 0 }, at + o.dur);
 				});
-			}
+			},
+			tick: ticks ? (root, t) => {
+				overlays.forEach((o, i) => {
+					const at = t - beat.start - (o.at ?? 0);
+					if (!parts[i].tick || at < -.05 || o.dur && at > o.dur + .05) return;
+					const el = root.querySelector(`[data-ov="${i}"]`);
+					if (el) parts[i].tick?.(el, t);
+				});
+			} : void 0
 		};
 	}
 	function pop(el, tl, at, rot) {
@@ -1301,12 +1572,12 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}, from);
 		}
 	}
-	function overlayHTML(c, o, i, r) {
+	function overlayHTML(c, o, i, r, beatStart) {
 		const L = c.L;
 		const [x, y] = spot(L, o, i);
 		const pos = `left:${x}%;top:${y}%`;
 		const rot = o.rot ?? (o.type === "sticker" ? (r() * 2 - 1) * 4 : 0);
-		const k = o.type === "image" ? 1 : (o.scale ?? 100) / 100;
+		const k = o.type === "image" || o.type === "character" ? 1 : (o.scale ?? 100) / 100;
 		const wrap = (cls, inner, style = "") => `<div class="ov ${cls}" data-ov="${i}" style="${pos};${style}"><div class="ovk" style="transform:scale(${k})">${inner}</div></div>`;
 		switch (o.type) {
 			case "sticker": return {
@@ -1374,6 +1645,32 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					html: wrap(`ov-img im-${o.style ?? "none"}`, mediaTag(c, o.asset, "ovm"), `width:${w}%`),
 					animate(el, tl, at) {
 						arrive(c, enter, el, tl, at, rot);
+					}
+				};
+			}
+			case "character": {
+				const fig = c.doc.characters?.[o.asset ?? ""];
+				if (!fig) return {
+					html: "",
+					animate() {}
+				};
+				const w = o.scale || (vertical(L) ? 62 : 32);
+				const [, , vw, vh] = fig.view;
+				const tall = w / 100 * L.w * (vh / vw) * 100 / L.h;
+				const top = o.y || 101.5 - tall / 2;
+				const left = o.x || (vertical(L) ? 50 : 79);
+				const mood = o.mood ?? "explaining";
+				const from = beatStart + (o.at ?? 0);
+				const { there, inMood } = since(c.doc, o.asset, o.mood, from);
+				const svg = figureSVG(fig, mood, Object.fromEntries(Object.entries(fig.urls ?? {}).map(([k, u]) => [k, c.url(u)])));
+				return {
+					html: `<div class="ov ov-figure" data-ov="${i}" style="left:${left}%;top:${top.toFixed(3)}%;width:${w}%"><div class="ovk"><div><div style="transform:scaleX(${o.flip ? -1 : 1})">${svg}</div></div></div></div>`,
+					animate(el, tl, at) {
+						arrive(c, there < from - .001 ? "none" : o.enter ?? "bottom", el, tl, at, o.rot ?? 0);
+					},
+					tick(el, t) {
+						const s = el.querySelector(".figure");
+						if (s) poseFigure(s, fig, mood, Math.max(0, t - inMood), mouthAt(c.doc, t), t);
 					}
 				};
 			}
@@ -1637,14 +1934,16 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 						b.end,
 						ctx.seed,
 						ovs,
-						files(ovs.map((o) => o.asset))
+						files(ovs.map((o) => o.asset)),
+						figuresIn(d, b, ovs)
 					]),
 					layer: "ovl",
 					start: b.start,
 					end: b.end,
 					build: () => {
-						const scene = overlaysScene(ctx, ovs, b.end - b.start);
+						const scene = overlaysScene(ctx, ovs, b);
 						const view = build("ovl", scene.html, b.start, b.end, (w) => scene.animate((sel) => w.el.querySelector(sel), w.tl, (sel) => [...w.el.querySelectorAll(sel)]), b.start);
+						if (scene.tick) view.tick = (t) => scene.tick?.(view.el, t);
 						for (const el of view.el.querySelectorAll("[data-ov]")) {
 							const index = Number(el.getAttribute("data-ov"));
 							el.setAttribute("data-ref", `${b.id}:overlay:${index}`);
@@ -1826,6 +2125,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				}
 				if (fresh || !activeSpecs.includes(s)) v.el.style.visibility = "visible";
 				v.tl.seek(t - v.start + 1e-4, false);
+				v.tick?.(t);
 				for (const c of v.clips) if (playing) c.play(t);
 				else c.scrub(t);
 				for (const r of v.videos) {
@@ -2095,6 +2395,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	function nextPaint() {
 		return new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
 	}
+	exports.figureSVG = figureSVG;
 	exports.mount = mount;
+	exports.poseFigure = poseFigure;
 	return exports;
 })({});

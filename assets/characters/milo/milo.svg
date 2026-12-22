@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520">
+<style>.ink{stroke:#20222e;stroke-width:7;stroke-linejoin:round;stroke-linecap:round}.skin{fill:#f2b98c}.hood{fill:#e2603f}.dark{fill:#b9482c}.hair{fill:#3a2b3f}</style>
+<defs><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ee7450"/><stop offset="1" stop-color="#d4532f"/></linearGradient></defs>
+<g id="arm-left"><path class="ink" fill="url(#sh)" d="M128 340C98 356 84 398 80 446L122 452C126 420 138 396 152 384Z"/><ellipse class="skin ink" cx="100" cy="462" rx="24" ry="22"/></g>
+<g id="arm-right"><path class="ink" fill="url(#sh)" d="M272 340C302 356 316 398 320 446L278 452C274 420 262 396 248 384Z"/><ellipse class="skin ink" cx="300" cy="462" rx="24" ry="22"/></g>
+<g id="torso"><path class="ink" fill="url(#sh)" d="M126 344C150 322 250 322 274 344L290 520H110Z"/><path class="dark" d="M150 452H250L262 500H138Z"/><path class="ink" fill="none" d="M176 338V392M224 338V384"/><circle cx="176" cy="396" r="6" fill="#fff"/><circle cx="224" cy="388" r="6" fill="#fff"/></g>
+<g id="head"><path class="hood ink" d="M118 306C136 354 264 354 282 306Z"/>
+<circle class="skin ink" cx="78" cy="214" r="24"/><circle class="skin ink" cx="322" cy="214" r="24"/>
+<path class="skin ink" d="M84 184C84 88 316 88 316 184V230C316 340 84 340 84 230Z"/>
+<path class="hair ink" d="M74 190C58 92 126 44 206 48C292 48 344 106 326 190C312 160 292 146 268 138C262 154 246 160 230 160C236 150 238 142 236 134C196 160 116 146 74 190Z"/>
+<path class="hair ink" d="M196 52C190 28 206 12 230 14C220 24 222 38 230 50Z"/>
+<g id="eyes"><ellipse cx="150" cy="214" rx="21" ry="26" fill="#fff" class="ink"/><ellipse cx="250" cy="214" rx="21" ry="26" fill="#fff" class="ink"/><circle cx="154" cy="217" r="10" fill="#20222e"/><circle cx="246" cy="217" r="10" fill="#20222e"/></g>
+<g id="brows"><path class="ink" fill="none" stroke-width="10" d="M126 174Q148 162 172 172"/><path class="ink" fill="none" d="M228 172Q252 162 274 174"/></g>
+<path id="nose" class="ink" fill="none" d="M200 226Q212 244 196 248"/>
+<circle cx="116" cy="256" r="14" fill="#ea8f73" opacity=".6"/><circle cx="284" cy="256" r="14" fill="#ea8f73" opacity=".6"/>
+<path id="mouth" class="ink" fill="none" d="M172 278Q200 296 228 278"/></g>
+</svg>

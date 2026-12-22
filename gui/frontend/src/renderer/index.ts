@@ -11,10 +11,11 @@ import { Clip, ClipPool } from "./clips";
 import { cssFor } from "./css";
 import { esc } from "./highlight";
 import { layoutFor } from "./layout";
-import { overlaysScene } from "./overlays";
+import { figuresIn, overlaysScene } from "./overlays";
 import { type Ctx, shotScene, type Timeline } from "./scenes";
 import type { Doc, MountOptions, Player } from "./types";
 
+export { type Character, figureSVG, type Mouth, poseFigure } from "./character";
 export type { Doc, MountOptions, Player } from "./types";
 
 declare const gsap: { timeline(o: object): Timeline };
@@ -48,6 +49,7 @@ interface View {
   start: number;
   end: number;
   tl: Timeline;
+  tick?: (t: number) => void;
   videos: VideoRef[];
   clips: Clip[]; // preview: frame strips that turn into video at rest
 }
@@ -267,12 +269,20 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       if (ovs.length === 0) continue;
       const ctx: Ctx = { doc: d, L, url, dur: b.end - b.start, seed: seed++ };
       overlays.push({
-        key: JSON.stringify([b.id, b.start, b.end, ctx.seed, ovs, files(ovs.map((o) => o.asset))]),
+        key: JSON.stringify([
+          b.id,
+          b.start,
+          b.end,
+          ctx.seed,
+          ovs,
+          files(ovs.map((o) => o.asset)),
+          figuresIn(d, b, ovs),
+        ]),
         layer: "ovl",
         start: b.start,
         end: b.end,
         build: () => {
-          const scene = overlaysScene(ctx, ovs, b.end - b.start);
+          const scene = overlaysScene(ctx, ovs, b);
           const view = build(
             "ovl",
             scene.html,
@@ -286,6 +296,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
               ),
             b.start,
           );
+          if (scene.tick) view.tick = (t) => scene.tick?.(view.el, t);
           for (const el of view.el.querySelectorAll<Element>("[data-ov]")) {
             const index = Number(el.getAttribute("data-ov"));
             el.setAttribute("data-ref", `${b.id}:overlay:${index}`);
@@ -478,6 +489,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       // A hair past t: GSAP draws nothing at exactly 0, and rounding must not
       // hide what starts right at the playhead.
       v.tl.seek(t - v.start + 1e-4, false);
+      v.tick?.(t);
       for (const c of v.clips) {
         if (playing) c.play(t);
         else c.scrub(t);

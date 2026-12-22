@@ -15,6 +15,7 @@ import {
   MonitorPlay,
   Plus,
   SquaresFour,
+  UserSound,
   Waveform,
   X,
 } from "@phosphor-icons/react";
@@ -25,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Tab } from "../App";
 import { Api, errorText, type gui, type plan } from "../lib/api";
+import { showCharacters } from "../lib/characters";
 
 type Props = {
   settings: gui.Settings;
@@ -335,6 +337,7 @@ export default function ProjectsView({
         icon: MonitorPlay,
         go: () => onNavigate("editor"),
       },
+      { id: "characters", label: "Characters", icon: UserSound, go: () => showCharacters() },
     ];
 
   return (

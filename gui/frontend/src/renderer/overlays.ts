@@ -2,10 +2,11 @@
 // tags, hand-drawn arrows, pointing hands, meme and cutout images. Positions
 // are % of the frame (centre); 0 means the type's default place.
 
+import { figureSVG, type Mouth, poseFigure } from "./character";
 import { esc } from "./highlight";
 import type { Layout } from "./layout";
 import { type Ctx, mediaTag, palette, rng, type Scene, type Timeline } from "./scenes";
-import type { Overlay } from "./types";
+import type { Beat, Doc, Overlay } from "./types";
 
 declare const gsap: { set(t: Element, v: object): void };
 
@@ -27,9 +28,68 @@ function spot(L: Layout, o: Overlay, i: number): [number, number] {
   return [o.x || x, o.y || y + (o.type === "sticker" ? (i % 3) * 7 : 0)];
 }
 
-export function overlaysScene(c: Ctx, overlays: Overlay[], beatDur: number): Scene {
+// ---- talking figures ----
+
+interface Stand {
+  o: Overlay;
+  from: number; // seconds of the video
+  to: number;
+}
+
+function stands(d: Doc): Stand[] {
+  return d.beats
+    .flatMap((b) =>
+      (b.overlays ?? [])
+        .filter((o) => o.type === "character")
+        .map((o) => {
+          const from = b.start + (o.at ?? 0);
+          return { o, from, to: o.dur ? Math.min(b.end, from + o.dur) : b.end };
+        }),
+    )
+    .sort((a, b) => a.from - b.from);
+}
+
+/** Since when a figure has been there, and since when in this mood. */
+function since(d: Doc, asset: string | undefined, mood: string | undefined, from: number) {
+  const list = stands(d).filter((s) => s.o.asset === asset);
+  let [there, inMood] = [from, from];
+  let same = true;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const s = list[i];
+    if (s.from >= there - 1e-3 || Math.abs(s.to - there) > 0.07) continue;
+    there = s.from;
+    same = same && s.o.mood === mood;
+    if (same) inMood = s.from;
+  }
+  return { there, inMood };
+}
+
+const mouthAt = (d: Doc, t: number): Mouth => {
+  const cues = d.mouth ?? [];
+  let [lo, hi] = [0, cues.length];
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cues[mid].t <= t + 1e-4) lo = mid + 1;
+    else hi = mid;
+  }
+  return cues[lo - 1]?.s ?? 0;
+};
+
+/** What the look of a sentence's figures depends on besides its overlays. */
+export function figuresIn(d: Doc, b: Beat, overlays: Overlay[]) {
+  const own = overlays.filter((o) => o.type === "character");
+  if (own.length === 0) return null;
+  return [
+    own.map((o) => [d.characters?.[o.asset ?? ""]?.rev, since(d, o.asset, o.mood, b.start + (o.at ?? 0))]),
+    (d.mouth ?? []).filter((c) => c.t >= b.start - 1 && c.t <= b.end),
+  ];
+}
+
+export function overlaysScene(c: Ctx, overlays: Overlay[], beat: Beat): Scene {
+  const beatDur = beat.end - beat.start;
   const r = rng(c.seed + 101);
-  const parts = overlays.map((o, i) => overlayHTML(c, o, i, r));
+  const parts = overlays.map((o, i) => overlayHTML(c, o, i, r, beat.start));
+  const ticks = parts.some((p) => p.tick);
   return {
     html: parts.map((p) => p.html).join(""),
     animate(q, tl, qa) {
@@ -48,12 +108,23 @@ export function overlaysScene(c: Ctx, overlays: Overlay[], beatDur: number): Sce
         if (o.dur && at + o.dur < beatDur) tl.set(el, { autoAlpha: 0 }, at + o.dur);
       });
     },
+    tick: ticks
+      ? (root, t) => {
+          overlays.forEach((o, i) => {
+            const at = t - beat.start - (o.at ?? 0);
+            if (!parts[i].tick || at < -0.05 || (o.dur && at > o.dur + 0.05)) return;
+            const el = root.querySelector(`[data-ov="${i}"]`);
+            if (el) parts[i].tick?.(el, t);
+          });
+        }
+      : undefined,
   };
 }
 
 interface Part {
   html: string;
   animate(el: Element, tl: Timeline, at: number, qa: (s: string) => Element[]): void;
+  tick?(el: Element, t: number): void;
 }
 
 function pop(el: Element, tl: Timeline, at: number, rot: number) {
@@ -145,14 +216,14 @@ function idle(c: Ctx, o: Overlay, el: Element, tl: Timeline, from: number, end: 
   }
 }
 
-function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
+function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number, beatStart: number): Part {
   const L = c.L;
   const [x, y] = spot(L, o, i);
   const pos = `left:${x}%;top:${y}%`;
   const rot = o.rot ?? (o.type === "sticker" ? (r() * 2 - 1) * 4 : 0);
   // scale is a size in % for text overlays (images use it as width). It sits
   // on an inner box so it never fights the GSAP pop on the outer one.
-  const k = o.type === "image" ? 1 : (o.scale ?? 100) / 100;
+  const k = o.type === "image" || o.type === "character" ? 1 : (o.scale ?? 100) / 100;
   const wrap = (cls: string, inner: string, style = "") =>
     `<div class="ov ${cls}" data-ov="${i}" style="${pos};${style}"><div class="ovk" style="transform:scale(${k})">${inner}</div></div>`;
   switch (o.type) {
@@ -223,6 +294,35 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number): Part {
         html: wrap(`ov-img im-${o.style ?? "none"}`, mediaTag(c, o.asset, "ovm"), `width:${w}%`),
         animate(el, tl, at) {
           arrive(c, enter, el, tl, at, rot);
+        },
+      };
+    }
+    case "character": {
+      const fig = c.doc.characters?.[o.asset ?? ""];
+      if (!fig) return { html: "", animate() {} };
+      const w = o.scale || (vertical(L) ? 62 : 32);
+      const [, , vw, vh] = fig.view;
+      // Without a height it stands on the lower edge, a little cut off.
+      const tall = ((w / 100) * L.w * (vh / vw) * 100) / L.h;
+      const top = o.y || 101.5 - tall / 2;
+      const left = o.x || (vertical(L) ? 50 : 79);
+      const mood = o.mood ?? "explaining";
+      const from = beatStart + (o.at ?? 0);
+      const { there, inMood } = since(c.doc, o.asset, o.mood, from);
+      const svg = figureSVG(
+        fig,
+        mood,
+        Object.fromEntries(Object.entries(fig.urls ?? {}).map(([k, u]) => [k, c.url(u)])),
+      );
+      return {
+        html: `<div class="ov ov-figure" data-ov="${i}" style="left:${left}%;top:${top.toFixed(3)}%;width:${w}%"><div class="ovk"><div><div style="transform:scaleX(${o.flip ? -1 : 1})">${svg}</div></div></div></div>`,
+        animate(el, tl, at) {
+          // A figure that was there a moment ago only changes its mood.
+          arrive(c, there < from - 1e-3 ? "none" : (o.enter ?? "bottom"), el, tl, at, o.rot ?? 0);
+        },
+        tick(el, t) {
+          const s = el.querySelector(".figure");
+          if (s) poseFigure(s, fig, mood, Math.max(0, t - inMood), mouthAt(c.doc, t), t);
         },
       };
     }

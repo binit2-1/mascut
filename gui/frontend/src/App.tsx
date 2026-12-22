@@ -1,6 +1,7 @@
 import { ArrowLeft, FilmSlate } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import Characters from "./components/Characters";
 import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
 import { Api, errorText, type gui, type plan } from "./lib/api";
@@ -91,16 +92,19 @@ export default function App() {
     setCreating(true);
   }, []);
   const dialog = (
-    <CreateDialog
-      open={creating}
-      idea={idea}
-      formats={formats}
-      onClose={() => setCreating(false)}
-      onCreated={(p) => {
-        setCreating(false);
-        open(p);
-      }}
-    />
+    <>
+      <CreateDialog
+        open={creating}
+        idea={idea}
+        formats={formats}
+        onClose={() => setCreating(false)}
+        onCreated={(p) => {
+          setCreating(false);
+          open(p);
+        }}
+      />
+      <Characters />
+    </>
   );
 
   if (tab === "projects") {

@@ -1,6 +1,8 @@
 // The render document. It mirrors internal/compile/studio.Doc and
 // internal/plan (Beat, Visual, Overlay); keep them in step.
 
+import type { Character, Mouth } from "./character";
+
 export interface Word {
   text: string;
   start: number;
@@ -9,7 +11,7 @@ export interface Word {
 
 export interface Overlay {
   typeface?: string;
-  type: "text" | "sticker" | "nametag" | "arrow" | "pointer" | "image" | "emoji" | "label";
+  type: "text" | "sticker" | "nametag" | "arrow" | "pointer" | "image" | "emoji" | "label" | "character";
   text?: string;
   at?: number;
   dur?: number;
@@ -25,6 +27,8 @@ export interface Overlay {
   exit?: string;
   move?: string;
   color?: string;
+  mood?: string; // character
+  flip?: boolean;
   // Free text: px on a 1080-wide frame, wrap width in % of the frame.
   size?: number;
   w?: number;
@@ -164,6 +168,9 @@ export interface Doc {
   captions: { style: CaptionStyle; lines: { start: number; end: number; words: Word[] }[] } | null;
   beats: Beat[];
   media: Record<string, Media>;
+  // Talking figures by asset id, and their mouth over the whole video.
+  characters?: Record<string, Character & { rev: string; urls?: Record<string, string> }>;
+  mouth?: { t: number; s: Mouth }[];
   narration: string;
   music?: string;
   narrationGain?: number;

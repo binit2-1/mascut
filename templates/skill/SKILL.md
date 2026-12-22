@@ -25,6 +25,8 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 Read `collage.md` before planning shots and `memes.md` before choosing any meme or GIF.
 `mascut assets meme "<name>"` shows GIFs and transparent stickers on one lettered sheet; `mascut assets cutout <id>` removes a background, also from moving clips.
 
+A project with its own talking character (an asset of kind `character`)? Read `character.md` too.
+
 Only a recording, no script? `mascut create <audio> <dir>` does steps 1–6 as a first draft; carry on from step 6.
 Only an idea ("a video on Go in 30 sec")? `mascut create --idea "…" <dir>` also writes the script and reads it aloud. However vague the request, the result is always this style.
 Both write the whole plan to `<dir>/storyboard.md` and check it before they download anything.

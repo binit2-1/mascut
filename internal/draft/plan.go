@@ -3,6 +3,7 @@ package draft
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -42,6 +43,7 @@ func (d *job) approve(ctx context.Context, times string) error {
 // rehearse checks the plan as if every picture had been found.
 func (d *job) rehearse() []validate.Issue {
 	real, assets := d.pl, map[string]plan.Asset{}
+	maps.Copy(assets, d.pl.Assets) // the character and the background are there already
 	sham := *d.pl
 	var lent []*need
 	for _, n := range d.needs {
@@ -75,9 +77,14 @@ func (d *job) rehearse() []validate.Issue {
 }
 
 func (d *job) summary() string {
-	var shots, gifs, cuts, clips, logos, photos int
+	var shots, gifs, cuts, clips, logos, photos, figure int
 	for _, b := range d.board.Beats {
 		shots += len(b.Visuals())
+		for _, o := range b.Overlays {
+			if o.Type == "character" {
+				figure++
+			}
+		}
 	}
 	for _, n := range d.needs {
 		switch {
@@ -93,7 +100,11 @@ func (d *job) summary() string {
 			photos++
 		}
 	}
-	return fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos)
+	s := fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos)
+	if figure > 0 {
+		s += fmt.Sprintf(", and the character %d times", figure)
+	}
+	return s
 }
 
 // outline is the plan in a few lines: what is said, and what is seen then.
@@ -105,10 +116,20 @@ func (d *job) outline() string {
 	var s strings.Builder
 	for _, b := range d.board.Beats {
 		var see []string
-		for _, v := range b.Visuals() {
+		vs := b.Visuals()
+		for i, v := range vs {
 			what := show[strings.TrimPrefix(v.Visual.Asset, "@")]
 			if what == "" {
 				what = firstOf(v.Visual.Text, v.Visual.Type)
+			}
+			for _, o := range b.Overlays {
+				if o.Type == "character" && o.At >= v.At-0.05 && (i+1 == len(vs) || o.At < vs[i+1].At-0.05) {
+					if v.Visual.Type == "plain" {
+						what = "the character, " + o.Mood
+					} else {
+						what += " + the character, " + o.Mood
+					}
+				}
 			}
 			see = append(see, what)
 		}
@@ -148,6 +169,9 @@ func (d *job) shotList() string {
 					if o.Asset != "" {
 						t = show(o.Asset)
 					}
+					if o.Type == "character" {
+						t = "the character, " + o.Mood
+					}
 					on = append(on, fmt.Sprintf("%.1f %s", b.Start+o.At, t))
 				}
 			}
@@ -175,7 +199,7 @@ func openStage(b *plan.Beat) {
 		}
 		first := -1
 		for k, o := range b.Overlays {
-			if o.Type == "image" && o.At >= vs[j].At-0.05 && o.At < end && (first < 0 || o.At < b.Overlays[first].At) {
+			if (o.Type == "image" || o.Type == "character") && o.At >= vs[j].At-0.05 && o.At < end && (first < 0 || o.At < b.Overlays[first].At) {
 				first = k
 			}
 		}
@@ -224,7 +248,7 @@ func (d *job) fill() {
 			}
 			bare := v.Type == "plain"
 			for _, o := range b.Overlays {
-				if o.Type == "image" && o.At >= vs[j].At-0.05 && o.At < end {
+				if (o.Type == "image" || o.Type == "character") && o.At >= vs[j].At-0.05 && o.At < end {
 					bare = false
 				}
 			}

@@ -253,6 +253,29 @@ const overlayFields: Record<string, Field[]> = {
     ...place.slice(1),
   ],
   emoji: [{ k: "text", label: "Emoji", kind: "text" }, ...place],
+  character: [
+    {
+      k: "mood",
+      label: "Mood",
+      kind: "select",
+      options: [
+        "explaining",
+        "pointing",
+        "happy",
+        "excited",
+        "thinking",
+        "unsure",
+        "surprised",
+        "sad",
+        "angry",
+        "neutral",
+      ],
+    },
+    { k: "flip", label: "Face the other way", kind: "bool" },
+    { k: "scale", label: "Width (% of frame)", kind: "number" },
+    ...animation.filter((f) => f.k !== "move"),
+    ...place.slice(1),
+  ],
 };
 // The text panel's folded part. Font, size and colour have their own controls.
 const textMore: Field[] = [
@@ -344,7 +367,7 @@ export default function Inspector({
       break;
     case "overlay":
       heading = titled(type);
-      typeOptions = OVERLAYS;
+      typeOptions = type === "character" ? null : OVERLAYS;
       fields = (overlayFields[type] ?? []).filter((f) => !place.includes(f));
       more = isText
         ? [...textMore, ...overlayTiming]

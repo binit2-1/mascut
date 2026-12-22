@@ -1,8 +1,10 @@
 package validate
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -44,6 +46,62 @@ func (s shot) pieces() (out []plan.Overlay) {
 		}
 	}
 	return out
+}
+
+// figure reports whether a character stands on the shot.
+func (s shot) figure() bool {
+	for _, o := range s.beat.Overlays {
+		from := s.beat.Start + o.At
+		if o.Type == "character" && from < s.end-0.3 && (o.Dur == 0 || from+o.Dur > s.start+0.3) {
+			return true
+		}
+	}
+	return false
+}
+
+// How much of a video its own character may be seen, and for how long in one
+// mood, before it turns into a talking head or a frozen one.
+const (
+	figureLeast = 0.3
+	figureMost  = 0.7
+	figureHold  = 5.5
+)
+
+// figures checks the character that tells the story, when there is one.
+func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
+	has := false
+	for _, a := range p.Assets {
+		has = has || a.Kind == "character"
+	}
+	if !has || p.Duration() <= 0 {
+		return
+	}
+	seen, held, last, mood := 0.0, 0.0, -1.0, ""
+	for _, b := range p.Beats {
+		list := slices.Clone(b.Overlays)
+		slices.SortStableFunc(list, func(a, b plan.Overlay) int { return cmp.Compare(a.At, b.At) })
+		for _, o := range list {
+			if o.Type != "character" {
+				continue
+			}
+			from, to := b.Start+o.At, b.End
+			if o.Dur > 0 {
+				to = min(to, from+o.Dur)
+			}
+			if o.Mood != mood || from > last+0.1 {
+				held = 0
+			}
+			if now := held + to - from; now > figureHold && held <= figureHold {
+				add(b.ID, "the character stays %q for %.1fs: change its mood on a new phrase, or let it leave", o.Mood, now)
+			}
+			held += to - from
+			seen += to - from
+			last, mood = to, o.Mood
+		}
+	}
+	if share := seen / p.Duration(); share < figureLeast || share > figureMost {
+		add("", "the character is on screen %.0f%% of the time: it must be 40 to 60%%", share*100)
+	}
 }
 
 type shot struct {
@@ -144,7 +202,7 @@ func Fireship(p *plan.Plan) []Issue {
 			piles++
 		}
 		if s.v.Type == "plain" {
-			if len(pieces) < 2 {
+			if len(pieces) < 2 && !s.figure() {
 				add(id, "%s has %d pictures on it: a collage needs 2 to 5 image overlays, each landing on its own word", where, len(pieces))
 			}
 			if d > fsCollage {
@@ -164,7 +222,7 @@ func Fireship(p *plan.Plan) []Issue {
 				cutouts++
 			}
 		}
-		if realTypes[s.v.Type] || s.v.Type == "plain" && len(pieces) > 0 {
+		if realTypes[s.v.Type] || s.v.Type == "plain" && (len(pieces) > 0 || s.figure()) {
 			real++
 		}
 		if textTypes[s.v.Type] {
@@ -218,6 +276,7 @@ func Fireship(p *plan.Plan) []Issue {
 			}
 		}
 	}
+	figures(p, add)
 	n := float64(len(shots))
 	if float64(real)/n < fsReal {
 		add("", "only %d of %d shots show something real: at least half must be footage, photos, cutouts, memes or real headlines", real, len(shots))
