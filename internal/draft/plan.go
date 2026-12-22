@@ -1,0 +1,185 @@
+package draft
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/validate"
+)
+
+// approve has the storyboard corrected until its plan passes the style check,
+// before one picture is looked for. A plan without enough GIFs, cutouts and
+// collages never becomes a video.
+func (d *job) approve(ctx context.Context, times string) error {
+	for round := range 3 {
+		issues := messages(d.rehearse())
+		d.logf("plan check %d: %d problems\n%s", round+1, len(issues), strings.Join(issues, "\n"))
+		if len(issues) == 0 || round == 2 {
+			break
+		}
+		d.step("Improving the plan: %d things are not in the style yet", len(issues))
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), issues, false), Effort: "low"})
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			d.logf("plan: %v", err)
+			break
+		}
+		d.merge(b)
+	}
+	d.step("The plan: %s", d.summary())
+	return os.WriteFile(d.pr.Path("storyboard.md"), []byte(d.shotList()), 0o644)
+}
+
+// rehearse checks the plan as if every picture had been found.
+func (d *job) rehearse() []validate.Issue {
+	real, assets := d.pl, map[string]plan.Asset{}
+	sham := *d.pl
+	var lent []*need
+	for _, n := range d.needs {
+		if n.Asset != "" {
+			continue
+		}
+		n.Asset = "plan-" + n.Key
+		lent = append(lent, n)
+		a := plan.Asset{File: n.Key + ".jpg", Kind: "image"}
+		if n.clear() {
+			a.File = n.Key + ".png"
+		}
+		if n.gif() {
+			a.Source = "giphy"
+		}
+		assets[n.Asset] = a
+	}
+	sham.Assets = assets
+	d.pl = &sham
+	missing := d.assemble()
+	missing = append(missing, d.showNames()...)
+	issues := validate.Fireship(&sham)
+	d.pl = real
+	for _, n := range lent {
+		n.Asset = ""
+	}
+	for _, m := range missing {
+		issues = append(issues, validate.Issue{Level: validate.Error, Msg: m})
+	}
+	return issues
+}
+
+func (d *job) summary() string {
+	var shots, gifs, cuts, clips, logos, photos int
+	for _, b := range d.board.Beats {
+		shots += len(b.Visuals())
+	}
+	for _, n := range d.needs {
+		switch {
+		case n.gif():
+			gifs++
+		case n.How == "cutout":
+			cuts++
+		case n.How == "footage":
+			clips++
+		case n.How == "logo":
+			logos++
+		default:
+			photos++
+		}
+	}
+	return fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos)
+}
+
+// shotList is the plan for a person to read.
+func (d *job) shotList() string {
+	show := func(ref string) string {
+		for _, n := range d.needs {
+			if n.Key == strings.TrimPrefix(ref, "@") {
+				return n.How + ": " + n.Show
+			}
+		}
+		return ref
+	}
+	var s strings.Builder
+	fmt.Fprintf(&s, "# %s\n\n%s.\n\n| time | on screen | arrives on its word |\n|---|---|---|\n", d.board.Title, d.summary())
+	for _, b := range d.board.Beats {
+		fmt.Fprintf(&s, "| **%.1f** | **%s** | |\n", b.Start, strings.ReplaceAll(b.Text, "|", "/"))
+		vs := b.Visuals()
+		for i, v := range vs {
+			end := b.End - b.Start
+			if i+1 < len(vs) {
+				end = vs[i+1].At
+			}
+			what := v.Visual.Type
+			if v.Visual.Asset != "" {
+				what += ", " + show(v.Visual.Asset)
+			}
+			var on []string
+			for _, o := range b.Overlays {
+				if o.At >= v.At-0.05 && o.At < end-0.05 {
+					t := o.Text
+					if o.Asset != "" {
+						t = show(o.Asset)
+					}
+					on = append(on, fmt.Sprintf("%.1f %s", b.Start+o.At, t))
+				}
+			}
+			fmt.Fprintf(&s, "| %.1f | %s | %s |\n", b.Start+v.At, strings.ReplaceAll(what, "|", "/"), strings.ReplaceAll(strings.Join(on, "; "), "|", "/"))
+		}
+	}
+	return s.String()
+}
+
+// fill covers a shot that ended up with nothing on it: the picture before or
+// after it carries on. An empty stage or a written-out sentence never stays.
+func (d *job) fill() {
+	type at struct{ v *plan.Visual }
+	var all []at
+	var empty []bool
+	for i := range d.pl.Beats {
+		b := &d.pl.Beats[i]
+		vs := b.Visuals()
+		for j := range vs {
+			v := &b.Visual
+			if j > 0 {
+				v = &b.Shots[j-1].Visual
+			}
+			end := b.End - b.Start
+			if j+1 < len(vs) {
+				end = vs[j+1].At
+			}
+			bare := v.Type == "plain"
+			for _, o := range b.Overlays {
+				if o.Type == "image" && o.At >= vs[j].At-0.05 && o.At < end {
+					bare = false
+				}
+			}
+			all, empty = append(all, at{v}), append(empty, bare)
+		}
+	}
+	carries := func(i int) bool {
+		return i >= 0 && i < len(all) && !empty[i] && all[i].v.Asset != "" && all[i].v.Type != "logo"
+	}
+	for i := range all {
+		if !empty[i] {
+			continue
+		}
+		for k := 1; k < len(all); k++ {
+			from := -1
+			if carries(i - k) {
+				from = i - k
+			} else if carries(i + k) {
+				from = i + k
+			}
+			if from >= 0 {
+				v := *all[from].v
+				v.Transition, v.Zoom = "", "punch"
+				*all[i].v = v
+				break
+			}
+		}
+	}
+}

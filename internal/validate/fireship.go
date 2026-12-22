@@ -16,7 +16,7 @@ const (
 	fsChange = 1.7 // average seconds between any two changes on screen
 	fsStill  = 2.1 // longest time with nothing new on a still picture
 	fsReal   = 0.5 // share of shots that show something real
-	fsText   = 0.25
+	fsText   = 0.13
 	fsLogo   = 0.15
 	// Counted in the first 90 seconds of "Computers have 11 years left…".
 	fsCollage = 5.5  // longest collage on the plain stage
@@ -223,7 +223,7 @@ func Fireship(p *plan.Plan) []Issue {
 		add("", "only %d of %d shots show something real: at least half must be footage, photos, cutouts, memes or real headlines", real, len(shots))
 	}
 	if n >= 8 && float64(text)/n > fsText {
-		add("", "%d of %d shots are only words: at most a quarter", text, len(shots))
+		add("", "%d of %d shots are only words: at most 1 in 8", text, len(shots))
 	}
 	if n >= 8 && float64(logo)/n > fsLogo {
 		add("", "%d of %d shots are only a logo: at most 1 in 8", logo, len(shots))

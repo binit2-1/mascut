@@ -29,14 +29,16 @@ import (
 
 // Options say what to make.
 type Options struct {
-	Audio  string // any audio or video file with the narration
-	Dir    string // new project folder
-	Title  string // empty: the AI names it
-	Format string
-	Engine string // claude | codex
-	Resume bool   // carry on with a draft that was stopped in Dir
-	Looks  int    // how often to look at the finished frames and improve them
-	On     func(agent.Event)
+	Audio   string  // any audio or video file with the narration
+	Idea    string  // FromIdea: what the video is about, in the user's words
+	Seconds float64 // FromIdea: how long; 0 reads it from the idea, or 45
+	Dir     string  // new project folder
+	Title   string  // empty: the AI names it
+	Format  string
+	Engine  string // claude | codex
+	Resume  bool   // carry on with a draft that was stopped in Dir
+	Looks   int    // how often to look at the finished frames and improve them
+	On      func(agent.Event)
 }
 
 // Result is the finished draft.
@@ -49,6 +51,7 @@ type Result struct {
 
 type board struct {
 	Title string      `json:"title"`
+	Names []name      `json:"names,omitempty"`
 	Beats []plan.Beat `json:"beats"`
 	Media []*need     `json:"media"`
 }
@@ -75,6 +78,18 @@ type job struct {
 func (d *job) step(f string, a ...any) {
 	text := fmt.Sprintf(f, a...)
 	d.logf("== %s", text)
+	if d.pr != nil {
+		p := project.Drafting{Step: text}
+		d.placing.Lock()
+		for _, n := range d.needs {
+			p.Need++
+			if n.Asset != "" {
+				p.Have++
+			}
+		}
+		d.placing.Unlock()
+		project.SetDrafting(d.pr.Dir, &p)
+	}
 	d.o.On(agent.Event{Kind: "step", Text: text})
 }
 
@@ -113,6 +128,7 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 		return nil, err
 	}
 	d.work = work
+	defer project.SetDrafting(pr.Dir, nil)
 	defer func() {
 		if d.log != nil {
 			d.log.Close()
@@ -139,12 +155,16 @@ func FromAudio(ctx context.Context, o Options) (*Result, error) {
 		if err != nil {
 			return nil, fmt.Errorf("the storyboard failed: %w", err)
 		}
-		d.board = &board{Title: b.Title, Beats: pl.Beats}
+		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats}
 		d.merge(b)
+		if err := d.approve(ctx, times); err != nil {
+			return nil, err
+		}
 		if o.Title == "" && b.Title != "" {
 			pl.Title = b.Title
 		}
 	}
+	d.recut()
 	if err := d.collect(ctx); err != nil {
 		return nil, err
 	}
@@ -258,12 +278,15 @@ func (d *job) load() bool {
 		return false
 	}
 	d.board, d.needs = &b, b.Media
+	for _, n := range d.needs {
+		n.Lost = false // worth another try
+	}
 	d.step("Carrying on with the storyboard made before")
 	return true
 }
 
 func (d *job) keep() {
-	data, err := json.MarshalIndent(board{d.board.Title, d.board.Beats, d.needs}, "", " ")
+	data, err := json.MarshalIndent(board{d.board.Title, d.board.Names, d.board.Beats, d.needs}, "", " ")
 	if err == nil {
 		err = os.WriteFile(d.boardPath(), data, 0o644)
 	}
@@ -337,6 +360,11 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 	var bestBeats []plan.Beat
 	for round := range 4 {
 		missing := d.assemble()
+		missing = append(missing, d.showNames()...)
+		d.fill()
+		if err := d.arrange(ctx); err != nil {
+			return nil, err
+		}
 		d.lib.Resolve(d.pl) // the check counts GIFs and cutouts by their files
 		issues := append(validate.Fireship(d.pl), errorsOf(validate.Check(d.pl, validate.Defaults()))...)
 		if bestBeats == nil || len(issues)+len(missing) < len(best) {
@@ -452,7 +480,10 @@ func (d *job) assemble() []string {
 				if len(kept) > 0 {
 					continue // the shot before it stays on
 				}
-				s.Visual = plan.Visual{Type: "kinetic", Text: shout(b.Text), Font: "condensed"}
+				s.Visual = plan.Visual{Type: "plain"} // see fill
+			}
+			if len(kept) == 1 && kept[0].Visual.Type == "plain" && vs[0].Visual.Type != "plain" {
+				s.At, kept = 0, nil // it takes over from the shot whose picture is missing
 			}
 			kept = append(kept, s)
 		}
@@ -462,7 +493,7 @@ func (d *job) assemble() []string {
 			if o.At > length-0.35 || !resolve(&o.Asset, o.Type+" overlay") {
 				continue
 			}
-			o.At = d.snap(b, o.At) // on its word
+			o.At = d.onWord(b, o)
 			// An overlay belongs to the shot it was made for.
 			for i, s := range kept {
 				if end := length; o.At >= s.At-0.05 && (i+1 == len(kept) || o.At < kept[i+1].At-0.05) {
@@ -547,12 +578,6 @@ func clone(b plan.Beat) plan.Beat {
 	var c plan.Beat
 	_ = json.Unmarshal(data, &c)
 	return c
-}
-
-// shout is the last resort for a shot with no picture: its strongest words.
-func shout(text string) string {
-	words := strings.Fields(strings.ToUpper(strings.Trim(text, " .,!?")))
-	return strings.Join(words[:min(4, len(words))], " ") + "..."
 }
 
 func slugOf(s string) string {

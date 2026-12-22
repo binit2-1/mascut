@@ -24,6 +24,7 @@ type need struct {
 	How   string   `json:"how"` // photo | cutout | logo | footage | meme | sticker | moving | stock | page
 	Query string   `json:"query"`
 	Alts  []string `json:"alts,omitempty"`
+	Words string   `json:"words,omitempty"` // where a meme has words of its own: top | bottom
 	URL   string   `json:"url,omitempty"`
 
 	found []candidate
@@ -117,7 +118,9 @@ func (d *job) batch(ctx context.Context, needs []*need) {
 			have++
 		}
 	}
+	d.placing.Unlock() // step counts them too
 	d.step("%d of %d pictures are in the video", have, len(d.needs))
+	d.placing.Lock()
 	if len(d.board.Beats) > 0 {
 		d.assemble()
 		if err := d.save(); err != nil {
@@ -132,7 +135,7 @@ func (d *job) collect(ctx context.Context) error {
 	for range 3 { // the first search words, then the alternatives
 		var open []*need
 		for _, n := range d.needs {
-			if n.Asset == "" && !n.Lost {
+			if n.Asset == "" && !n.Lost && d.wanted(n) {
 				open = append(open, n)
 			}
 		}
@@ -154,6 +157,20 @@ func (d *job) collect(ctx context.Context) error {
 		n.Lost = n.Lost || n.Asset == ""
 	}
 	return ctx.Err()
+}
+
+// wanted reports whether the storyboard still uses a picture.
+func (d *job) wanted(n *need) bool {
+	data, _ := json.Marshal(d.board.Beats)
+	if strings.Contains(string(data), `"@`+n.Key+`"`) || n.How == "logo" {
+		return true
+	}
+	for _, nm := range d.board.Names {
+		if strings.TrimPrefix(nm.Media, "@") == n.Key {
+			return true
+		}
+	}
+	return false
 }
 
 var badKey = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -334,9 +351,10 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 		}
 		var r struct {
 			Picks map[string]struct {
-				Pick string  `json:"pick"`
-				At   float64 `json:"at"`
-				Why  string  `json:"why"`
+				Pick  string  `json:"pick"`
+				At    float64 `json:"at"`
+				Why   string  `json:"why"`
+				Words string  `json:"words"`
 			} `json:"picks"`
 		}
 		raw, _ := agent.JSON(answer)
@@ -358,7 +376,7 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 			d.logf("%s: picked %q at %.1f (%s)", n.Key, p.Pick, p.At, p.Why)
 			if len(p.Pick) == 1 {
 				if i := int(p.Pick[0]) - 'A'; i >= 0 && i < len(n.found) {
-					n.pick, n.at = &n.found[i], p.At
+					n.pick, n.at, n.Words = &n.found[i], p.At, p.Words
 				}
 			}
 		}
@@ -435,6 +453,28 @@ func (d *job) fetch(ctx context.Context, n *need) {
 			}
 		}
 		n.got = e.ID
+	}
+}
+
+// recut mends a draft made before cutouts were checked: a picture that was
+// wiped away is cut out again, or looked for again.
+func (d *job) recut() {
+	for _, n := range d.needs {
+		if n.Asset == "" || n.How != "cutout" && n.How != "moving" {
+			continue
+		}
+		e, ok := d.lib.Get(n.Asset)
+		if ok && assets.CleanCut(d.lib.Path(e)) == nil {
+			continue
+		}
+		again, err := d.lib.Cutout(n.Asset+"-photo", assets.AddOptions{ID: d.lib.MakeID(n.Asset)})
+		if err != nil {
+			d.logf("%s: %v", n.Key, err)
+			n.Asset = ""
+			continue
+		}
+		n.Asset = again.ID
+		d.logf("%s: cut out again", n.Key)
 	}
 }
 

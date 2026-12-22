@@ -90,3 +90,72 @@ func TestFirstCutStopsBeforeTheSceneChanges(t *testing.T) {
 		t.Fatalf("cut at %v, want just before 1", at)
 	}
 }
+
+func TestTextLandsOnTheWordItRepeats(t *testing.T) {
+	ws := say("from OpenAI but at a fraction of the cost for about two years a bad strategy", 0.3)
+	for text, want := range map[string]float64{"BUT": 0.6, "A FRACTION": 1.2, "2 YEARS": 3.3, "BAD STRATEGY": 4.2} {
+		if at, ok := spokenAt(ws, text, want+0.4); !ok || at < want-0.01 || at > want+0.01 {
+			t.Errorf("%s at %v %v, want %v", text, at, ok, want)
+		}
+	}
+	if _, ok := spokenAt(ws, "OH NO", 1); ok {
+		t.Error("a joke that is not spoken has no word")
+	}
+}
+
+func TestANamedCompanyIsOnScreenWhenItIsNamed(t *testing.T) {
+	d := &job{pl: &plan.Plan{}, words: say("until Deepseek dropped a model and everybody lost it", 0.5),
+		needs: []*need{{Key: "dslogo", How: "logo", Query: "deepseek", Asset: "x-ds"}, {Key: "city", How: "photo", Asset: "x-city"}},
+		board: &board{Beats: []plan.Beat{{ID: "b01", Start: 0, End: 5, Visual: plan.Visual{Type: "image", Asset: "@city"}}}}}
+	d.assemble()
+	if miss := d.showNames(); len(miss) != 0 {
+		t.Fatal(miss)
+	}
+	o := d.pl.Beats[0].Overlays
+	if len(o) != 1 || o[0].Asset != "x-ds" || o[0].At != 0.5 {
+		t.Fatalf("overlays %+v", o)
+	}
+	if d.showNames(); len(d.pl.Beats[0].Overlays) != 1 {
+		t.Fatal("it is on screen already")
+	}
+	d.needs[0].Asset = ""
+	d.assemble()
+	if miss := d.showNames(); len(miss) != 1 || !strings.Contains(miss[0], "never shown") {
+		t.Fatalf("missing %q", miss)
+	}
+}
+
+func TestSettleFindsAFreePlace(t *testing.T) {
+	card := item{rect{25, 35, 50, 30}, "card"}
+	word := item{rect{40, 45, 20, 8}, "text"}
+	got, k, ok := settle(word, []item{card})
+	if !ok || k != 1 || clash(got, []item{card}) != 0 {
+		t.Fatalf("%+v %v %v", got, k, ok)
+	}
+	if _, _, ok := settle(word, []item{{rect{0, 0, 100, 100}, "text"}}); ok {
+		t.Fatal("there is no room")
+	}
+}
+
+func TestNoShotStaysEmptyOrBecomesASentence(t *testing.T) {
+	d := &job{pl: &plan.Plan{}, words: say("one two three four five six", 0.5),
+		needs: []*need{{Key: "a", How: "photo", Asset: "x-a"}, {Key: "gone", Lost: true}},
+		board: &board{Beats: []plan.Beat{
+			{ID: "b01", Text: "one two", Start: 0, End: 2, Visual: plan.Visual{Type: "image", Asset: "@gone"}},
+			{ID: "b02", Text: "three", Start: 2, End: 3, Visual: plan.Visual{Type: "image", Asset: "@a"}}}}}
+	if len(d.assemble()) != 1 {
+		t.Fatal("the missing picture must be reported")
+	}
+	d.fill()
+	if v := d.pl.Beats[0].Visual; v.Asset != "x-a" || v.Text != "" {
+		t.Fatalf("filled with %+v", v)
+	}
+}
+
+func TestIdeaSeconds(t *testing.T) {
+	for idea, want := range map[string]float64{"create a video on golang in 30 sec": 30, "a 2 minute video about Rust": 120, "why is CSS": 45, "90s on Docker": 90} {
+		if got := IdeaSeconds(idea); got != want {
+			t.Errorf("%q: %v, want %v", idea, got, want)
+		}
+	}
+}

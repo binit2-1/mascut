@@ -5,16 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/wrenlyte/mascut"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/transcript"
 	"github.com/wrenlyte/mascut/internal/validate"
 )
-
-func doc(name string) string {
-	b, _ := mascut.Files.ReadFile("templates/skill/references/" + name)
-	return string(b)
-}
 
 const mediaHelp = `"media" lists every picture you need. Mascut fetches them. In a beat, refer to one as "@key".
 {"key":"jensen","show":"Jensen Huang on stage in his leather jacket","how":"photo","query":"Jensen Huang","alts":["Jensen Huang keynote","Jensen Huang GTC"]}
@@ -35,7 +30,8 @@ const boardRules = `Rules for the first draft. A program checks them and rejects
 - Something changes every 1 to 1.5 seconds: a sticker, pointer, arrow, name tag, punch zoom, or cut. A still picture may never go 2 seconds without one.
 - The first shot is at most 2 seconds.
 - The picture shows what the words say at that moment: a named person is their real photo or footage, a named product is its logo or the real thing.
-- At least half of all shots show something real. Text-only shots at most a quarter, never two in a row. Logo shots at most 1 in 8.
+- At least half of all shots show something real. Text-only shots (kinetic, keyword, title) at most 1 in 8, never two in a row. A sentence of the narration is never written on the screen. Logo shots at most 1 in 8.
+- Every company, product, model and person the narration names is on screen when it is said: its logo, its photo or the thing itself. List them all in "names".
 - Never the same picture in two shots in a row, never three shots of the same type in a row.
 - Transition effects on about 1 cut in 5 (glitch, bulge, wipe, smear, flash).
 - Over 40 seconds: exactly one diagram, 5 to 12 seconds, for the "how it works" part, with a new item or arrow every second.
@@ -46,7 +42,7 @@ const boardRules = `Rules for the first draft. A program checks them and rejects
 - Use at least five different recipes from the collage guide in a minute. Choose memes with the meme guide.
 - "at" of every overlay is the start of the word it belongs to, copied from the word list. Never earlier than the word.
 - The words that matter are on screen, big: names, numbers, the punchline. Two to four words, never the whole sentence.
-- Stickers: 1 to 4 words, funny or a hard fact from the narration, never a repeat of the sentence. Keep them off faces and inside x 12-88, y 10-85. Name tags sit bottom left, so keep that corner free.
+- Stickers: 1 to 4 words, funny or a hard fact from the narration, never a repeat of the sentence and never on top of words a GIF or card already has. Keep them off faces, off other pieces, and inside x 12-88, y 10-85. Name tags sit bottom left, so keep that corner free.
 - No sound effects. No captions. Never use Fireship's name, logo or title card. Nothing sexual or degrading about a real person, even if the narration jokes about it: illustrate another part of the sentence.`
 
 // words lists a beat's words with their time inside the beat.
@@ -69,7 +65,8 @@ func storyboardPrompt(o Options, spec plan.FormatSpec, times string) string {
 	if o.Engine == "claude" {
 		web = "You can search the web. Do it first, a few times: learn the story, the right spelling of every name, and find one or two real headlines with their links.\n"
 	}
-	return fmt.Sprintf(`You are the editor of a fast, funny tech explainer. Turn this narration into a storyboard.
+	return fmt.Sprintf(`%s
+You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, GIF, meme, cutout and joke. Nothing is downloaded or drawn before it is approved.
 %s
 The narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.
 <narration>
@@ -84,18 +81,14 @@ How the shots and overlays are written:
 <schema>
 %s
 </schema>
-<craft>
-%s
-
-%s
-
-%s
-</craft>
 
 Answer with only one JSON object:
-{"title":"short video title","beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
-Include every beat, in order.`, web, times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, doc("plan-schema.md"), doc("shots.md"), doc("collage.md"), doc("memes.md"))
+{"title":"short video title","names":[{"say":"DeepSeek","media":"deepseeklogo"}],"beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
+"names" has every company, product, model and person the narration names, spelled as in the word list, with the "media" key that shows it (a "logo" for companies and products, a "photo" or "cutout" for people).
+Include every beat, in order.`, skill.Guide(o.Dir, "shots", "collage", "memes", "motion"), web, times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, schema(o.Dir))
 }
+
+func schema(dir string) string { return skill.Guide(dir, "plan-schema") }
 
 func judgePrompt(needs []*need) string {
 	var b strings.Builder
@@ -114,8 +107,9 @@ func judgePrompt(needs []*need) string {
 	}
 	return fmt.Sprintf(`Each image shows choices for one picture in a video. Pick the best choice for each, or reject all of them.
 %s
-Reject ("pick":"") when none clearly shows what is wanted: wrong person or product, a different meaning, unreadable, mostly text, a big watermark, or a shot made by the YouTube channel Fireship. For a photo of a person, trust the file name for who it is, and prefer a clear, large face. For a cutout, prefer one subject, whole and clearly apart from its background. For footage, avoid title cards, black frames, subtitles and presenters talking to the camera, unless that person is the one wanted.
-Answer with only JSON: {"picks":{"<key>":{"pick":"A","at":0,"why":"few words"}}}`, b.String())
+Reject ("pick":"") when none clearly shows what is wanted: wrong person or product, a different meaning, unreadable, mostly text, a big watermark, or a shot made by the YouTube channel Fireship. For a photo of a person, trust the file name for who it is, and prefer a clear, large face. For a cutout, only one whole subject that stands clearly apart from its background: never a landscape, a crowd or a building with something small in it. For footage, avoid title cards, black frames, subtitles and presenters talking to the camera, unless that person is the one wanted.
+If the choice you pick has words written in it, say where: "words":"bottom" or "words":"top". Otherwise leave it empty.
+Answer with only JSON: {"picks":{"<key>":{"pick":"A","at":0,"words":"","why":"few words"}}}`, b.String())
 }
 
 func revisePrompt(o Options, b *board, times, media string, issues []string, look bool) string {
@@ -129,7 +123,8 @@ Fix: a picture that does not fit the words, a wrong person or product, text cove
 	if len(issues) > 0 {
 		list = "Problems:\n- " + strings.Join(issues, "\n- ") + "\n"
 	}
-	return fmt.Sprintf(`You are the editor of a fast, funny tech explainer. %s
+	return fmt.Sprintf(`%s
+You are the editor. %s
 %s
 Words with their time in each beat ("at" is seconds from the start of the beat):
 %s
@@ -146,9 +141,8 @@ How shots and overlays are written:
 <schema>
 %s
 </schema>
-%s
 
-Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, task, list, times, boardRules, media, mediaHelp, cur, doc("plan-schema.md"), doc("collage.md")+"\n"+doc("memes.md"))
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, "collage", "memes"), task, list, times, boardRules, media, mediaHelp, cur, schema(o.Dir))
 }
 
 func messages(is []validate.Issue) []string {
