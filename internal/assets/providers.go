@@ -20,6 +20,8 @@ type Result struct {
 	Title       string
 	Kind        string // image | gif | video
 	DownloadURL string
+	Size        int64  // bytes, when the provider says
+	ThumbURL    string // a smaller copy for choosing between results
 	PageURL     string
 	Author      string
 	License     string
@@ -105,7 +107,7 @@ func (c *client) getJSON(path string, q url.Values, header map[string]string, v 
 	for k, val := range header {
 		req.Header.Set(k, val)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := polite(c.http, req)
 	if err != nil {
 		return err
 	}
@@ -171,8 +173,10 @@ type wmResponse struct {
 			Title     string
 			ImageInfo []struct {
 				URL            string `json:"url"`
+				ThumbURL       string `json:"thumburl"`
 				DescriptionURL string `json:"descriptionurl"`
 				Mime           string `json:"mime"`
+				Size           int64  `json:"size"`
 				ExtMetadata    map[string]struct {
 					Value string `json:"value"`
 				} `json:"extmetadata"`
@@ -197,15 +201,18 @@ func (w wmResponse) results() ([]Result, error) {
 		if !strings.HasPrefix(ii.Mime, "image/") && !strings.HasPrefix(ii.Mime, "video/") {
 			continue // PDFs, audio, office files: not usable as visuals
 		}
-		kind := "image"
+		kind, file := "image", ii.URL
+		if ii.ThumbURL != "" && ii.Mime != "image/gif" && ii.Mime != "image/svg+xml" && strings.HasPrefix(ii.Mime, "image/") {
+			file = ii.ThumbURL // originals can be 100 MP scans or TIFFs no browser shows
+		}
 		switch {
 		case ii.Mime == "image/gif":
 			kind = "gif"
 		case strings.HasPrefix(ii.Mime, "video/"):
 			kind = "video"
 		}
-		out = append(out, Result{Provider: "wikimedia", ID: p.Title, Title: strings.TrimPrefix(p.Title, "File:"),
-			Kind: kind, DownloadURL: ii.URL, PageURL: ii.DescriptionURL,
+		out = append(out, Result{Provider: "wikimedia", Size: ii.Size, ID: p.Title, Title: strings.TrimPrefix(p.Title, "File:"),
+			Kind: kind, DownloadURL: file, PageURL: ii.DescriptionURL,
 			Author:  strings.TrimSpace(tags.ReplaceAllString(ii.ExtMetadata["Artist"].Value, "")),
 			License: ii.ExtMetadata["LicenseShortName"].Value})
 	}
@@ -214,7 +221,7 @@ func (w wmResponse) results() ([]Result, error) {
 
 func wikimediaParams() url.Values {
 	return url.Values{"action": {"query"}, "format": {"json"}, "prop": {"imageinfo"},
-		"iiprop": {"url|mime|extmetadata"}, "iiextmetadatafilter": {"LicenseShortName|Artist"}}
+		"iiprop": {"url|mime|size|extmetadata"}, "iiurlwidth": {"1920"}, "iiextmetadatafilter": {"LicenseShortName|Artist"}}
 }
 
 func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
@@ -223,11 +230,19 @@ func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
 	v.Set("gsrsearch", q)
 	v.Set("gsrnamespace", "6")
 	v.Set("gsrlimit", fmt.Sprint(n))
-	var r wmResponse
-	if err := c.getJSON("/w/api.php", v, nil, &r); err != nil {
-		return nil, err
+	if kind == "video" {
+		v.Set("gsrsearch", q+" filetype:video")
 	}
-	return r.results()
+	for try := 1; ; try++ {
+		var r wmResponse
+		if err := c.getJSON("/w/api.php", v, nil, &r); err != nil {
+			return nil, err
+		}
+		if r.Error == nil || try == 4 || !strings.Contains(r.Error.Info, "busy") {
+			return r.results()
+		}
+		time.Sleep(time.Duration(3*try) * time.Second)
+	}
 }
 
 func wikimediaGet(c *client, id string) (Result, error) {
@@ -398,7 +413,7 @@ type usPhoto struct {
 
 func (p usPhoto) result() Result {
 	return Result{Provider: "unsplash", ID: p.ID, Title: p.AltDescription, Kind: "image",
-		DownloadURL: p.URLs.Full, PageURL: p.Links.HTML, Author: p.User.Name + " on Unsplash",
+		DownloadURL: p.URLs.Full, ThumbURL: p.URLs.Regular, PageURL: p.Links.HTML, Author: p.User.Name + " on Unsplash",
 		License: "Unsplash License", trackURL: p.Links.DownloadLocation}
 }
 

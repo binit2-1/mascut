@@ -1,6 +1,7 @@
 import { ArrowLeft, FilmSlate } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import CreateDialog from "./components/CreateDialog";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { applyTheme } from "./lib/theme";
 import EditorView from "./views/EditorView";
@@ -22,6 +23,7 @@ export default function App() {
   const [settings, setSettings] = useState<gui.Settings | null>(null);
   const [project, setProject] = useState<gui.ProjectInfo | null>(null);
   const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
 
   // Load themes, sizes and settings once; apply the app theme; reopen the last project.
   useEffect(() => {
@@ -68,9 +70,23 @@ export default function App() {
     Api.Settings().then(setSettings);
   };
 
+  const fromAudio = useCallback(() => setCreating(true), []);
+  const dialog = (
+    <CreateDialog
+      open={creating}
+      formats={formats}
+      onClose={() => setCreating(false)}
+      onCreated={(p) => {
+        setCreating(false);
+        open(p);
+      }}
+    />
+  );
+
   if (tab === "projects") {
     return (
       <div className="shell shell-home">
+        {dialog}
         {error && <p className="notice error">{error}</p>}
         {settings && (
           <ProjectsView
@@ -80,6 +96,7 @@ export default function App() {
             onSettings={setSettings}
             onOpen={open}
             onNavigate={setTab}
+            onFromAudio={fromAudio}
           />
         )}
       </div>
@@ -90,6 +107,7 @@ export default function App() {
   if (tab === "editor") {
     return (
       <div className="shell shell-editor">
+        {dialog}
         <main className="main main-full">
           {error && <p className="notice error">{error}</p>}
           <EditorView
@@ -98,6 +116,7 @@ export default function App() {
             formats={formats}
             onChanged={reload}
             onBack={() => setTab("projects")}
+            onFromAudio={fromAudio}
           />
         </main>
       </div>

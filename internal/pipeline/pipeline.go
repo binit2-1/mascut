@@ -11,6 +11,7 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/align"
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/audio"
 	"github.com/wrenlyte/mascut/internal/compile"
 	"github.com/wrenlyte/mascut/internal/compile/hyperframes"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -50,6 +51,20 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 		}
 	}
 	return nil
+}
+
+// ImportNarration turns any audio or video file into clean narration at the
+// usual loudness.
+func ImportNarration(file, out string) error {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	tmp := out + ".import.wav"
+	defer os.Remove(tmp)
+	if err := run.FFmpeg("-i", file, "-vn", "-ac", "1", "-ar", "48000", tmp); err != nil {
+		return fmt.Errorf("could not read %s: %w", filepath.Base(file), err)
+	}
+	return audio.Process(tmp, out, audio.Defaults())
 }
 
 // Words returns caption words: the script's spelling with Whisper's timing.

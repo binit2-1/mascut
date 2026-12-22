@@ -59,12 +59,13 @@ const PANELS = [
 
 type Props = {
   onBack: () => void;
+  onFromAudio: () => void;
   project: gui.ProjectInfo | null;
   formats: plan.FormatSpec[];
   onChanged: () => void;
 };
 
-export default function EditorView({ project, formats, onChanged, onBack }: Props) {
+export default function EditorView({ project, formats, onChanged, onBack, onFromAudio }: Props) {
   const ed = useEditor(project?.dir ?? null);
   const [playhead] = useState(() => new Playhead());
   const [playing, setPlaying] = useState(false);
@@ -519,6 +520,7 @@ export default function EditorView({ project, formats, onChanged, onBack }: Prop
                   revision={revision ?? ""}
                   onSaved={accept}
                   onSeek={seek}
+                  onFromAudio={onFromAudio}
                 />
               </TabsContent>
             </Tabs>

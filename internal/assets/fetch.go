@@ -170,7 +170,7 @@ func download(rawURL, dst string) error {
 		return err
 	}
 	req.Header.Set("User-Agent", userAgent)
-	resp, err := (&http.Client{Timeout: 5 * time.Minute}).Do(req)
+	resp, err := polite(&http.Client{Timeout: 5 * time.Minute}, req)
 	if err != nil {
 		return err
 	}

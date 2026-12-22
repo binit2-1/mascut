@@ -42,6 +42,10 @@ export function ClearSaveFolder() {
   return window['go']['main']['App']['ClearSaveFolder']();
 }
 
+export function CreateFromAudio(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateFromAudio'](arg1, arg2, arg3);
+}
+
 export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
@@ -88,6 +92,10 @@ export function MediaBase() {
 
 export function OpenProject(arg1) {
   return window['go']['main']['App']['OpenProject'](arg1);
+}
+
+export function PickAudio() {
+  return window['go']['main']['App']['PickAudio']();
 }
 
 export function PickFont(arg1, arg2, arg3) {

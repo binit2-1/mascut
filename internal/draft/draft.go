@@ -1,0 +1,554 @@
+// Package draft makes a first video from nothing but a recording: it writes
+// down the words, plans a shot for them, finds real pictures, and checks the
+// result against the Fireship style until it passes.
+//
+// The AI only plans and judges. Mascut itself searches, downloads and edits.
+package draft
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/pipeline"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/run"
+	"github.com/wrenlyte/mascut/internal/transcript"
+	"github.com/wrenlyte/mascut/internal/validate"
+)
+
+// Options say what to make.
+type Options struct {
+	Audio  string // any audio or video file with the narration
+	Dir    string // new project folder
+	Title  string // empty: the AI names it
+	Format string
+	Engine string // claude | codex
+	Resume bool   // carry on with a draft that was stopped in Dir
+	Looks  int    // how often to look at the finished frames and improve them
+	On     func(agent.Event)
+}
+
+// Result is the finished draft.
+type Result struct {
+	Dir    string
+	Title  string
+	Pace   validate.Pace
+	Issues []validate.Issue // what the strict check still finds; empty is a pass
+}
+
+type board struct {
+	Title string      `json:"title"`
+	Beats []plan.Beat `json:"beats"`
+	Media []*need     `json:"media"`
+}
+
+type job struct {
+	o         Options
+	pr        *project.Project
+	lib       *assets.Library
+	pl        *plan.Plan
+	words     []transcript.Word
+	board     *board
+	needs     []*need
+	slug      string
+	work      string
+	videos    sync.Map // online videos already looked at
+	noYouTube atomic.Bool
+	cut       sync.Mutex
+	pages     *sync.Mutex
+	log       *os.File
+	logMu     sync.Mutex
+}
+
+func (d *job) step(f string, a ...any) {
+	text := fmt.Sprintf(f, a...)
+	d.logf("== %s", text)
+	d.o.On(agent.Event{Kind: "step", Text: text})
+}
+
+// FromAudio makes the project and its first draft.
+func FromAudio(ctx context.Context, o Options) (*Result, error) {
+	if o.On == nil {
+		o.On = func(agent.Event) {}
+	}
+	spec, err := plan.LookupFormat(o.Format)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := assets.Open(assets.DefaultDir())
+	if err != nil {
+		return nil, err
+	}
+	d := &job{o: o, lib: lib, pages: &sync.Mutex{}}
+	if o.Resume {
+		if d.pr, err = project.Open(o.Dir); err == nil {
+			d.pl, err = d.pr.Plan()
+		}
+	} else {
+		err = d.create()
+	}
+	if err != nil {
+		return nil, err
+	}
+	pr, pl := d.pr, d.pl
+	d.slug = slugOf(pl.Title)
+	work, err := os.MkdirTemp("", "mascut-draft-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(work)
+	if err := os.MkdirAll(pr.Path(".mascut"), 0o755); err != nil {
+		return nil, err
+	}
+	d.work = work
+	defer func() {
+		if d.log != nil {
+			d.log.Close()
+		}
+	}()
+
+	if !o.Resume {
+		if err := d.listen(); err != nil {
+			return nil, err
+		}
+	}
+	if d.words, err = transcript.Load(pr.Abs(pl.Audio.Transcript)); err != nil {
+		return nil, err
+	}
+	total := pl.Duration()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	times := wordTimes(pl.Beats, d.words)
+	if !d.load() {
+		d.step("Planning the shots for %d sentences, %.0f seconds", len(pl.Beats), total)
+		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(o, spec, times), Web: true, Effort: "medium"})
+		if err != nil {
+			return nil, fmt.Errorf("the storyboard failed: %w", err)
+		}
+		d.board = &board{Title: b.Title, Beats: pl.Beats}
+		d.merge(b)
+		if o.Title == "" && b.Title != "" {
+			pl.Title = b.Title
+		}
+	}
+	if err := d.collect(ctx); err != nil {
+		return nil, err
+	}
+	issues, err := d.pass(ctx, times)
+	if err != nil {
+		return nil, err
+	}
+	for i := range o.Looks {
+		d.step("Watching the draft, round %d", i+1)
+		images, err := d.frames(ctx)
+		if err != nil {
+			return nil, err
+		}
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(o, d.board, times, d.inventory(), nil, true), Images: images, Effort: "medium"})
+		if err != nil {
+			d.logf("look: %v", err)
+			break // the draft is good enough to open
+		}
+		if len(b.Beats) == 0 {
+			d.step("Nothing left to improve")
+			break
+		}
+		// Keep the round only if it still passes the check.
+		oldBoard, oldNeeds, oldPlan := *d.board, d.needs, d.pl.Beats
+		oldBoard.Beats = append([]plan.Beat{}, d.board.Beats...)
+		d.step("Improving %d sentences", len(b.Beats))
+		d.merge(b)
+		if err := d.collect(ctx); err != nil {
+			return nil, err
+		}
+		next, err := d.pass(ctx, times)
+		if err != nil {
+			return nil, err
+		}
+		if len(next) > len(issues) {
+			d.logf("round %d made it worse (%d > %d issues): undone", i+1, len(next), len(issues))
+			d.board, d.needs, d.pl.Beats = &oldBoard, oldNeeds, oldPlan
+			if err := d.save(); err != nil {
+				return nil, err
+			}
+			break
+		}
+		issues = next
+	}
+	pace := validate.PaceOf(d.pl)
+	if len(issues) == 0 {
+		d.step("Passed the Fireship check: %d shots, a cut every %.1fs", pace.Shots, pace.Cut)
+	} else {
+		d.step("Draft ready, with %d things to check by hand", len(issues))
+	}
+	return &Result{Dir: pr.Dir, Title: d.pl.Title, Pace: pace, Issues: issues}, nil
+}
+
+// create makes the project folder.
+func (d *job) create() error {
+	if _, err := os.Stat(d.o.Audio); err != nil {
+		return fmt.Errorf("no such audio file: %s", d.o.Audio)
+	}
+	name := d.o.Title
+	if name == "" {
+		name = strings.TrimSuffix(filepath.Base(d.o.Audio), filepath.Ext(d.o.Audio))
+	}
+	var err error
+	if d.pr, d.pl, err = project.Create(d.o.Dir, name, d.o.Format, ""); err != nil {
+		return err
+	}
+	return os.MkdirAll(d.pr.Path(".mascut"), 0o755)
+}
+
+// listen cleans the voice, writes down its words and cuts them into beats.
+func (d *job) listen() error {
+	d.step("Cleaning up the voice")
+	a := &d.pl.Audio
+	a.Narration, a.Transcript = "audio/narration.wav", "audio/transcript.json"
+	if err := pipeline.ImportNarration(d.o.Audio, d.pr.Abs(a.Narration)); err != nil {
+		return err
+	}
+	d.step("Writing down every word")
+	if err := pipeline.Transcribe(d.pr, d.pl, ""); err != nil {
+		return err
+	}
+	words, err := transcript.Load(d.pr.Abs(a.Transcript))
+	if err != nil {
+		return err
+	}
+	total, err := run.Duration(d.pr.Abs(a.Narration))
+	if err != nil {
+		return err
+	}
+	if d.pl.Beats = Beats(words, round(total)); len(d.pl.Beats) == 0 {
+		return errors.New("no speech was found in this file")
+	}
+	return d.pr.Save(d.pl) // from here on the project is usable
+}
+
+// The storyboard is kept in the project, so a stopped draft can carry on.
+func (d *job) boardPath() string { return d.pr.Path(".mascut", "storyboard.json") }
+
+func (d *job) load() bool {
+	data, err := os.ReadFile(d.boardPath())
+	if err != nil || !d.o.Resume {
+		return false
+	}
+	var b board
+	if json.Unmarshal(data, &b) != nil || len(b.Beats) == 0 {
+		return false
+	}
+	d.board, d.needs = &b, b.Media
+	d.step("Carrying on with the storyboard made before")
+	return true
+}
+
+func (d *job) keep() {
+	data, err := json.MarshalIndent(board{d.board.Title, d.board.Beats, d.needs}, "", " ")
+	if err == nil {
+		err = os.WriteFile(d.boardPath(), data, 0o644)
+	}
+	if err != nil {
+		d.logf("keep the storyboard: %v", err)
+	}
+}
+
+// ask sends a storyboard question and reads the answer, once more if the
+// JSON is broken.
+func (d *job) ask(ctx context.Context, r agent.Request) (*board, error) {
+	r.Engine = d.o.Engine
+	var last error
+	for range 2 {
+		answer, err := agent.Ask(ctx, r, func(e agent.Event) {
+			if e.Kind != "text" {
+				d.o.On(e)
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+		raw, _ := agent.JSON(answer)
+		var b board
+		if last = json.Unmarshal([]byte(raw), &b); last == nil {
+			return &b, nil
+		}
+		d.logf("unreadable answer: %v\n%s", last, answer)
+		r.Prompt += fmt.Sprintf("\n\nYour last answer was not valid JSON (%v). Send the whole JSON object again.", last)
+	}
+	return nil, last
+}
+
+// merge takes over changed beats and new pictures. Times stay ours.
+func (d *job) merge(b *board) {
+	for _, nb := range b.Beats {
+		for i := range d.board.Beats {
+			old := &d.board.Beats[i]
+			if old.ID != nb.ID || nb.Visual.Type == "" {
+				continue
+			}
+			nb.Start, nb.End = old.Start, old.End
+			if strings.TrimSpace(nb.Text) == "" {
+				nb.Text = old.Text
+			}
+			*old = nb
+		}
+	}
+	for _, n := range b.Media {
+		n.Key = strings.TrimPrefix(n.Key, "@")
+		known := false
+		for i, o := range d.needs {
+			if o.Key == n.Key {
+				known = true
+				if o.Lost { // asked for again, with other words
+					d.needs[i] = n
+				}
+			}
+		}
+		if !known && n.Key != "" {
+			d.needs = append(d.needs, n)
+		}
+	}
+	d.keep()
+}
+
+// pass turns the storyboard into the plan and has it corrected until the
+// strict check is happy, at most three times.
+func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) {
+	var best []validate.Issue
+	var bestBeats []plan.Beat
+	for round := range 4 {
+		missing := d.assemble()
+		issues := append(validate.Fireship(d.pl), errorsOf(validate.Check(d.pl, validate.Defaults()))...)
+		if bestBeats == nil || len(issues)+len(missing) < len(best) {
+			best, bestBeats = issues, append([]plan.Beat{}, d.pl.Beats...)
+		}
+		if err := d.save(); err != nil {
+			return nil, err
+		}
+		list := append(missing, messages(issues)...)
+		d.logf("check %d: %d problems\n%s", round+1, len(list), strings.Join(list, "\n"))
+		if len(list) == 0 {
+			return nil, nil
+		}
+		if round == 3 {
+			break
+		}
+		d.step("Fixing %d problems the style check found", len(list))
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), list, false), Effort: "low"})
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			d.logf("fix: %v", err)
+			break
+		}
+		d.merge(b)
+		if err := d.collect(ctx); err != nil {
+			return nil, err
+		}
+	}
+	d.pl.Beats = bestBeats
+	return best, d.save()
+}
+
+func errorsOf(is []validate.Issue) []validate.Issue {
+	var out []validate.Issue
+	for _, i := range is {
+		if i.Level == validate.Error {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (d *job) save() error {
+	d.keep()
+	d.lib.Resolve(d.pl)
+	var script []string
+	for _, b := range d.pl.Beats {
+		script = append(script, b.Text)
+	}
+	if err := os.WriteFile(d.pr.ScriptPath(), []byte(strings.Join(script, "\n")+"\n"), 0o644); err != nil {
+		return err
+	}
+	return d.pr.Save(d.pl)
+}
+
+// assemble writes the storyboard into the plan with real asset ids, and
+// tidies what an AI typically gets slightly wrong. It returns what is missing.
+func (d *job) assemble() []string {
+	ids := map[string]*need{}
+	for _, n := range d.needs {
+		ids[n.Key] = n
+	}
+	var missing []string
+	d.pl.Beats = nil
+	for _, src := range d.board.Beats {
+		b := clone(src)
+		length := b.End - b.Start
+		resolve := func(ref *string, what string) bool {
+			if *ref == "" {
+				return true
+			}
+			key := strings.TrimPrefix(*ref, "@")
+			if n := ids[key]; n != nil && n.Asset != "" {
+				*ref = n.Asset
+				return true
+			}
+			missing = append(missing, fmt.Sprintf("%s: the picture @%s for the %s could not be found: use another picture or another idea", b.ID, key, what))
+			*ref = ""
+			return false
+		}
+		fix := func(v *plan.Visual) bool {
+			ok := resolve(&v.Asset, v.Type+" shot") && resolve(&v.Vs, "logo")
+			resolve(&v.Bg, "background")
+			for i := range v.Cards {
+				resolve(&v.Cards[i].Avatar, "avatar")
+			}
+			if n := d.byAsset(v.Asset); n != nil {
+				switch {
+				case n.How == "footage" || n.How == "meme":
+					if v.Type == "image" || v.Type == "footage" && n.How == "meme" {
+						v.Type = "clip"
+					}
+					b.Commentary = true
+					v.Trim = nil // the clip was cut to fit when it was fetched
+				case v.Type == "footage" || v.Type == "clip":
+					v.Type = "image"
+				case v.Type == "image" && n.How == "cutout":
+					v.Type = "cutout"
+				}
+			}
+			return ok
+		}
+		vs := b.Visuals()
+		var kept []plan.Shot
+		for _, s := range vs {
+			s.At = d.snap(b, s.At)
+			if s.At >= length-0.3 || len(kept) > 0 && s.At < kept[len(kept)-1].At+0.3 {
+				continue
+			}
+			if !fix(&s.Visual) {
+				if len(kept) > 0 {
+					continue // the shot before it stays on
+				}
+				s.Visual = plan.Visual{Type: "kinetic", Text: shout(b.Text), Font: "condensed"}
+			}
+			kept = append(kept, s)
+		}
+		b.Visual, b.Shots = kept[0].Visual, kept[1:]
+		var overlays []plan.Overlay
+		for _, o := range b.Overlays {
+			if o.At > length-0.35 || !resolve(&o.Asset, o.Type+" overlay") {
+				continue
+			}
+			o.At = max(0, o.At)
+			// An overlay belongs to the shot it was made for.
+			for i, s := range kept {
+				if end := length; o.At >= s.At-0.05 && (i+1 == len(kept) || o.At < kept[i+1].At-0.05) {
+					if i+1 < len(kept) {
+						end = kept[i+1].At
+					}
+					if o.Dur == 0 || o.At+o.Dur > end {
+						o.Dur = round(max(0.4, end-o.At))
+					}
+				}
+			}
+			overlays = append(overlays, o)
+		}
+		b.Overlays = overlays
+		d.pl.Beats = append(d.pl.Beats, b)
+	}
+	return missing
+}
+
+func (d *job) byAsset(id string) *need {
+	for _, n := range d.needs {
+		if id != "" && n.Asset == id {
+			return n
+		}
+	}
+	return nil
+}
+
+// snap moves a cut onto the word it was meant for.
+func (d *job) snap(b plan.Beat, at float64) float64 {
+	if at <= 0 {
+		return 0
+	}
+	best, dist := at, 0.2
+	for _, w := range d.words {
+		if t := w.Start - b.Start; math.Abs(t-at) < dist {
+			best, dist = t, math.Abs(t-at)
+		}
+	}
+	return round(max(0, best))
+}
+
+// frames renders one frame per shot and tiles them for the AI.
+func (d *job) frames(ctx context.Context) ([]string, error) {
+	var ts []float64
+	var outs, labels []string
+	for _, b := range d.pl.Beats {
+		vs := b.Visuals()
+		for i, s := range vs {
+			end := b.End - b.Start
+			if i+1 < len(vs) {
+				end = vs[i+1].At
+			}
+			// Late in the shot, when its stickers have arrived.
+			t := b.Start + s.At + (end-s.At)*0.8
+			ts = append(ts, t)
+			outs = append(outs, filepath.Join(d.work, fmt.Sprintf("frame-%03d.png", len(ts))))
+			labels = append(labels, fmt.Sprintf("%s +%.1fs", b.ID, s.At))
+		}
+	}
+	if err := pipeline.StillsContext(ctx, d.pr, d.pl, ts, outs); err != nil {
+		return nil, fmt.Errorf("draw the draft: %w", err)
+	}
+	var sheets []string
+	for i := 0; i < len(outs); i += 9 {
+		to := min(i+9, len(outs))
+		png := filepath.Join(d.work, fmt.Sprintf("draft-%d.png", i/9+1))
+		if err := pipeline.Sheet(outs[i:to], labels[i:to], 3, png); err != nil {
+			return nil, err
+		}
+		jpg := strings.TrimSuffix(png, ".png") + ".jpg"
+		if err := run.FFmpeg("-i", png, "-q:v", "4", jpg); err != nil {
+			return nil, err
+		}
+		sheets = append(sheets, jpg)
+	}
+	return sheets, nil
+}
+
+func clone(b plan.Beat) plan.Beat {
+	data, _ := json.Marshal(b)
+	var c plan.Beat
+	_ = json.Unmarshal(data, &c)
+	return c
+}
+
+// shout is the last resort for a shot with no picture: its strongest words.
+func shout(text string) string {
+	words := strings.Fields(strings.ToUpper(strings.Trim(text, " .,!?")))
+	return strings.Join(words[:min(4, len(words))], " ") + "..."
+}
+
+func slugOf(s string) string {
+	s = strings.Trim(badKey.ReplaceAllString(strings.ToLower(s), "-"), "-")
+	return strings.Trim(s[:min(14, len(s))], "-")
+}

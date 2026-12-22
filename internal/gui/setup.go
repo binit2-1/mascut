@@ -10,7 +10,6 @@ import (
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
-	"github.com/wrenlyte/mascut/internal/run"
 )
 
 // Setup is how far a project has got: script, narration, word timings.
@@ -78,15 +77,7 @@ func (s *Service) ImportNarration(dir, file string) error {
 		return err
 	}
 	out := narrationPath(pr, pl)
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-		return err
-	}
-	tmp := out + ".import.wav"
-	defer os.Remove(tmp)
-	if err := run.FFmpeg("-i", file, "-vn", "-ac", "1", "-ar", "48000", tmp); err != nil {
-		return fmt.Errorf("could not read %s: %w", filepath.Base(file), err)
-	}
-	if err := audio.Process(tmp, out, audio.Defaults()); err != nil {
+	if err := pipeline.ImportNarration(file, out); err != nil {
 		return err
 	}
 	return s.useNarration(pr, pl, out)

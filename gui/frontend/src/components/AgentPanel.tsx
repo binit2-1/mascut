@@ -14,9 +14,11 @@ import {
   Check,
   FrameCorners,
   NotePencil,
+  Paperclip,
   Sparkle,
   Stop,
   Warning,
+  Waveform,
 } from "@phosphor-icons/react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,7 @@ type Props = {
   revision: string;
   onSaved: (res: gui.EditResult) => void;
   onSeek: (time: number) => void;
+  onFromAudio: () => void;
 };
 
 type Message = {
@@ -149,7 +152,16 @@ function AssistantMessage() {
   );
 }
 
-export default function AgentPanel({ dir, plan: p, playhead, selected, revision, onSaved, onSeek }: Props) {
+export default function AgentPanel({
+  dir,
+  plan: p,
+  playhead,
+  selected,
+  revision,
+  onSaved,
+  onSeek,
+  onFromAudio,
+}: Props) {
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [attachFrame, setAttachFrame] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => chats.get(dir) ?? []);
@@ -192,6 +204,23 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
 
   const ask = async (text: string, prompt = text) => {
     if (!text.trim() || active.current) return;
+    // "Here is an audio, create a video out of this"
+    if (
+      /\b(audio|recording|voice ?over|podcast)\b/i.test(text) &&
+      /\b(create|make|turn|build|generate)\b.*\bvideo\b/i.test(text)
+    ) {
+      setMessages((list) => [
+        ...list,
+        { id: crypto.randomUUID(), role: "user", text },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          text: "Choose the recording and I'll make the whole first draft as a new project.",
+        },
+      ]);
+      onFromAudio();
+      return;
+    }
     active.current = true;
     const history = messages.filter((m) => !m.failed).map(({ role, text }) => ({ role, text }));
     const id = crypto.randomUUID();
@@ -281,6 +310,9 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
             {messages.length === 0 && (
               <div className="chat-welcome">
                 <h3>What should we change?</h3>
+                <button type="button" onClick={onFromAudio}>
+                  <Waveform size={16} /> Create a video from a recording
+                </button>
                 {ideas.map(({ title, icon: Icon, prompt }) => (
                   <button key={title} type="button" onClick={() => void ask(title, prompt)}>
                     <Icon size={16} /> {title}
@@ -347,6 +379,16 @@ export default function AgentPanel({ dir, plan: p, playhead, selected, revision,
                   );
                 })}
               </NativeSelect>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Create a video from a recording"
+                title="Create a video from a recording"
+                onClick={onFromAudio}
+              >
+                <Paperclip />
+              </Button>
               <Button
                 type="button"
                 variant="ghost"

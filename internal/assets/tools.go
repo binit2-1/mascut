@@ -2,6 +2,7 @@ package assets
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"encoding/json"
 	"fmt"
@@ -262,6 +263,53 @@ func ClipSheet(ref, out string, every, at, dur float64) (string, error) {
 	}
 	return fmt.Sprintf("%s (%s, %.0fs, by %s)", info.Title, info.URL, info.Duration, info.Uploader), nil
 }
+
+// Video is one hit of an online video search.
+type Video struct {
+	URL, Title, Uploader string
+	Duration             float64
+}
+
+// SearchVideos lists the first n YouTube results for a query.
+func SearchVideos(ctx context.Context, q string, n int) ([]Video, error) {
+	if err := run.Need("yt-dlp", "install yt-dlp"); err != nil {
+		return nil, err
+	}
+	out, err := exec.CommandContext(ctx, "yt-dlp", "--flat-playlist", "--no-warnings", "--print",
+		"%(id)s\t%(title)s\t%(uploader)s\t%(duration)s", fmt.Sprintf("ytsearch%d:%s", n, q)).Output()
+	if err != nil {
+		return nil, fmt.Errorf("video search for %q: %v", q, err)
+	}
+	var vs []Video
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if f := strings.Split(line, "\t"); len(f) == 4 {
+			d, _ := strconv.ParseFloat(f[3], 64)
+			vs = append(vs, Video{"https://www.youtube.com/watch?v=" + f[0], f[1], f[2], d})
+		}
+	}
+	return vs, nil
+}
+
+// FrameSheet tiles up to 24 frames of a video file, each with its second.
+func FrameSheet(file, out string) error {
+	d := probeDuration(file)
+	if d <= 0 {
+		return fmt.Errorf("%s has no pictures", filepath.Base(file))
+	}
+	every := math.Max(0.5, math.Ceil(d/24*2)/2)
+	n := max(1, int(d/every))
+	return run.FFmpeg("-i", file, "-frames:v", "1", "-vf", fmt.Sprintf(
+		"fps=1/%g,scale=400:300:force_original_aspect_ratio=decrease,pad=400:300:(ow-iw)/2:(oh-ih)/2,drawtext=text='%%{pts\\:hms}':x=6:y=6:fontsize=26:fontcolor=yellow:box=1:boxcolor=black@0.7,tile=%dx%d",
+		every, min(6, n), max(1, (n+5)/6)), out)
+}
+
+// Download saves a search result's small copy, to choose between results.
+func (r Result) Download(dst string) error {
+	return download(firstNonEmpty(r.ThumbURL, r.DownloadURL), dst)
+}
+
+// Ext is the file extension of the small copy.
+func (r Result) Ext() string { return extFromURL(firstNonEmpty(r.ThumbURL, r.DownloadURL), r.Kind) }
 
 type ytMeta struct {
 	Title, URL, Uploader, Extractor string

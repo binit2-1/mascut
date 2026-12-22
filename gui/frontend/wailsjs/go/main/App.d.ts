@@ -26,6 +26,8 @@ export function CaptionStyles():Promise<Array<theme.CaptionStyle>>;
 
 export function ClearSaveFolder():Promise<gui.Settings>;
 
+export function CreateFromAudio(arg1:string,arg2:string,arg3:string):Promise<gui.ProjectInfo>;
+
 export function CreateProject(arg1:string,arg2:string):Promise<gui.ProjectInfo>;
 
 export function CreateProjectAt(arg1:string,arg2:string,arg3:string):Promise<gui.ProjectInfo>;
@@ -49,6 +51,8 @@ export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 export function MediaBase():Promise<string>;
 
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
+
+export function PickAudio():Promise<string>;
 
 export function PickFont(arg1:string,arg2:string,arg3:plan.Ref):Promise<gui.FontImport>;
 

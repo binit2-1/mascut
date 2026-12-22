@@ -15,6 +15,7 @@ import {
   MonitorPlay,
   Plus,
   SquaresFour,
+  Waveform,
   X,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -32,6 +33,7 @@ type Props = {
   onSettings: (s: gui.Settings) => void;
   onOpen: (p: gui.ProjectInfo) => void;
   onNavigate: (t: Tab) => void;
+  onFromAudio: () => void;
 };
 
 const aspect: Record<string, string> = {
@@ -272,7 +274,15 @@ function NewProjectDialog({
   );
 }
 
-export default function ProjectsView({ settings, formats, project, onSettings, onOpen, onNavigate }: Props) {
+export default function ProjectsView({
+  settings,
+  formats,
+  project,
+  onSettings,
+  onOpen,
+  onNavigate,
+  onFromAudio,
+}: Props) {
   const [recent, setRecent] = useState<gui.ProjectInfo[]>([]);
   const [section, setSection] = useState<"home" | "recent">("home");
   const [creating, setCreating] = useState(false);
@@ -401,8 +411,17 @@ export default function ProjectsView({ settings, formats, project, onSettings, o
             <h2>Quick Start</h2>
             <div className="home-quick-tile">
               <span>
-                <strong>Create a new project from a script</strong>
-                <small>Write the narration and Mascut builds the timeline</small>
+                <strong>Create from audio</strong>
+                <small>Give it a recording. AI finds the pictures and makes the whole first draft</small>
+              </span>
+              <Button type="button" className="pill" onClick={onFromAudio}>
+                <Waveform weight="bold" /> Choose recording
+              </Button>
+            </div>
+            <div className="home-quick-tile">
+              <span>
+                <strong>Start from a script</strong>
+                <small>Write what is said, then record it</small>
               </span>
               <Button type="button" variant="outline" className="pill" onClick={() => setCreating(true)}>
                 New Project

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/wrenlyte/mascut/internal/plan"
 )
@@ -28,6 +29,7 @@ type Entry struct {
 type Library struct {
 	Dir     string
 	Entries map[string]Entry
+	mu      sync.Mutex // guards Entries: a draft fetches several files at once
 }
 
 // DefaultDir is $MASCUT_LIBRARY or ~/.local/share/mascut/library.
@@ -77,12 +79,16 @@ func (l *Library) Path(e Entry) string {
 
 // Get returns an entry by id.
 func (l *Library) Get(id string) (Entry, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	e, ok := l.Entries[id]
 	return e, ok
 }
 
 // Put stores an entry; the id must be unused.
 func (l *Library) Put(e Entry) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if _, dup := l.Entries[e.ID]; dup {
 		return fmt.Errorf("asset id %q already exists (pick another with --id)", e.ID)
 	}
@@ -117,8 +123,8 @@ func (l *Library) Find(query string) []Entry {
 func (l *Library) Resolve(p *plan.Plan) (added, missing []string) {
 	refs := map[string]bool{}
 	for _, b := range p.Beats {
-		if b.Visual.Asset != "" {
-			refs[b.Visual.Asset] = true
+		for _, id := range b.Assets() {
+			refs[id] = true
 		}
 	}
 	if p.Audio.Music != "" {
@@ -150,6 +156,8 @@ var nonID = regexp.MustCompile(`[^a-z0-9]+`)
 
 // MakeID turns a title into a short, unique, readable asset id.
 func (l *Library) MakeID(title string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	base := strings.Trim(nonID.ReplaceAllString(strings.ToLower(title), "-"), "-")
 	if len(base) > 32 {
 		base = strings.Trim(base[:32], "-")

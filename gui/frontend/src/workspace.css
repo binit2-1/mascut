@@ -739,6 +739,42 @@
   font-size: 12.5px;
   cursor: pointer;
 }
+.insp-list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.insp-list-title {
+  color: var(--fg-muted);
+}
+.insp-list details {
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+}
+.insp-list details[open] {
+  padding-bottom: 4px;
+}
+.insp-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 5px 5px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.insp-list summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insp-list details > :not(summary) {
+  margin-inline: 10px;
+}
+.insp-trim {
+  display: flex;
+  gap: 6px;
+}
 .insp-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 84px;

@@ -590,3 +590,89 @@ button.home-status-block:hover strong {
     margin-left: 0;
   }
 }
+
+/* Create from audio */
+.create {
+  width: min(520px, 94vw);
+}
+.create-body {
+  display: grid;
+  gap: 18px;
+  padding: 18px 20px;
+}
+.create-file {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 26px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.create-file:hover,
+.create-file[data-chosen] {
+  border-color: var(--accent);
+}
+.create-file svg {
+  color: var(--accent);
+}
+.create-file strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+.create-file small,
+.create-ai small,
+.create-log > p {
+  color: var(--fg-muted);
+}
+.create-shapes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.create-shapes legend {
+  margin-bottom: 6px;
+  color: var(--fg-muted);
+}
+.create-shapes button {
+  display: grid;
+  grid-template-rows: 40px auto;
+  place-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.create-shapes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--panel-raised);
+}
+.create-shapes i {
+  max-width: 48px;
+  height: 34px;
+  border: 2px solid currentcolor;
+  border-radius: 4px;
+}
+.create-ai {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 4px 8px;
+}
+.create-ai small {
+  grid-column: 1 / -1;
+}
+.create-log {
+  max-height: 46vh;
+  overflow-y: auto;
+}

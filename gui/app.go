@@ -28,6 +28,8 @@ type App struct {
 	agentCancel  context.CancelFunc
 }
 
+var audioFiles = []runtime.FileFilter{{DisplayName: "Audio or video", Pattern: "*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.flac;*.mp4;*.mov;*.mkv;*.webm"}}
+
 func NewApp() *App { return &App{svc: gui.New()} }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }
@@ -62,23 +64,49 @@ func (a *App) RestoreAtRevision(dir, revision, planJSON string) (gui.EditResult,
 	return a.svc.RestoreAtRevision(dir, revision, planJSON)
 }
 func (a *App) ProposeEdits(dir, engine, request string, at float64, selected []plan.Ref, attachFrame bool, history []gui.AgentTurn) (gui.AgentProposal, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.AgentProposal{}, err
+	}
+	defer done()
+	return a.svc.Propose(ctx, dir, engine, request, at, selected, attachFrame, history, func(e agent.Event) {
+		runtime.EventsEmit(a.ctx, "agent:event", e)
+	})
+}
+
+// PickAudio asks for the recording a new video is made from.
+func (a *App) PickAudio() (string, error) {
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose your recording", Filters: audioFiles})
+}
+
+// CreateFromAudio makes a whole first draft from a recording. Its progress
+// arrives as "create:event"; StopAgent stops it.
+func (a *App) CreateFromAudio(file, format, engine string) (gui.ProjectInfo, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.ProjectInfo{}, err
+	}
+	defer done()
+	return a.svc.CreateFromAudio(ctx, file, format, engine, func(e agent.Event) {
+		runtime.EventsEmit(a.ctx, "create:event", e)
+	})
+}
+
+// startAgent lets one AI job run at a time.
+func (a *App) startAgent() (context.Context, func(), error) {
 	a.agentMu.Lock()
+	defer a.agentMu.Unlock()
 	if a.agentCancel != nil {
-		a.agentMu.Unlock()
-		return gui.AgentProposal{}, fmt.Errorf("an agent request is already running")
+		return nil, nil, fmt.Errorf("the AI is still busy with something else")
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.agentCancel = cancel
-	a.agentMu.Unlock()
-	defer func() {
+	return ctx, func() {
 		cancel()
 		a.agentMu.Lock()
 		a.agentCancel = nil
 		a.agentMu.Unlock()
-	}()
-	return a.svc.Propose(ctx, dir, engine, request, at, selected, attachFrame, history, func(e agent.Event) {
-		runtime.EventsEmit(a.ctx, "agent:event", e)
-	})
+	}, nil
 }
 
 // AgentAccounts and SignInAgent use the sign-in Claude Code and Codex already
@@ -282,7 +310,7 @@ func (a *App) SyncToNarration(dir string) error    { return a.svc.SyncToNarratio
 func (a *App) ImportNarration(dir string) error {
 	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Choose your narration recording",
-		Filters: []runtime.FileFilter{{DisplayName: "Audio or video", Pattern: "*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.flac;*.mp4;*.mov;*.webm"}},
+		Filters: audioFiles,
 	})
 	if err != nil || file == "" {
 		return fmt.Errorf("no file chosen")

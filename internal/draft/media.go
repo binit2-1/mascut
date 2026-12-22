@@ -1,0 +1,400 @@
+package draft
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+
+	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/pipeline"
+	"github.com/wrenlyte/mascut/internal/run"
+)
+
+// need is one picture the storyboard asks for.
+type need struct {
+	Key   string   `json:"key"`
+	Show  string   `json:"show"`
+	How   string   `json:"how"` // photo | cutout | logo | footage | meme | stock | page
+	Query string   `json:"query"`
+	Alts  []string `json:"alts,omitempty"`
+	URL   string   `json:"url,omitempty"`
+
+	found []candidate
+	sheet string // the picture the AI judges
+	at    float64
+	pick  *candidate
+	Asset string `json:"asset,omitempty"` // library id once fetched
+	Lost  bool   `json:"lost,omitempty"`  // nobody could find it
+	tried int
+}
+
+type candidate struct {
+	title string
+	file  string
+	res   assets.Result
+	video string // page of an online video
+}
+
+// tries are the search words, best first.
+func (n *need) tries() []string {
+	out := []string{}
+	for _, q := range append([]string{n.Query}, n.Alts...) {
+		if q = strings.TrimSpace(q); q != "" {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// each runs fn for every item, at most limit at a time.
+func each[T any](items []T, limit int, fn func(T)) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, limit)
+	for _, it := range items {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			fn(it)
+		}()
+	}
+	wg.Wait()
+}
+
+// collect finds, judges and fetches every open need. Pictures nobody could
+// find are marked lost, so the storyboard can be changed.
+func (d *job) collect(ctx context.Context) error {
+	for range 3 { // the first search words, then the alternatives
+		var open []*need
+		for _, n := range d.needs {
+			if n.Asset == "" && !n.Lost {
+				open = append(open, n)
+			}
+		}
+		if len(open) == 0 || ctx.Err() != nil {
+			return ctx.Err()
+		}
+		d.step("Looking for %d pictures and clips", len(open))
+		each(open, 5, func(n *need) { d.search(ctx, n) })
+		var judge []*need
+		for _, n := range open {
+			if len(n.found) > 0 && n.pick == nil && n.Asset == "" {
+				judge = append(judge, n)
+			}
+		}
+		if err := d.judge(ctx, judge); err != nil {
+			return err
+		}
+		var fetch []*need
+		for _, n := range open {
+			if n.pick != nil && n.Asset == "" {
+				fetch = append(fetch, n)
+			}
+		}
+		if len(fetch) > 0 {
+			d.step("Downloading the %d that fit", len(fetch))
+		}
+		each(fetch, 3, func(n *need) { d.fetch(ctx, n) })
+		for _, n := range open {
+			if n.Asset == "" && n.tried >= max(1, len(n.tries())) {
+				n.Lost = true
+			}
+		}
+	}
+	for _, n := range d.needs {
+		n.Lost = n.Lost || n.Asset == ""
+	}
+	return ctx.Err()
+}
+
+var badKey = regexp.MustCompile(`[^a-z0-9-]+`)
+
+func (d *job) id(n *need) string {
+	return d.lib.MakeID(d.slug + "-" + badKey.ReplaceAllString(strings.ToLower(n.Key), "-"))
+}
+
+func (d *job) search(ctx context.Context, n *need) {
+	n.found, n.pick = nil, nil
+	q := ""
+	if t := n.tries(); n.tried < len(t) {
+		q = t[n.tried]
+	}
+	n.tried++
+	fail := func(err error) {
+		if err != nil {
+			d.logf("%s (%s %q): %v", n.Key, n.How, q, err)
+		}
+	}
+	switch n.How {
+	case "logo":
+		e, err := d.lib.Logo(q, assets.AddOptions{ID: d.id(n)})
+		if err == nil {
+			n.Asset = e.ID
+		}
+		fail(err)
+		return
+	case "page":
+		if d.pages != nil {
+			d.pages.Lock()
+			defer d.pages.Unlock()
+		}
+		e, err := d.lib.Shot(n.URL, "", assets.AddOptions{ID: d.id(n)})
+		if err != nil {
+			fail(err)
+			n.Lost = true
+			return
+		}
+		n.found = []candidate{{title: e.Title, file: d.lib.Path(e), res: assets.Result{Provider: "page", ID: e.ID}}}
+	case "footage":
+		d.footage(ctx, n, q, fail)
+		return
+	default:
+		var from [][2]string // provider, kind
+		switch n.How {
+		case "meme":
+			from = [][2]string{{"giphy", "gif"}}
+		case "stock":
+			from = [][2]string{{"unsplash", "image"}, {"openverse", "image"}}
+		default:
+			from = [][2]string{{"wikimedia", "image"}, {"openverse", "image"}}
+		}
+		for _, f := range from {
+			p, err := assets.ProviderByName(f[0])
+			if err != nil {
+				fail(err)
+				continue
+			}
+			rs, err := p.Search(q, f[1], 8)
+			fail(err)
+			for _, r := range rs {
+				if len(n.found) == 4 || ctx.Err() != nil {
+					break
+				}
+				if (n.How == "meme") != (r.Kind == "video" || r.Kind == "gif") || strings.HasSuffix(r.Ext(), ".svg") {
+					continue
+				}
+				file := filepath.Join(d.work, fmt.Sprintf("%s-%d-%d%s", n.Key, n.tried, len(n.found), r.Ext()))
+				if err := r.Download(file); err != nil {
+					fail(err)
+					continue
+				}
+				n.found = append(n.found, candidate{title: r.Title, file: file, res: r})
+			}
+			if len(n.found) >= 3 {
+				break
+			}
+		}
+	}
+	if len(n.found) > 0 {
+		n.sheet = filepath.Join(d.work, n.Key+".png")
+		if err := tile(n.found, n.sheet); err != nil {
+			fail(err)
+			n.found = nil
+		}
+	}
+}
+
+// tile puts the choices next to each other, lettered. Moving ones show two
+// moments.
+func tile(cs []candidate, out string) error {
+	var frames, labels []string
+	for i, c := range cs {
+		f := fmt.Sprintf("%s-t%d.png", strings.TrimSuffix(out, ".png"), i)
+		in := []string{"-i", c.file}
+		// Every tile gets the same size, so the letters stay easy to match.
+		vf := "scale=480:360:force_original_aspect_ratio=decrease,pad=480:360:(ow-iw)/2:(oh-ih)/2:color=gray"
+		if err := run.FFmpeg(append(in, "-vf", vf, "-frames:v", "1", f)...); err != nil {
+			return err
+		}
+		frames, labels = append(frames, f), append(labels, string(rune('A'+i)))
+	}
+	return pipeline.Sheet(frames, labels, min(3, len(frames)), out)
+}
+
+// footage looks for free video first (Wikimedia Commons), then on YouTube.
+func (d *job) footage(ctx context.Context, n *need, q string, fail func(error)) {
+	n.sheet = filepath.Join(d.work, n.Key+".png")
+	if p, err := assets.ProviderByName("wikimedia"); err == nil {
+		rs, err := p.Search(q, "video", 6)
+		fail(err)
+		for _, r := range rs {
+			if r.Kind != "video" || r.Size > 60<<20 || ctx.Err() != nil {
+				continue
+			}
+			if _, used := d.videos.LoadOrStore(r.PageURL, true); used {
+				continue
+			}
+			file := filepath.Join(d.work, fmt.Sprintf("%s-%d%s", n.Key, n.tried, r.Ext()))
+			err := r.Download(file)
+			if err == nil {
+				err = assets.FrameSheet(file, n.sheet)
+			}
+			if err != nil {
+				fail(err)
+				continue
+			}
+			n.found = []candidate{{title: r.Title, file: file, res: r}}
+			return
+		}
+	}
+	if d.noYouTube.Load() {
+		return
+	}
+	vs, err := assets.SearchVideos(ctx, q, 8)
+	fail(err)
+	for _, v := range vs {
+		if v.Duration < 8 || v.Duration > 900 || strings.Contains(strings.ToLower(v.Uploader), "fireship") || d.noYouTube.Load() {
+			continue
+		}
+		if _, used := d.videos.LoadOrStore(v.URL, true); used {
+			continue
+		}
+		if _, err := assets.ClipSheet(v.URL, n.sheet, 2, 0, 0); err != nil {
+			fail(err)
+			if strings.Contains(err.Error(), "403") { // YouTube refuses: do not keep asking
+				d.noYouTube.Store(true)
+				return
+			}
+			continue
+		}
+		n.found = []candidate{{title: v.Title, video: v.URL}}
+		return
+	}
+}
+
+func (d *job) judge(ctx context.Context, needs []*need) error {
+	if len(needs) == 0 {
+		return nil
+	}
+	d.step("Checking that %d finds show the right thing", len(needs))
+	var groups [][]*need
+	for len(needs) > 0 {
+		n := min(8, len(needs))
+		groups = append(groups, needs[:n])
+		needs = needs[n:]
+	}
+	var mu sync.Mutex
+	var firstErr error
+	each(groups, 3, func(g []*need) {
+		var images []string
+		for _, n := range g {
+			jpg := strings.TrimSuffix(n.sheet, ".png") + ".jpg"
+			if err := run.FFmpeg("-i", n.sheet, "-vf", "scale='min(1500,iw)':-2", "-q:v", "4", jpg); err == nil {
+				images = append(images, jpg)
+			}
+		}
+		answer, err := agent.Ask(ctx, agent.Request{Engine: d.o.Engine, Prompt: judgePrompt(g), Images: images, Effort: "low"}, nil)
+		var r struct {
+			Picks map[string]struct {
+				Pick string  `json:"pick"`
+				At   float64 `json:"at"`
+				Why  string  `json:"why"`
+			} `json:"picks"`
+		}
+		if err == nil {
+			raw, _ := agent.JSON(answer)
+			err = json.Unmarshal([]byte(raw), &r)
+		}
+		if err != nil {
+			mu.Lock()
+			firstErr = fmt.Errorf("choosing pictures: %w", err)
+			mu.Unlock()
+			return
+		}
+		for _, n := range g {
+			p := r.Picks[n.Key]
+			d.logf("%s: picked %q at %.1f (%s)", n.Key, p.Pick, p.At, p.Why)
+			if len(p.Pick) == 1 {
+				if i := int(p.Pick[0]) - 'A'; i >= 0 && i < len(n.found) {
+					n.pick, n.at = &n.found[i], p.At
+				}
+			}
+		}
+	})
+	return firstErr
+}
+
+// clipLen is how much of an online video is kept: enough for any shot.
+const clipLen = 4.6
+
+func (d *job) fetch(ctx context.Context, n *need) {
+	c := n.pick
+	n.pick = nil
+	fail := func(err error) { d.logf("%s: %v", n.Key, err) }
+	id := d.id(n)
+	switch {
+	case c.video != "":
+		e, err := d.lib.Clip(c.video, assets.ClipOptions{At: n.at, Dur: clipLen, AddOptions: assets.AddOptions{ID: id}})
+		if err != nil {
+			fail(err)
+			return
+		}
+		n.Asset = e.ID
+	case c.res.Provider == "page":
+		n.Asset = c.res.ID
+	default:
+		r := c.res
+		if p, err := assets.ProviderByName(r.Provider); err == nil {
+			if full, err := p.Get(r.ID); err == nil { // also tells Unsplash it is used
+				r = full
+			}
+		}
+		photo := id
+		if n.How == "cutout" {
+			photo = d.lib.MakeID(id + "-photo")
+		}
+		o := assets.AddOptions{ID: photo}
+		if n.How == "footage" {
+			o.Trim = []float64{n.at, n.at + clipLen}
+		}
+		e, err := d.lib.AddResult(r, o)
+		if err != nil {
+			fail(err)
+			return
+		}
+		if n.How == "cutout" {
+			d.cut.Lock() // the AI model uses every core on its own
+			defer d.cut.Unlock()
+			if ctx.Err() != nil {
+				return
+			}
+			if e, err = d.lib.Cutout(e.ID, assets.AddOptions{ID: id}); err != nil {
+				fail(err)
+				return
+			}
+		}
+		n.Asset = e.ID
+	}
+}
+
+// inventory tells the AI what it can use.
+func (d *job) inventory() string {
+	var b strings.Builder
+	for _, n := range d.needs {
+		state := n.How
+		if n.Lost {
+			state = "NOT FOUND, do not use"
+		}
+		fmt.Fprintf(&b, "@%s (%s): %s\n", n.Key, state, n.Show)
+	}
+	if d.noYouTube.Load() {
+		b.WriteString("Online video could not be downloaded today. Ask for footage only where a free video on Wikimedia Commons is likely (government, space, factories, history). Otherwise use photos, cutouts and memes.\n")
+	}
+	return b.String()
+}
+
+func (d *job) logf(f string, a ...any) {
+	d.logMu.Lock()
+	defer d.logMu.Unlock()
+	if d.log == nil {
+		d.log, _ = os.Create(d.pr.Path(".mascut", "draft.log"))
+	}
+	fmt.Fprintf(d.log, f+"\n", a...)
+}

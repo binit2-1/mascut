@@ -163,6 +163,12 @@ func (u *user) drag(x0, y0, x1, y1 float64) {
 	time.Sleep(700 * time.Millisecond)
 }
 
+func (u *user) key(name string) {
+	for _, kind := range []string{"keyDown", "keyUp"} {
+		check(u.c.Call("Input.dispatchKeyEvent", map[string]any{"type": kind, "key": name, "code": name}, nil))
+	}
+}
+
 func (u *user) write(s string) {
 	check(u.c.Call("Input.insertText", map[string]any{"text": s}, nil))
 }
@@ -317,6 +323,24 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	time.Sleep(400 * time.Millisecond)
 	u.expect("a swatch changes the colour", text()["color"] == "#ffd400")
 	u.shot("text-yellow")
+	// Nudge with the arrow keys, turn it, and snap it to the middle.
+	was, _ := text()["x"].(float64)
+	x, y = u.at(sel)
+	u.mouse("mousePressed", x, y, 1)
+	u.mouse("mouseReleased", x, y, 1)
+	for range 3 {
+		u.key("ArrowRight")
+	}
+	time.Sleep(900 * time.Millisecond)
+	now, _ := text()["x"].(float64)
+	u.expect(fmt.Sprintf("arrow keys nudge it (%.2f → %.2f)", was, now), now > was && now < was+5)
+	rx, ry := u.at(`document.querySelector(".pm-h-rotate")`)
+	u.drag(rx, ry, rx+70, ry+30)
+	u.expect(fmt.Sprintf("the round handle turns it (%v°)", text()["rot"]), text()["rot"] != nil)
+	fx, _ := u.at(`document.querySelector(".player-frame")`)
+	x, y = u.at(sel)
+	u.drag(x, y, fx+3, y)
+	u.expect(fmt.Sprintf("it snaps to the middle (%v%%)", text()["x"]), text()["x"] == 50.0)
 	x, y = u.at(sel)
 	u.mouse("mousePressed", x, y, 1)
 	u.mouse("mouseReleased", x, y, 1)
@@ -326,6 +350,15 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.expect("double-click edits on the video", u.js(`document.activeElement.isContentEditable`) == "true")
 	u.click(`document.querySelector(".tl-bar")`)
 
+	// A diagram has normal fields, not code.
+	u.click(`[...document.querySelectorAll(".tl-block")].find(b=>b.title.includes("diagram")||b.textContent.includes("BORR"))`)
+	u.click(button("Add box"))
+	time.Sleep(500 * time.Millisecond)
+	u.expect("a box is added to the diagram", strings.Contains(plan(), `"New box"`))
+	u.click(`[...document.querySelectorAll(".insp-list summary")].find(b=>b.textContent.includes("New box"))`)
+	u.shot("diagram-fields")
+	u.expect("no field shows raw code", u.js(`[...document.querySelectorAll(".side textarea")].some(t=>/^\s*[\[{]/.test(t.value))`) == "false")
+
 	// No two items may cover each other.
 	u.expect("nothing overlaps in the timeline", u.js(`(()=>{const b=[...document.querySelectorAll(".tl-block")].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]);
 		return !b.some((p,i)=>b.some((q,j)=>j>i&&p[0]<q[0]+q[2]-1&&q[0]<p[0]+p[2]-1&&p[1]<q[1]+q[3]&&q[1]<p[1]+p[3]))})()`) == "true")
@@ -333,6 +366,9 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	time.Sleep(500 * time.Millisecond)
 	u.expect("← Projects goes back", u.js(`!!document.querySelector(".home")`) == "true")
 	u.shot("projects")
+	u.click(button("Choose recording"))
+	u.expect("Create from audio opens", u.js(`!!document.querySelector(".create[open]")`) == "true")
+	u.shot("create")
 	if e := u.js(`JSON.stringify(__errors)`); e != "[]" {
 		u.expect("no page errors: "+e, false)
 	}

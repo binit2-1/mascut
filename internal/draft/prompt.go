@@ -1,0 +1,153 @@
+package draft
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/wrenlyte/mascut"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/transcript"
+	"github.com/wrenlyte/mascut/internal/validate"
+)
+
+func doc(name string) string {
+	b, _ := mascut.Files.ReadFile("templates/skill/references/" + name)
+	return string(b)
+}
+
+const mediaHelp = `"media" lists every picture you need. Mascut fetches them. In a beat, refer to one as "@key".
+{"key":"jensen","show":"Jensen Huang on stage in his leather jacket","how":"photo","query":"Jensen Huang","alts":["Jensen Huang keynote","Jensen Huang GTC"]}
+how is one of:
+- "photo": a real photo of a person, place, product or event (Wikimedia Commons, then Openverse). Short, literal queries work best: a name, or name + event.
+- "cutout": the same, with the background removed. Use with visual type "cutout" (over a "bg" picture or plain) or as an "image" overlay. Ask for people and objects that stand out clearly.
+- "logo": the exact brand name in lower case, for example "nvidia", "openai", "deepseek", "huawei".
+- "footage": a few seconds of real video (YouTube search). Say in "show" what must be visible. Ask for news footage, keynotes, factory tours, demos. Never ask for Fireship videos.
+- "meme": a reaction GIF (Giphy). Query the emotion plus the meme's name.
+- "stock": a clean photo for a general idea (Unsplash), when nothing literal exists.
+- "page": a screenshot of a real web page. Give "url" instead of "query". Only a URL you found or are certain of.
+A key may be used by several shots only if they are far apart. Give 2 "alts" for photo, cutout, footage and meme.`
+
+const boardRules = `Rules for the first draft. A program checks them and rejects the draft otherwise:
+- A cut every 2 to 2.5 seconds, on the word it illustrates. No shot over 4 seconds unless it builds (diagram, counter, cards, code).
+- Something changes every 1 to 1.5 seconds: a sticker, pointer, arrow, name tag, punch zoom, or cut. A still picture may never go 2 seconds without one.
+- The first shot is at most 2 seconds.
+- The picture shows what the words say at that moment: a named person is their real photo or footage, a named product is its logo or the real thing.
+- At least half of all shots show something real. Text-only shots at most a quarter, never two in a row. Logo shots at most 1 in 8.
+- Never the same picture in two shots in a row, never three shots of the same type in a row.
+- Transition effects on about 1 cut in 5 (glitch, bulge, wipe, smear, flash).
+- Over 40 seconds: exactly one diagram, 5 to 12 seconds, for the "how it works" part, with a new item or arrow every second.
+- A name tag the first time a person is seen, never again for the same person.
+- Tweet and headline cards only quote something real, word for word, with its link in the beat's "notes". If you have no real source, use something else.
+- About one meme every 15 seconds, right after the line it reacts to.
+- Stickers: 1 to 4 words, funny or a hard fact from the narration, never a repeat of the sentence. Keep them off faces and inside x 12-88, y 10-85. Name tags sit bottom left, so keep that corner free.
+- No sound effects. No captions. Never use Fireship's name, logo or title card. Nothing sexual or degrading about a real person, even if the narration jokes about it: illustrate another part of the sentence.`
+
+// words lists a beat's words with their time inside the beat.
+func wordTimes(beats []plan.Beat, words []transcript.Word) string {
+	var b strings.Builder
+	for _, bt := range beats {
+		fmt.Fprintf(&b, "%s (%.2fs long):", bt.ID, bt.End-bt.Start)
+		for _, w := range words {
+			if w.Start >= bt.Start-0.01 && w.Start < bt.End-0.01 {
+				fmt.Fprintf(&b, " %.2f %s |", max(0, w.Start-bt.Start), w.Text)
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func storyboardPrompt(o Options, spec plan.FormatSpec, times string) string {
+	web := ""
+	if o.Engine == "claude" {
+		web = "You can search the web. Do it first, a few times: learn the story, the right spelling of every name, and find one or two real headlines with their links.\n"
+	}
+	return fmt.Sprintf(`You are the editor of a fast, funny tech explainer. Turn this narration into a storyboard.
+%s
+The narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.
+<narration>
+%s</narration>
+The frame is %d×%d (%s).
+
+%s
+
+%s
+
+How the shots and overlays are written:
+<schema>
+%s
+</schema>
+<craft>
+%s
+</craft>
+
+Answer with only one JSON object:
+{"title":"short video title","beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
+Include every beat, in order.`, web, times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp, doc("plan-schema.md"), doc("shots.md"))
+}
+
+func judgePrompt(needs []*need) string {
+	var b strings.Builder
+	for _, n := range needs {
+		fmt.Fprintf(&b, "- %s.jpg: wanted: %s. ", n.Key, n.Show)
+		if n.How == "footage" {
+			b.WriteString("This is one video as frames with their time (h:mm:ss). Pick \"A\" and give \"at\", the second where the best 4 seconds start. ")
+			fmt.Fprintf(&b, "The video is called %q.\n", n.found[0].title)
+			continue
+		}
+		b.WriteString("Choices:")
+		for i, c := range n.found {
+			fmt.Fprintf(&b, " %c=%q", 'A'+i, c.title)
+		}
+		b.WriteString("\n")
+	}
+	return fmt.Sprintf(`Each image shows choices for one picture in a video. Pick the best choice for each, or reject all of them.
+%s
+Reject ("pick":"") when none clearly shows what is wanted: wrong person or product, a different meaning, unreadable, mostly text, a big watermark, or a shot made by the YouTube channel Fireship. For a photo of a person, trust the file name for who it is, and prefer a clear, large face. For a cutout, prefer one subject, whole and clearly apart from its background. For footage, avoid title cards, black frames, subtitles and presenters talking to the camera, unless that person is the one wanted.
+Answer with only JSON: {"picks":{"<key>":{"pick":"A","at":0,"why":"few words"}}}`, b.String())
+}
+
+func revisePrompt(o Options, b *board, times, media string, issues []string, look bool) string {
+	cur, _ := json.MarshalIndent(b.Beats, "", " ")
+	task := "The checker rejected the draft. Fix every problem below, and change nothing else."
+	if look {
+		task = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
+Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a cutout with leftovers of its background, two shots that look alike in a row, a joke that falls flat. Add a stronger idea only where a frame is weak. If all is good, return {"beats":[],"media":[]}.`
+	}
+	list := ""
+	if len(issues) > 0 {
+		list = "Problems:\n- " + strings.Join(issues, "\n- ") + "\n"
+	}
+	return fmt.Sprintf(`You are the editor of a fast, funny tech explainer. %s
+%s
+Words with their time in each beat ("at" is seconds from the start of the beat):
+%s
+%s
+
+Pictures you have:
+%s
+%s
+
+The current beats:
+%s
+
+How shots and overlays are written:
+<schema>
+%s
+</schema>
+
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, task, list, times, boardRules, media, mediaHelp, cur, doc("plan-schema.md"))
+}
+
+func messages(is []validate.Issue) []string {
+	var out []string
+	for _, i := range is {
+		m := i.Msg
+		if i.Beat != "" {
+			m = i.Beat + ": " + m
+		}
+		out = append(out, m)
+	}
+	return out
+}
