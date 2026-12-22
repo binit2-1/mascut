@@ -127,7 +127,7 @@ func newScreens(u *user, url string) {
 	choose(`document.querySelector(".setup select[aria-label=Language]")`, "hi")
 	u.expect("Hindi has its own voices", strings.Contains(u.js(voices+`.textContent`), "Omega"))
 	choose(`document.querySelector(".setup select[aria-label='Voice service']")`, "sarvam")
-	u.expect("a service without a key says so", strings.Contains(u.js(`document.querySelector(".setup .voice").innerText`), "needs a key"))
+	u.expect("a service without a key says so", strings.Contains(u.js(`document.querySelector(".setup .voice").innerText`), "needs your own key"))
 	u.shot("voice-no-key")
 	check(os.Setenv("SARVAM_API_KEY", "not-a-real-key"))
 	check(u.c.Navigate(url + "/?again#editor"))

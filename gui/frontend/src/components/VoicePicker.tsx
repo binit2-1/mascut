@@ -176,6 +176,8 @@ export default function VoicePicker({
         <small role="alert" className="voice-error">
           {error}
         </small>
+      ) : engine?.problem && engine.envKey ? (
+        <small>{engine.name} needs your own key. Add it in Preferences, under Connections.</small>
       ) : engine?.problem ? (
         <small className="voice-error">{engine.problem}</small>
       ) : engine?.price ? (
@@ -188,7 +190,7 @@ export default function VoicePicker({
             ` Listening costs ${price(engine, 0.04)}, once for each voice.`}
         </small>
       ) : (
-        <small>Free. Your script stays on this computer.</small>
+        <small>Free, and made on this computer.</small>
       )}
     </div>
   );
