@@ -1,0 +1,268 @@
+// uicheck uses the desktop editor like a person would, in an invisible
+// browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
+//
+// It works on a temporary copy of the project and its own settings folder,
+// and never opens a window. Build the frontend first (scripts/quick-build.sh).
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"time"
+
+	"github.com/wrenlyte/mascut/internal/gui"
+	"github.com/wrenlyte/mascut/internal/run"
+)
+
+// Stands in for the bindings Wails adds to the page.
+const shim = `<script>
+window.go={main:{App:new Proxy({},{get:(_,name)=>async(...a)=>{
+  const r=await fetch("/rpc/"+String(name),{method:"POST",body:JSON.stringify(a)});
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
+}})}};
+window.runtime=new Proxy({},{get:()=>()=>()=>{}});
+window.__errors=[];addEventListener("error",e=>__errors.push(e.message));
+addEventListener("unhandledrejection",e=>__errors.push(String(e.reason)));
+</script>`
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func rpc(svc *gui.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		m := reflect.ValueOf(svc).MethodByName(strings.TrimPrefix(r.URL.Path, "/rpc/"))
+		var out any
+		if m.IsValid() { // the rest are native dialogs and the speed test
+			var raw []json.RawMessage
+			check(json.NewDecoder(r.Body).Decode(&raw))
+			var in []reflect.Value
+			for i := range m.Type().NumIn() {
+				v := reflect.New(m.Type().In(i))
+				if i < len(raw) {
+					if err := json.Unmarshal(raw[i], v.Interface()); err != nil {
+						http.Error(w, err.Error(), 400)
+						return
+					}
+				}
+				in = append(in, v.Elem())
+			}
+			for _, v := range m.Call(in) {
+				if err, ok := v.Interface().(error); ok && err != nil {
+					http.Error(w, err.Error(), 500)
+					return
+				}
+				if v.Type() != reflect.TypeFor[error]() {
+					out = v.Interface()
+				}
+			}
+		}
+		check(json.NewEncoder(w).Encode(out))
+	}
+}
+
+type user struct {
+	c   *run.Chrome
+	out string
+	n   int
+	bad bool
+}
+
+func (u *user) js(expr string) string {
+	v, err := u.c.Eval(expr)
+	check(err)
+	return strings.Trim(string(v), `"`)
+}
+
+func (u *user) mouse(kind string, x, y float64, clicks int) {
+	b := 1
+	if kind == "mouseReleased" {
+		b = 0
+	}
+	check(u.c.Call("Input.dispatchMouseEvent", map[string]any{
+		"type": kind, "x": x, "y": y, "button": "left", "buttons": b, "clickCount": clicks}, nil))
+}
+
+func (u *user) at(sel string) (x, y float64) {
+	var p []float64
+	for range 50 {
+		v, err := u.c.Eval(`(()=>{const e=` + sel + `;if(!e)return null;const r=e.getBoundingClientRect();return r.width?[r.left+r.width/2,r.top+r.height/2]:null})()`)
+		check(err)
+		if json.Unmarshal(v, &p) == nil && len(p) == 2 {
+			return p[0], p[1]
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	u.expect("found "+sel, false)
+	return 0, 0
+}
+
+func (u *user) click(sel string) {
+	x, y := u.at(sel)
+	u.mouse("mousePressed", x, y, 1)
+	u.mouse("mouseReleased", x, y, 1)
+	time.Sleep(350 * time.Millisecond)
+}
+
+func (u *user) drag(x0, y0, x1, y1 float64) {
+	u.mouse("mousePressed", x0, y0, 1)
+	for i := 1; i <= 20; i++ {
+		k := float64(i) / 20
+		u.mouse("mouseMoved", x0+(x1-x0)*k, y0+(y1-y0)*k, 0)
+	}
+	u.mouse("mouseReleased", x1, y1, 1)
+	time.Sleep(700 * time.Millisecond)
+}
+
+func (u *user) write(s string) {
+	check(u.c.Call("Input.insertText", map[string]any{"text": s}, nil))
+}
+
+func (u *user) shot(name string) {
+	u.n++
+	f, err := os.Create(filepath.Join(u.out, fmt.Sprintf("%02d-%s.png", u.n, name)))
+	check(err)
+	defer f.Close()
+	check(u.c.ScreenshotPNG(f, nil))
+}
+
+func (u *user) expect(what string, ok bool) {
+	word := "ok  "
+	if !ok {
+		word, u.bad = "FAIL", true
+	}
+	fmt.Println(word, what)
+}
+
+func button(text string) string {
+	return `[...document.querySelectorAll("button,[role=tab]")].find(b=>b.textContent.trim()===` + fmt.Sprintf("%q", text) + `)`
+}
+
+func main() {
+	work, err := os.MkdirTemp("", "uicheck-")
+	check(err)
+	defer os.RemoveAll(work)
+	dir := filepath.Join(work, "project")
+	check(exec.Command("cp", "-r", os.Args[1], dir).Run())
+	check(os.MkdirAll(filepath.Join(work, "config"), 0o755))
+	check(os.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")))
+	check(os.MkdirAll(os.Args[2], 0o755))
+
+	svc := gui.New()
+	_, err = svc.OpenProject(dir)
+	check(err)
+	dist := "gui/frontend/dist"
+	mux := http.NewServeMux()
+	mux.Handle("/studio/", svc.Handler())
+	mux.HandleFunc("/rpc/", rpc(svc))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.FileServer(http.Dir(dist)).ServeHTTP(w, r)
+			return
+		}
+		b, err := os.ReadFile(dist + "/index.html")
+		check(err)
+		fmt.Fprint(w, strings.Replace(string(b), "<head>", "<head>"+shim, 1))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c, err := run.StartChrome(1440, 860)
+	check(err)
+	defer c.Close()
+	u := &user{c: c, out: os.Args[2]}
+	plan := func() string { b, _ := os.ReadFile(dir + "/plan.json"); return string(b) }
+	text := func() map[string]any { // the newest free text layer
+		var p struct {
+			Beats []struct{ Overlays []map[string]any }
+		}
+		check(json.Unmarshal([]byte(plan()), &p))
+		for _, b := range p.Beats {
+			for _, o := range b.Overlays {
+				if o["type"] == "text" {
+					return o
+				}
+			}
+		}
+		return nil
+	}
+
+	check(c.Navigate(srv.URL + "/#editor"))
+	u.at(`document.querySelector(".tl-block")`)
+	time.Sleep(1200 * time.Millisecond)
+	u.shot("open")
+	for _, t := range []string{"Text", "Stickers", "Captions", "Audio", "AI", "Media"} {
+		u.click(button(t))
+		if t != "Media" {
+			u.shot("tab-" + strings.ToLower(t))
+		}
+	}
+
+	// Add text, type, and click away.
+	shots := u.js(`document.querySelectorAll(".tl-shots").length`)
+	u.click(button("Text"))
+	u.click(button("Add text"))
+	time.Sleep(600 * time.Millisecond)
+	u.expect("the cursor is in the new text", u.js(`document.activeElement.isContentEditable`) == "true")
+	u.write("Hello world")
+	u.shot("typing")
+	u.click(`document.querySelector(".tl-bar")`)
+	time.Sleep(500 * time.Millisecond)
+	u.expect("typed words are saved", text() != nil && text()["text"] == "Hello world")
+	u.expect("no clip was cut", u.js(`document.querySelectorAll(".tl-shots").length`) == shots)
+	u.expect("text has its own row", u.js(`document.querySelectorAll(".tl-text").length`) == "1")
+
+	// Drag it, resize it, rewrap it.
+	sel := `document.querySelector(".pm-sel")`
+	x, y := u.at(sel)
+	u.js(`(()=>{window.__f=[];let l=performance.now();const s=n=>{__f.push(n-l);l=n;requestAnimationFrame(s)};requestAnimationFrame(s)})()`)
+	u.drag(x, y, x-170, y-90)
+	x2, y2 := u.at(sel)
+	u.expect(fmt.Sprintf("drag moves it with the pointer (%.0f, %.0f)", x2-x, y2-y), abs(x2-x+170) < 8 && abs(y2-y+90) < 8)
+	fmt.Println("     longest frame while dragging:", u.js(`Math.round(Math.max(...__f))`), "ms")
+	size := text()["size"].(float64)
+	hx, hy := u.at(`document.querySelector(".pm-h-se")`)
+	u.drag(hx, hy, hx+80, hy+20)
+	u.expect(fmt.Sprintf("a corner makes it bigger (%v → %v)", size, text()["size"]), text()["size"].(float64) > size)
+	hx, hy = u.at(`document.querySelector(".pm-h-e")`)
+	u.drag(hx, hy, hx-90, hy)
+	u.expect(fmt.Sprintf("a side sets the wrap width (%v%%)", text()["w"]), text()["w"] != nil)
+	u.shot("text-selected")
+	u.click(`document.querySelector('.side .insp-swatch[aria-label="#ffd400"]')`)
+	time.Sleep(400 * time.Millisecond)
+	u.expect("a swatch changes the colour", text()["color"] == "#ffd400")
+	u.shot("text-yellow")
+	x, y = u.at(sel)
+	u.mouse("mousePressed", x, y, 1)
+	u.mouse("mouseReleased", x, y, 1)
+	u.mouse("mousePressed", x, y, 2)
+	u.mouse("mouseReleased", x, y, 2)
+	time.Sleep(400 * time.Millisecond)
+	u.expect("double-click edits on the video", u.js(`document.activeElement.isContentEditable`) == "true")
+	u.click(`document.querySelector(".tl-bar")`)
+
+	// No two items may cover each other.
+	u.expect("nothing overlaps in the timeline", u.js(`(()=>{const b=[...document.querySelectorAll(".tl-block")].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]);
+		return !b.some((p,i)=>b.some((q,j)=>j>i&&p[0]<q[0]+q[2]-1&&q[0]<p[0]+p[2]-1&&p[1]<q[1]+q[3]&&q[1]<p[1]+p[3]))})()`) == "true")
+	u.click(`document.querySelector("[data-back]")`)
+	time.Sleep(500 * time.Millisecond)
+	u.expect("← Projects goes back", u.js(`!!document.querySelector(".home")`) == "true")
+	u.shot("projects")
+	if e := u.js(`JSON.stringify(__errors)`); e != "[]" {
+		u.expect("no page errors: "+e, false)
+	}
+	if u.bad {
+		defer os.Exit(1)
+	}
+}
+
+func abs(v float64) float64 { return max(v, -v) }

@@ -195,11 +195,11 @@ export async function runBench() {
     void stage("first frame");
     // Do not probe VideoDecoder here: on WebKitGTK 2.54 isConfigSupported()
     // aborts the web process (six core dumps, 2026-12-22).
-    await until(() => document.querySelector(".home, .workspace-header"));
+    await until(() => document.querySelector(".home, .editor-bar"));
     await sleep(500);
     void stage("open");
     const t0 = performance.now();
-    if (!document.querySelector(".workspace-header"))
+    if (!document.querySelector(".editor-bar"))
       [...document.querySelectorAll<HTMLElement>(".home-nav-item")]
         .find((b) => /editor/i.test(b.textContent ?? ""))
         ?.click();
@@ -223,7 +223,7 @@ export async function runBench() {
     void stage("playback");
     out.playback = await playback(3000);
     // Can a person get back to their projects?
-    const back = document.querySelector<HTMLElement>("[data-back], .home-button");
+    const back = document.querySelector<HTMLElement>("[data-back]");
     const r = back?.getBoundingClientRect();
     const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     out.back = { found: !!back, reachable: !!back && !!top && back.contains(top) };

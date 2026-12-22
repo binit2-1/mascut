@@ -1578,7 +1578,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					waits.push(...[...v.el.querySelectorAll("img")].map((im) => im.decode().catch(() => {})));
 				}
 				if (fresh || !activeSpecs.includes(s)) v.el.style.visibility = "visible";
-				v.tl.seek(t - v.start, false);
+				v.tl.seek(t - v.start + 1e-4, false);
 				for (const c of v.clips) if (playing) c.play(t);
 				else c.scrub(t);
 				for (const r of v.videos) {

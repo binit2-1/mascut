@@ -49,7 +49,7 @@ export type PPlan = {
 // One block on the timeline, in absolute seconds.
 export type Item = {
   ref: Ref;
-  track: "shots" | "overlays";
+  track: "shots" | "overlays" | "text";
   lane: number; // overlays stack into lanes so they never overlap
   start: number;
   end: number;
@@ -72,7 +72,6 @@ export function labelOf(v: { type: string; [k: string]: unknown }): string {
 
 export function itemsOf(p: PPlan): Item[] {
   const out: Item[] = [];
-  const laneEnds: number[] = [];
   for (const b of p.beats) {
     const shots = [{ at: 0, visual: b.visual }, ...(b.shots ?? [])];
     shots.forEach((s, i) => {
@@ -91,19 +90,26 @@ export function itemsOf(p: PPlan): Item[] {
     (b.overlays ?? []).forEach((o, i) => {
       const start = b.start + (o.at ?? 0);
       const end = o.dur ? Math.min(start + o.dur, b.end) : b.end;
-      let lane = laneEnds.findIndex((e) => e <= start + 1e-6);
-      if (lane < 0) lane = laneEnds.length;
-      laneEnds[lane] = end;
       out.push({
         ref: { beat: b.id, kind: "overlay", index: i },
-        track: "overlays",
-        lane,
+        track: o.type === "text" ? "text" : "overlays",
+        lane: 0,
         start,
         end,
         label: labelOf(o),
         type: o.type,
       });
     });
+  }
+  // Give every item the first free row, going through them in time order (the
+  // file's order can differ), so two never cover each other.
+  const rows: Record<string, number[]> = { overlays: [], text: [] };
+  const layers = out.filter((it) => it.track !== "shots");
+  for (const it of layers.sort((a, b) => a.start - b.start || b.end - a.end)) {
+    const ends = rows[it.track];
+    const free = ends.findIndex((e) => e <= it.start + 1e-6);
+    it.lane = free < 0 ? ends.length : free;
+    ends[it.lane] = it.end;
   }
   return out;
 }

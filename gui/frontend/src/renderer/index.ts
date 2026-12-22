@@ -421,7 +421,9 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
         waits.push(...[...v.el.querySelectorAll("img")].map((im) => im.decode().catch(() => {})));
       }
       if (fresh || !activeSpecs.includes(s)) v.el.style.visibility = "visible";
-      v.tl.seek(t - v.start, false);
+      // A hair past t: GSAP draws nothing at exactly 0, and rounding must not
+      // hide what starts right at the playhead.
+      v.tl.seek(t - v.start + 1e-4, false);
       for (const c of v.clips) {
         if (playing) c.play(t);
         else c.scrub(t);

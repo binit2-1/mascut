@@ -43,9 +43,9 @@ export default function FontPicker({ value, fonts, onChange, onImport }: Props) 
     <div className="font-picker">
       <div className="font-picker-controls">
         <Label htmlFor={id}>
-          <span>Font family</span>
           <NativeSelect
             id={id}
+            aria-label="Font"
             value={value}
             disabled={loading}
             onChange={(e) => {
@@ -76,11 +76,13 @@ export default function FontPicker({ value, fonts, onChange, onImport }: Props) 
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="icon-sm"
+          title="Add a font from your computer"
+          aria-label="Add a font"
           disabled={loading}
           onClick={() => void run(onImport)}
         >
-          <Plus size={14} /> Add font
+          <Plus size={14} />
         </Button>
       </div>
       {error && (

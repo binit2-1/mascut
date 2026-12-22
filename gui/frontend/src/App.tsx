@@ -1,4 +1,4 @@
-import { FilmSlate, GearSix, House, MonitorPlay } from "@phosphor-icons/react";
+import { ArrowLeft, FilmSlate } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Api, errorText, type gui, type plan } from "./lib/api";
@@ -9,11 +9,6 @@ import ThemeView from "./views/ThemeView";
 
 export type Tab = "projects" | "editor" | "settings";
 
-// The work screens share a slim header; Home is a full-window welcome screen.
-const workspaces: { id: Exclude<Tab, "projects">; label: string; icon: typeof House }[] = [
-  { id: "editor", label: "Edit", icon: MonitorPlay },
-  { id: "settings", label: "Preferences", icon: GearSix },
-];
 const ids: Tab[] = ["projects", "editor", "settings"];
 
 export default function App() {
@@ -91,47 +86,40 @@ export default function App() {
     );
   }
 
+  // The editor has its own top bar, with the way back in its corner.
+  if (tab === "editor") {
+    return (
+      <div className="shell shell-editor">
+        <main className="main main-full">
+          {error && <p className="notice error">{error}</p>}
+          <EditorView
+            key={project?.dir}
+            project={project}
+            formats={formats}
+            onChanged={reload}
+            onBack={() => setTab("projects")}
+          />
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className={`shell ${tab === "editor" ? "shell-editor" : ""}`}>
+    <div className="shell">
       <header className="workspace-header">
         <div className="workspace-start">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="home-button"
-            title="Home"
-            aria-label="Home"
-            onClick={() => setTab("projects")}
-          >
-            <House size={16} />
+          <Button type="button" variant="ghost" size="sm" data-back onClick={() => setTab("projects")}>
+            <ArrowLeft size={16} /> Projects
           </Button>
           <span className="brand">
             <FilmSlate size={15} weight="fill" /> Mascut
           </span>
         </div>
-        <nav className="workspace-nav" aria-label="Workspaces">
-          {workspaces.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className="nav"
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div className="project-chip" title={project?.dir}>
-          {project?.title ?? "No project open"}
-        </div>
+        <strong>Preferences</strong>
+        <span />
       </header>
-      <main className={`main ${tab === "editor" ? "main-full" : ""}`}>
+      <main className="main">
         {error && <p className="notice error">{error}</p>}
-        {tab === "editor" && (
-          <EditorView key={project?.dir} project={project} formats={formats} onChanged={reload} />
-        )}
         {tab === "settings" && settings && (
           <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
         )}

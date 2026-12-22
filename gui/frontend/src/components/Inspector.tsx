@@ -1,8 +1,8 @@
 // The inspector: the selected shot, overlay, sound or beat as a form. Every
 // change is one "set" edit on plan.json (and one undo step).
 
-import { Scissors, Trash } from "@phosphor-icons/react";
-import { useEffect, useId, useState } from "react";
+import { Scissors, TextAlignCenter, TextAlignLeft, TextAlignRight, Trash } from "@phosphor-icons/react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { type EditInput, type Item, lookup, type PPlan, type Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
+import { palette } from "../renderer/scenes";
 import FontPicker from "./FontPicker";
 
 type Field =
@@ -33,7 +34,7 @@ const VISUALS = [
   "counter",
   "logo",
 ];
-const OVERLAYS = ["sticker", "label", "nametag", "arrow", "pointer", "image", "emoji"];
+const OVERLAYS = ["text", "sticker", "label", "nametag", "arrow", "pointer", "image", "emoji"];
 const STICKERS = ["red", "yellow", "stamp", "comic", "pixel", "starburst", "price", "white"];
 const COLORS = ["red", "yellow", "cyan", "green", "purple", "orange", "white", "cream"];
 
@@ -143,6 +144,26 @@ const overlayFields: Record<string, Field[]> = {
   ],
   emoji: [{ k: "text", label: "Emoji", kind: "text" }, ...place],
 };
+// The text panel's folded part. Font, size and colour have their own controls.
+const textMore: Field[] = [
+  {
+    k: "enter",
+    label: "Animation",
+    kind: "select",
+    options: ["none", "pop", "fade", "left", "right", "bottom"],
+  },
+  { k: "rot", label: "Rotation (°)", kind: "number" },
+  { k: "w", label: "Wrap width (%)", kind: "number" },
+];
+const WEIGHTS = [
+  [400, "Regular"],
+  [500, "Medium"],
+  [600, "Semibold"],
+  [700, "Bold"],
+  [800, "Extra bold"],
+  [900, "Black"],
+] as const;
+const TEXT_SHOTS = ["title", "kinetic", "keyword", "emoji", "code", "counter", "logo"];
 const overlayTiming: Field[] = [
   { k: "dur", label: "Duration (s, empty = to the end of the beat)", kind: "number" },
 ];
@@ -179,24 +200,32 @@ export default function Inspector({
   if (!selection || !obj) {
     return (
       <div className="insp empty-insp">
-        <p className="muted">Click a block on the timeline (or something in the preview) to edit it here.</p>
+        <p className="muted">Click something on the video or the timeline to change it.</p>
       </div>
     );
   }
   const type = String(obj.type ?? "");
   let fields: Field[] = [];
   let heading = "";
+  let more: Field[] = []; // folded away under "More"
   let typeOptions: string[] | null = null;
+  const isText = selection.kind === "overlay" && type === "text";
   switch (selection.kind) {
     case "shot":
       heading = `Shot ${selection.index + 1} in ${selection.beat}`;
       typeOptions = VISUALS;
-      fields = [...(visualFields[type] ?? []), ...motion];
+      fields = visualFields[type] ?? [];
+      if (TEXT_SHOTS.includes(type)) fields = [...fields, { k: "scale", label: "Size (%)", kind: "number" }];
+      more = motion;
       break;
     case "overlay":
       heading = `Overlay in ${selection.beat}`;
       typeOptions = OVERLAYS;
-      fields = [...(overlayFields[type] ?? []), ...overlayTiming];
+      if (isText) heading = "Text";
+      fields = (overlayFields[type] ?? []).filter((f) => !place.includes(f));
+      more = isText
+        ? [...textMore, ...overlayTiming]
+        : [...(overlayFields[type] ?? []).filter((f) => place.includes(f)), ...overlayTiming];
       break;
     case "beat":
       heading = `Beat ${selection.beat}`;
@@ -250,45 +279,8 @@ export default function Inspector({
           </Button>
         )}
       </div>
-      {item &&
-        (["start", "end"] as const).map((edge) => (
-          <Row label={edge === "start" ? "Start frame" : "End frame"} key={edge}>
-            <Input
-              type="number"
-              min={0}
-              step={1}
-              key={`${selection.beat}-${selection.index}-${Math.round(item[edge] * fps)}`}
-              defaultValue={Math.round(item[edge] * fps)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-              }}
-              onBlur={(e) => {
-                const frame = e.currentTarget.valueAsNumber;
-                if (Number.isInteger(frame) && frame >= 0 && frame !== Math.round(item[edge] * fps))
-                  onEdit({
-                    op: "trim",
-                    ref: selection,
-                    start: item.start,
-                    end: item.end,
-                    [edge]: frame / fps,
-                  });
-                e.currentTarget.value = String(Math.round(item[edge] * fps));
-              }}
-            />
-          </Row>
-        ))}
-      {typeOptions && (
-        <Row label="Type">
-          <NativeSelect value={type} onChange={(e) => set("type", e.target.value)}>
-            {typeOptions.map((o) => (
-              <NativeSelectOption key={o}>{o}</NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Row>
-      )}
-      {((selection.kind === "shot" &&
-        ["title", "kinetic", "keyword", "emoji", "code", "counter", "logo"].includes(type)) ||
-        (selection.kind === "overlay" && ["sticker", "label", "nametag"].includes(type))) && (
+      {((selection.kind === "shot" && TEXT_SHOTS.includes(type)) ||
+        (selection.kind === "overlay" && ["text", "sticker", "label", "nametag"].includes(type))) && (
         <FontPicker
           fonts={plan.fonts?.library}
           value={String(obj.typeface ?? "")}
@@ -305,7 +297,191 @@ export default function Inspector({
           onSet={(v) => set(f.k, v)}
         />
       ))}
+      {isText && <TextStyle obj={obj} onSet={(value) => onEdit({ op: "set", ref: selection, value })} />}
+      {(more.length > 0 || item) && (
+        <details className="insp-more">
+          <summary>More</summary>
+          {isText &&
+            (["fill", "outline"] as const).map((k) => (
+              <Row key={k} label={k === "fill" ? "Background" : "Outline"}>
+                <Colour value={String(obj[k] ?? "")} none onSet={(v) => set(k, v)} />
+              </Row>
+            ))}
+          {more.map((f) => (
+            <FieldInput
+              key={`${selection.beat}-${selection.kind}-${selection.index}-${f.k}`}
+              f={f}
+              value={obj[f.k]}
+              assets={assets}
+              onSet={(v) => set(f.k, v)}
+            />
+          ))}
+          {item &&
+            (["start", "end"] as const).map((edge) => (
+              <Row label={edge === "start" ? "Start frame" : "End frame"} key={edge}>
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  key={`${selection.beat}-${selection.index}-${Math.round(item[edge] * fps)}`}
+                  defaultValue={Math.round(item[edge] * fps)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
+                  onBlur={(e) => {
+                    const frame = e.currentTarget.valueAsNumber;
+                    if (Number.isInteger(frame) && frame >= 0 && frame !== Math.round(item[edge] * fps))
+                      onEdit({
+                        op: "trim",
+                        ref: selection,
+                        start: item.start,
+                        end: item.end,
+                        [edge]: frame / fps,
+                      });
+                    e.currentTarget.value = String(Math.round(item[edge] * fps));
+                  }}
+                />
+              </Row>
+            ))}
+          {typeOptions && (
+            <Row label="Type">
+              <NativeSelect value={type} onChange={(e) => set("type", e.target.value)}>
+                {typeOptions.map((o) => (
+                  <NativeSelectOption key={o}>{o}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Row>
+          )}
+        </details>
+      )}
     </div>
+  );
+}
+
+// Weight, size, alignment and colour of a text layer, as in Figma's panel.
+function TextStyle({
+  obj,
+  onSet,
+}: {
+  obj: Record<string, unknown>;
+  onSet: (value: Record<string, unknown>) => void;
+}) {
+  const size = Number(obj.size ?? 90);
+  const align = String(obj.align ?? "center");
+  return (
+    <>
+      <div className="insp-pair">
+        <NativeSelect
+          aria-label="Weight"
+          value={String(obj.weight ?? 800)}
+          onChange={(e) => onSet({ weight: Number(e.target.value) })}
+        >
+          {WEIGHTS.map(([w, name]) => (
+            <NativeSelectOption key={w} value={w}>
+              {name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <Input
+          key={size}
+          type="number"
+          aria-label="Font size"
+          title="Font size"
+          min={4}
+          defaultValue={size}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          onBlur={(e) => {
+            const v = e.currentTarget.valueAsNumber;
+            if (v >= 4 && v !== size) onSet({ size: v });
+          }}
+        />
+      </div>
+      <div className="insp-row">
+        <span>Align</span>
+        <div className="insp-align">
+          {(
+            [
+              ["left", TextAlignLeft],
+              ["center", TextAlignCenter],
+              ["right", TextAlignRight],
+            ] as const
+          ).map(([a, Icon]) => (
+            <Button
+              key={a}
+              type="button"
+              variant={align === a ? "secondary" : "ghost"}
+              size="icon-sm"
+              aria-label={`Align ${a}`}
+              aria-pressed={align === a}
+              onClick={() => onSet({ align: a })}
+            >
+              <Icon size={16} />
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="insp-row">
+        <span>Colour</span>
+        <Colour value={String(obj.color ?? "white")} onSet={(v) => onSet({ color: v })} />
+      </div>
+    </>
+  );
+}
+
+const SWATCHES = ["#ffffff", "#000000", "#ffd400", "#e6243a", "#26bede", "#2ecc71"];
+
+function Colour({
+  value,
+  none,
+  onSet,
+}: {
+  value: string;
+  none?: boolean; // can be switched off
+  onSet: (v: string | null) => void;
+}) {
+  const hex = value.startsWith("#") ? value : (palette[value] ?? "");
+  const picker = useRef<HTMLInputElement>(null);
+  const save = useRef(onSet);
+  save.current = onSet;
+  // React's onChange fires for every step inside the colour dialog; the
+  // browser's own "change" fires once, when a colour is chosen.
+  useEffect(() => {
+    const el = picker.current;
+    const done = () => el && save.current(el.value);
+    el?.addEventListener("change", done);
+    return () => el?.removeEventListener("change", done);
+  }, []);
+  useEffect(() => {
+    if (picker.current) picker.current.value = hex || "#000000";
+  }, [hex]);
+  return (
+    <span className="insp-colour">
+      {none && (
+        <Button
+          type="button"
+          size="xs"
+          variant={hex ? "ghost" : "secondary"}
+          aria-pressed={!hex}
+          onClick={() => onSet(null)}
+        >
+          None
+        </Button>
+      )}
+      {SWATCHES.map((c) => (
+        <button
+          key={c}
+          type="button"
+          className="insp-swatch"
+          style={{ background: c }}
+          aria-label={c}
+          aria-pressed={hex.toLowerCase() === c}
+          onClick={() => onSet(c)}
+        />
+      ))}
+      <input ref={picker} type="color" aria-label="Pick a colour" defaultValue={hex || "#000000"} />
+    </span>
   );
 }
 

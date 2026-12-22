@@ -943,47 +943,103 @@ textarea:not([data-slot]) {
 .pm-hover,
 .pm-sel {
   position: absolute;
-  pointer-events: none;
+  top: 0;
+  left: 0;
   z-index: 5;
+  display: none;
+  pointer-events: none;
 }
 .pm-hover {
-  outline: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: 1px solid color-mix(in srgb, #0d99ff 70%, transparent);
 }
 .pm-sel {
-  outline: 2px solid var(--accent);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  outline: 1.5px solid #0d99ff;
+  will-change: transform;
 }
-.pm-sel-shot {
-  outline-style: dashed;
-  outline-offset: -3px;
+.pm-sel[data-kind="fixed"] {
+  outline-offset: -2px;
 }
-.pm-handle {
+.pm-h {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--on-accent);
-  border-radius: 2px;
-  background: var(--accent);
-  cursor: nwse-resize;
+  width: 9px;
+  height: 9px;
+  margin: -5px;
+  border: 1.5px solid #0d99ff;
+  border-radius: 1px;
+  background: #fff;
   pointer-events: auto;
+}
+/* A larger area to grab than what is drawn. */
+.pm-h::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+  pointer-events: none;
+}
+.pm-h-nw,
+.pm-h-se {
+  cursor: nwse-resize;
+}
+.pm-h-ne,
+.pm-h-sw {
+  cursor: nesw-resize;
+}
+.pm-h-nw,
+.pm-h-n,
+.pm-h-ne {
+  top: 0;
+}
+.pm-h-sw,
+.pm-h-s,
+.pm-h-se {
+  top: 100%;
+}
+.pm-h-nw,
+.pm-h-w,
+.pm-h-sw {
+  left: 0;
+}
+.pm-h-ne,
+.pm-h-e,
+.pm-h-se {
+  left: 100%;
+}
+.pm-h-e,
+.pm-h-w {
+  top: 50%;
+  cursor: ew-resize;
+}
+.pm-h-n,
+.pm-h-s {
+  left: 50%;
+  display: none; /* height follows the text */
+}
+.pm-h-rotate {
+  top: -22px;
+  left: 50%;
+  border-radius: 50%;
+  cursor: grab;
+}
+.pm-sel:not([data-kind="text"]) :is(.pm-h-e, .pm-h-w),
+.pm-sel[data-kind="fixed"] .pm-h,
+.pm-sel[data-kind="arrow"] .pm-h,
+.pm-sel[data-typing] .pm-h {
+  display: none;
 }
 .pm-snap {
   position: absolute;
-  pointer-events: none;
-  background: var(--highlight);
+  top: 0;
+  left: 0;
   z-index: 6;
+  display: none;
+  background: #ff3e8a;
+  pointer-events: none;
 }
 .pm-snap-x {
-  left: 50%;
-  top: 0;
   bottom: 0;
   width: 1px;
 }
 .pm-snap-y {
-  top: 50%;
-  left: 0;
   right: 0;
   height: 1px;
 }
