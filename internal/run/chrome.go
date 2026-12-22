@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -67,6 +68,7 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 		"--disable-background-timer-throttling", "--disable-renderer-backgrounding",
 		"--disable-backgrounding-occluded-windows", "--disable-extensions",
 		fmt.Sprintf("--window-size=%d,%d", w, h), "about:blank")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // so Close can end the whole family
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		return nil, err
@@ -266,8 +268,16 @@ func (c *Chrome) Close() {
 		c.conn.Close()
 	}
 	if c.cmd != nil && c.cmd.Process != nil {
+		// Chrome is a family of processes. Any that outlive the first one keep
+		// memory, and keep writing to the folder while it is being removed.
+		_ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
 		_ = c.cmd.Process.Kill()
 		_ = c.cmd.Wait()
 	}
-	os.RemoveAll(c.dir)
+	for range 20 {
+		if os.RemoveAll(c.dir) == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
