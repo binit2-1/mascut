@@ -96,7 +96,7 @@ Answer with only JSON:
 
 The moods, all of them:
 %s
-A viewer has to read the mood in half a second at a small size, from the hands and the whole silhouette and not only the face. But these are the gestures of somebody telling a story, not a pantomime: "explaining", "open", "pointing", "idea" and "thinking" are seen most of the time and must look relaxed. Only "surprised", "sad" and "angry" are exaggerated. Use "bounce", "shake" and "sob" for at most one mood each; the others stand still or sway. Keep the character's own style.`, c.View, about, poseHelp, moodList(nil))
+A viewer has to read the mood in half a second at a small size, from the hands and the whole silhouette and not only the face. But these are the gestures of somebody telling a story, not a pantomime: "explaining", "open", "pointing", "idea" and "thinking" are seen most of the time and must look relaxed. Only "surprised", "sad", "angry", "disappointed" and "crying" are exaggerated. For the signs of a feeling (a vein of anger, tears, blushing cheeks) use "marks" and do not draw them yourself. Use "bounce", "shake" and "sob" for at most one mood each; the others stand still or sway. Keep the character's own style.`, c.View, about, poseHelp, moodList(nil))
 
 	var last error
 	for range 3 {

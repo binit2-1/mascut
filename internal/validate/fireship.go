@@ -68,12 +68,12 @@ const (
 	figureMost   = 0.85
 	figureHold   = 5.0  // longest time in one mood
 	figureBrief  = 0.6  // shortest time in one mood
-	figureStrong = 20.0 // one shocked, sad or angry moment at most every so many seconds
+	figureStrong = 20.0 // one shocked, sad, angry, let down or crying moment at most every so many seconds
 	figureSame   = 0.5  // share of one mood
 )
 
-var strong = map[string]bool{"surprised": true, "sad": true, "angry": true}
-var cheerful = map[string]bool{"happy": true, "excited": true}
+var strong = map[string]bool{"surprised": true, "sad": true, "angry": true, "disappointed": true, "crying": true}
+var cheerful = map[string]bool{"happy": true, "excited": true, "proud": true}
 
 // figures checks the character that tells the story, when there is one.
 func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
@@ -133,7 +133,7 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 		add("", "the character is on screen %.0f%% of the time: it must be 50 to 75%%", s*100)
 	}
 	if most := 1 + int(p.Duration()/figureStrong); len(outbursts) > most {
-		add("", "the character is shocked, sad or angry %d times (%s): at most %d. The others are calm: explaining, open, pointing, idea, thinking or worried", len(outbursts), strings.Join(outbursts, ", "), most)
+		add("", "the character is shocked, sad, angry, let down or crying %d times (%s): at most %d. The others are calm: explaining, open, pointing, idea, thinking or worried", len(outbursts), strings.Join(outbursts, ", "), most)
 	}
 	for _, m := range slices.Sorted(maps.Keys(share)) {
 		if count >= 5 && share[m]/seen > figureSame {

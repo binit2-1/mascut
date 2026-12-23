@@ -116,7 +116,7 @@ How it moves (`image` and `text`; `sticker` takes `move` and `exit`):
 | `image` | `asset`, `x`, `y`, `scale`, `rot`, `style`: bw \| outline \| glow \| soft, `enter`, `move`, `exit` | A cutout, GIF sticker, moving character or photo over the shot |
 | `emoji` | `text` | A big emoji pop |
 | `label` | `text` | The old white label (prefer `sticker`) |
-| `character` | `asset`, `face` (brows, eyes, gaze, mouth; see `character.md`), `mood`: explaining \| open \| pointing \| idea \| happy \| excited \| thinking \| unsure \| worried \| surprised \| sad \| angry \| neutral, `x`, `y`, `scale` (width in %), `flip`, `enter`, `exit` | The project's own talking figure, only when it has one (`character.md`). Its mouth follows the narration. Two in a row with the same asset swap mood in place |
+| `character` | `asset`, `face` (brows, eyes, gaze, mouth, mark; see `character.md`), `mood`: explaining \| open \| pointing \| idea \| happy \| excited \| thinking \| unsure \| worried \| surprised \| sad \| angry \| neutral \| proud \| disappointed \| crying, `x`, `y`, `scale` (width in %), `flip`, `enter`, `exit` | The project's own talking figure, only when it has one (`character.md`). Its mouth follows the narration. Two in a row with the same asset swap mood in place |
 
 ## Assets
 Reference media by id. `mascut assets use <id> <dir>` copies its provenance into `plan.assets`, and `credits.md` lists every source at render.

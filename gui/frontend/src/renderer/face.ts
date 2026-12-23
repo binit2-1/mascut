@@ -5,6 +5,7 @@
 // lowered brow cuts the top of the eye off along a straight edge, as animators
 // draw it.
 import type { Mouth } from "./character";
+import type { Spots } from "./marks";
 
 type P = [number, number];
 type Side = "L" | "R"; // of the picture, not of the person
@@ -46,6 +47,7 @@ export interface Look {
   gaze?: P; // -1 to 1: right, down
   pupil?: number;
   mouth?: string; // smile | flat | frown | smirk
+  blank?: boolean; // white eyes, without iris
 }
 
 /** A change to the mood's look for one moment, in words. */
@@ -54,6 +56,7 @@ export interface FaceWords {
   eyes?: string;
   gaze?: string;
   mouth?: string;
+  mark?: string; // see marks.ts; none takes away what the mood has
 }
 
 const atLeast = (e: Look["eyeL"], top: number, tilt = 0): Look["eyeL"] => [
@@ -112,6 +115,7 @@ const EYES: Record<string, (l: Look) => Look> = {
   }),
   closed: () => ({ shut: "closed" }),
   happy: () => ({ shut: "happy" }),
+  blank: () => ({ open: 1, shut: "", blank: true, eyeL: [0.3, 0.2, 0], eyeR: [0.3, 0.2, 0] }),
 };
 const GAZE: Record<string, P> = {
   viewer: [0, 0],
@@ -204,9 +208,20 @@ const smirk = (f: Face, svg: string) =>
 export function faceSVG(f: Face, uid: string): string {
   const stroke = `fill="none" stroke="#000" stroke-width="${f.line}" stroke-linecap="round" stroke-linejoin="round"`;
   const eye = (s: Side) =>
-    `<clipPath id="${uid}-eye${s}"><path data-hole="${s}"/></clipPath><path data-hole="${s}" fill="#fff"/><g clip-path="url(#${uid}-eye${s})"><g data-iris="${s}">${f.eyes[s].iris}<g data-pupil="${s}">${f.eyes[s].pupil ?? ""}</g></g></g><path data-lid="${s}" ${stroke}/>`;
+    `<clipPath id="${uid}-eye${s}"><path data-hole="${s}"/></clipPath><path data-hole="${s}" fill="#fff"/><g clip-path="url(#${uid}-eye${s})"><g data-iris="${s}">${f.eyes[s].iris}<g data-pupil="${s}">${f.eyes[s].pupil ?? ""}</g><g data-mark="eye${s}"></g></g></g><path data-lid="${s}" ${stroke}/>`;
   const brow = (s: Side) => `<g data-brow="${s}">${f.brows[s].svg}</g>`;
-  return `${eye("L")}${eye("R")}${brow("L")}${brow("R")}<g data-lips=""></g>`;
+  return `<g data-mark="under"></g>${eye("L")}${eye("R")}${brow("L")}${brow("R")}<g data-lips=""></g><g data-mark="over"></g>`;
+}
+
+/** Where its eyes and mouth are in this look, for the marks. */
+export function spotsOf(f: Face, look: Look): Spots {
+  const eye = (s: Side) => {
+    const { top, bottom } = lids(f.eyes[s], s, look);
+    const ys = [...top, ...bottom].map((p) => p[1]);
+    const mid = bottom[Math.floor(bottom.length / 2)];
+    return { from: top[0], to: top[top.length - 1], mid: f.eyes[s].mid, low: mid[1], high: Math.min(...ys) };
+  };
+  return { eyes: { L: eye("L"), R: eye("R") }, mouth: f.mid, ink: "#1a1a22", whole: true };
 }
 
 /** Puts a face into a look. lift raises the brows a little, on a stressed word. */
@@ -228,6 +243,7 @@ export function poseFace(el: Element, f: Face, look: Look, mouth: Mouth, blink: 
     set(`[data-hole="${s}"]`, "d", hole);
     set(`[data-lid="${s}"]`, "d", line(top) + line(bottom));
     const [gx, gy] = look.gaze ?? [0, 0];
+    set(`[data-iris="${s}"]`, "visibility", look.blank ? "hidden" : "visible");
     set(`[data-iris="${s}"]`, "transform", `translate(${n(gx * wide * 0.23)} ${n(gy * tall * 0.22)})`);
     const [px, py] = eye.mid;
     const k = look.pupil ?? 1;

@@ -1254,7 +1254,22 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			]
 		}),
 		closed: () => ({ shut: "closed" }),
-		happy: () => ({ shut: "happy" })
+		happy: () => ({ shut: "happy" }),
+		blank: () => ({
+			open: 1,
+			shut: "",
+			blank: true,
+			eyeL: [
+				.3,
+				.2,
+				0
+			],
+			eyeR: [
+				.3,
+				.2,
+				0
+			]
+		})
 	};
 	var GAZE = {
 		viewer: [0, 0],
@@ -1277,8 +1292,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		if (words?.mouth) l.mouth = words.mouth;
 		return l;
 	}
-	var n$1 = (v) => +v.toFixed(1);
-	var line = (ps) => ps.map(([x, y], i) => `${i ? "L" : "M"}${n$1(x)} ${n$1(y)}`).join("");
+	var n$2 = (v) => +v.toFixed(1);
+	var line = (ps) => ps.map(([x, y], i) => `${i ? "L" : "M"}${n$2(x)} ${n$2(y)}`).join("");
 	/** The two lid lines of an eye, as they are drawn. */
 	function lids(eye, side, look, blink = false) {
 		const [a0, a1] = [eye.top[0], eye.top[eye.top.length - 1]];
@@ -1357,13 +1372,37 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		}
 		return Object.values(Object.values(f.mouths)[0] ?? {})[0] ?? "";
 	}
-	var smirk = (f, svg) => `<g transform="translate(${n$1(f.mid[0] + 14)} ${n$1(f.mid[1])}) rotate(-7) scale(.8) translate(${n$1(-f.mid[0])} ${n$1(-f.mid[1])})">${svg}</g>`;
+	var smirk = (f, svg) => `<g transform="translate(${n$2(f.mid[0] + 14)} ${n$2(f.mid[1])}) rotate(-7) scale(.8) translate(${n$2(-f.mid[0])} ${n$2(-f.mid[1])})">${svg}</g>`;
 	/** The empty places of a face; poseFace fills them. uid keeps its clips apart from other figures. */
 	function faceSVG(f, uid) {
 		const stroke = `fill="none" stroke="#000" stroke-width="${f.line}" stroke-linecap="round" stroke-linejoin="round"`;
-		const eye = (s) => `<clipPath id="${uid}-eye${s}"><path data-hole="${s}"/></clipPath><path data-hole="${s}" fill="#fff"/><g clip-path="url(#${uid}-eye${s})"><g data-iris="${s}">${f.eyes[s].iris}<g data-pupil="${s}">${f.eyes[s].pupil ?? ""}</g></g></g><path data-lid="${s}" ${stroke}/>`;
+		const eye = (s) => `<clipPath id="${uid}-eye${s}"><path data-hole="${s}"/></clipPath><path data-hole="${s}" fill="#fff"/><g clip-path="url(#${uid}-eye${s})"><g data-iris="${s}">${f.eyes[s].iris}<g data-pupil="${s}">${f.eyes[s].pupil ?? ""}</g><g data-mark="eye${s}"></g></g></g><path data-lid="${s}" ${stroke}/>`;
 		const brow = (s) => `<g data-brow="${s}">${f.brows[s].svg}</g>`;
-		return `${eye("L")}${eye("R")}${brow("L")}${brow("R")}<g data-lips=""></g>`;
+		return `<g data-mark="under"></g>${eye("L")}${eye("R")}${brow("L")}${brow("R")}<g data-lips=""></g><g data-mark="over"></g>`;
+	}
+	/** Where its eyes and mouth are in this look, for the marks. */
+	function spotsOf(f, look) {
+		const eye = (s) => {
+			const { top, bottom } = lids(f.eyes[s], s, look);
+			const ys = [...top, ...bottom].map((p) => p[1]);
+			const mid = bottom[Math.floor(bottom.length / 2)];
+			return {
+				from: top[0],
+				to: top[top.length - 1],
+				mid: f.eyes[s].mid,
+				low: mid[1],
+				high: Math.min(...ys)
+			};
+		};
+		return {
+			eyes: {
+				L: eye("L"),
+				R: eye("R")
+			},
+			mouth: f.mid,
+			ink: "#1a1a22",
+			whole: true
+		};
 	}
 	/** Puts a face into a look. lift raises the brows a little, on a stressed word. */
 	function poseFace(el, f, look, mouth, blink, lift = 0) {
@@ -1389,13 +1428,14 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			set(`[data-hole="${s}"]`, "d", hole);
 			set(`[data-lid="${s}"]`, "d", line(top) + line(bottom));
 			const [gx, gy] = look.gaze ?? [0, 0];
-			set(`[data-iris="${s}"]`, "transform", `translate(${n$1(gx * wide * .23)} ${n$1(gy * tall * .22)})`);
+			set(`[data-iris="${s}"]`, "visibility", look.blank ? "hidden" : "visible");
+			set(`[data-iris="${s}"]`, "transform", `translate(${n$2(gx * wide * .23)} ${n$2(gy * tall * .22)})`);
 			const [px, py] = eye.mid;
 			const k = look.pupil ?? 1;
 			set(`[data-pupil="${s}"]`, "transform", `translate(${px} ${py}) scale(${k}) translate(${-px} ${-py})`);
 			const [up, slant] = look[`brow${s}`] ?? [0, 0];
 			const [bx, by] = f.brows[s].mid;
-			set(`[data-brow="${s}"]`, "transform", `translate(0 ${n$1(-(up + lift) * tall)}) rotate(${n$1(s === "L" ? slant : -slant)} ${n$1(bx)} ${n$1(by)})`);
+			set(`[data-brow="${s}"]`, "transform", `translate(0 ${n$2(-(up + lift) * tall)}) rotate(${n$2(s === "L" ? slant : -slant)} ${n$2(bx)} ${n$2(by)})`);
 		}
 		const lips = el.querySelector("[data-lips]");
 		const feeling = look.mouth ?? "smile";
@@ -1404,11 +1444,170 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			lips.innerHTML = mouthOf(f, feeling, mouth);
 		}
 	}
+	// src/renderer/marks.ts
+	/** The marks a mood has by itself. */
+	var MOOD_MARKS = {
+		angry: ["anger"],
+		disappointed: ["gloom", "bags"],
+		crying: ["tears"],
+		proud: ["blush", "sparkle"]
+	};
+	var n$1 = (v) => +v.toFixed(1);
+	var SIDES = ["L", "R"];
+	var out = (s) => s === "L" ? -1 : 1;
+	function eyeOf(s, side) {
+		const { from, to, low } = s.eyes[side];
+		const w = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+		const u = [(to[0] - from[0]) / w, (to[1] - from[1]) / w];
+		const cx = (from[0] + to[0]) / 2;
+		const at = (a, d) => [cx + a * w * u[0] - d * w * u[1], low + a * w * u[1] + d * w * u[0]];
+		return {
+			w,
+			at,
+			turn: Math.atan2(u[1], u[0]) * 180 / Math.PI
+		};
+	}
+	var xy = ([x, y]) => `${n$1(x)} ${n$1(y)}`;
+	function star(x, y, r) {
+		const q = r * .16;
+		return `<path d="M${n$1(x)} ${n$1(y - r)}Q${n$1(x + q)} ${n$1(y - q)} ${n$1(x + r)} ${n$1(y)}Q${n$1(x + q)} ${n$1(y + q)} ${n$1(x)} ${n$1(y + r)}Q${n$1(x - q)} ${n$1(y + q)} ${n$1(x - r)} ${n$1(y)}Q${n$1(x - q)} ${n$1(y - q)} ${n$1(x)} ${n$1(y - r)}Z" fill="#fff"/>`;
+	}
+	/** One layer of the given marks. uid keeps its gradients apart from other figures. */
+	function marksSVG(marks, layer, s, uid) {
+		let svg = "";
+		const w = (eyeOf(s, "L").w + eyeOf(s, "R").w) / 2;
+		const has = (m) => marks.includes(m);
+		if (layer === "under") {
+			if (has("gloom")) {
+				const [l, r] = [s.eyes.L.mid, s.eyes.R.mid];
+				const mid = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2];
+				const turn = Math.atan2(r[1] - l[1], r[0] - l[0]) * 180 / Math.PI;
+				const g = `gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n$1(-2.6 * w)}" y2="${n$1(.25 * w)}"`;
+				const shade = s.whole ? `<linearGradient id="${uid}-gloom" ${g}><stop stop-color="#3d4262" stop-opacity=".78"/><stop offset=".7" stop-color="#4a4d6b" stop-opacity=".5"/><stop offset="1" stop-color="#5d5a72" stop-opacity="0"/></linearGradient><rect x="${n$1(-6 * w)}" y="${n$1(-6 * w)}" width="${n$1(12 * w)}" height="${n$1(6.2 * w)}" fill="url(#${uid}-gloom)"/>` : "";
+				const lines = [
+					-.62,
+					-.38,
+					-.1,
+					.16,
+					.44,
+					.66
+				].map((x, i) => {
+					const top = (s.whole ? -1.62 : -1.42) * w;
+					return `M${n$1(x * w * 1.6)} ${n$1(top)}v${n$1(w * [
+						.5,
+						.78,
+						.6,
+						.86,
+						.66,
+						.46
+					][i])}`;
+				}).join("");
+				svg += `<g transform="translate(${xy(mid)}) rotate(${n$1(turn)})">${shade}<path d="${lines}" fill="none" stroke="#2f3350" stroke-opacity=".6" stroke-width="${n$1(w * .035)}" stroke-linecap="round"/></g>`;
+			}
+			for (const side of SIDES) {
+				const { at, turn, w: ew } = eyeOf(s, side);
+				if (has("bags")) {
+					const k = out(side) * .05;
+					const line = (a, b, d, sag) => `M${xy(at(a + k, d))}Q${xy(at((a + b) / 2 + k, d + sag))} ${xy(at(b + k, d))}`;
+					svg += `<path d="M${xy(at(-.46, -.12))}Q${xy(at(-.34 + k, .38))} ${xy(at(k, .36))}Q${xy(at(.34 + k, .36))} ${xy(at(.46, -.12))}Z" fill="#6b3f58" fill-opacity=".42"/><path d="${line(-.34, .26, .13, .1)}${line(-.16, .34, .24, .07)}" fill="none" stroke="${s.ink}" stroke-opacity=".75" stroke-width="${n$1(ew * .035)}" stroke-linecap="round"/>`;
+				}
+				if (has("blush")) {
+					const [x, y] = at(out(side) * (s.whole ? .16 : .6), s.whole ? .36 : .3);
+					const lines = [
+						-.2,
+						0,
+						.2
+					].map((a) => `M${n$1((a + .05) * ew)} ${n$1(-.1 * ew)}l${n$1(-.1 * ew)} ${n$1(.2 * ew)}`).join("");
+					svg += `<radialGradient id="${uid}-blush${side}"><stop stop-color="#ff5d6c" stop-opacity=".75"/><stop offset=".55" stop-color="#ff6b78" stop-opacity=".42"/><stop offset="1" stop-color="#ff7d88" stop-opacity="0"/></radialGradient><g transform="translate(${n$1(x)} ${n$1(y)}) rotate(${n$1(turn)})"><ellipse rx="${n$1(ew * .52)}" ry="${n$1(ew * .3)}" fill="url(#${uid}-blush${side})"/><path d="${lines}" fill="none" stroke="#d93a50" stroke-opacity=".85" stroke-width="${n$1(ew * .035)}" stroke-linecap="round"/></g>`;
+				}
+			}
+		}
+		if (layer === "eyeL" || layer === "eyeR") {
+			if (!has("sparkle")) return "";
+			const side = layer === "eyeL" ? "L" : "R";
+			const e = s.eyes[side];
+			const { w: ew } = eyeOf(s, side);
+			const tall = Math.abs(e.low - e.high);
+			const r = Math.min(ew, tall * 1.3) * .2;
+			const [x, y] = e.mid;
+			svg += `<g data-twinkle="0" data-at="${xy([x + r * .55, y - r * .6])}">${star(x + r * .55, y - r * .6, r * 1.15)}</g><g data-twinkle="1" data-at="${xy([x - r * .75, y + r * .75])}">${star(x - r * .75, y + r * .75, r * .7)}</g>`;
+		}
+		if (layer === "over") for (const side of SIDES) {
+			const { at, w: ew } = eyeOf(s, side);
+			if (has("tears")) svg += `<g data-stream="${side}"><path data-water="" fill="#a9dcfa" fill-opacity=".93" stroke="#4d93c4" stroke-width="${n$1(ew * .03)}" stroke-linejoin="round"/><path data-shine="" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="${n$1(ew * .045)}" stroke-linecap="round"/></g>`;
+			if (has("tear") && side === "L") {
+				const [x, y] = at(-.2, -.02);
+				const r = ew * .17;
+				svg += `<g data-drop="${n$1(ew)}"><path d="M${n$1(x)} ${n$1(y - r * 1.5)}C${n$1(x + r * .5)} ${n$1(y - r * .5)} ${n$1(x + r)} ${n$1(y)} ${n$1(x + r)} ${n$1(y + r * .45)}A${n$1(r)} ${n$1(r)} 0 0 1 ${n$1(x - r)} ${n$1(y + r * .45)}C${n$1(x - r)} ${n$1(y)} ${n$1(x - r * .5)} ${n$1(y - r * .5)} ${n$1(x)} ${n$1(y - r * 1.5)}Z" fill="#a9dcfa" stroke="#4d93c4" stroke-width="${n$1(ew * .03)}"/><path d="M${n$1(x - r * .45)} ${n$1(y + r * .5)}a${n$1(r * .5)} ${n$1(r * .5)} 0 0 0 ${n$1(r * .35)} ${n$1(r * .45)}" fill="none" stroke="#fff" stroke-width="${n$1(ew * .03)}" stroke-linecap="round"/></g>`;
+			}
+		}
+		if (layer === "top" && has("anger")) {
+			const { at } = eyeOf(s, "R");
+			const [x, y] = at(.42, s.whole ? -2.35 : -2.75);
+			const r = w * (s.whole ? .5 : .62);
+			const bows = [
+				0,
+				90,
+				180,
+				270
+			].map((a) => `<path d="M${n$1(-.66 * r)} ${n$1(-r)}Q${n$1(0)} ${n$1(.02 * r)} ${n$1(.66 * r)} ${n$1(-r)}" transform="rotate(${a})"/>`).join("");
+			svg += `<g data-vein="" data-at="${xy([x, y])}"><g fill="none"><g stroke="${s.ink}" stroke-width="${n$1(r * .44)}" stroke-linecap="square">${bows}</g><g stroke="#f23036" stroke-width="${n$1(r * .27)}">${bows}</g></g></g>`;
+		}
+		return svg;
+	}
+	/** Moves the marks: the vein throbs, tears run, stars twinkle. t counts from the start of the mood. */
+	function moveMarks(root, s, t) {
+		const vein = root.querySelector("[data-vein]");
+		if (vein) {
+			const pop = t < .3 ? 1 - Math.exp(-14 * t) * Math.cos(20 * t) : 1;
+			const k = Math.max(.01, pop) * (1 + .1 * Math.max(0, Math.sin(t * 12.5)) ** 2);
+			vein.setAttribute("transform", `translate(${vein.dataset.at}) rotate(8) scale(${k.toFixed(3)})`);
+		}
+		for (const g of root.querySelectorAll("[data-stream]")) {
+			const side = g.dataset.stream;
+			const { at, w } = eyeOf(s, side);
+			const grown = Math.min(1, t / .35);
+			const long = (s.whole ? 4 : 1.35) * grown;
+			const wide = .2;
+			const sway = (d, k) => Math.sin(d * 7.5 - t * 11 + k) * .035;
+			const edge = (sideways, k) => {
+				const ps = [];
+				for (let i = 0; i <= 26; i++) {
+					const d = -.03 + long * i / 26;
+					const narrow = Math.min(1, .7 + d * 1.2);
+					ps.push(at(-out(side) * .02 + sideways * narrow + sway(d, k), d));
+				}
+				return ps;
+			};
+			const [a, b] = [edge(-.2, 0), edge(wide, .9)];
+			const end = b[b.length - 1];
+			const tip = at(-out(side) * .02, long + wide * .9);
+			g.querySelector("[data-water]")?.setAttribute("d", `M${a.map(xy).join("L")}Q${xy(tip)} ${xy(end)}L${b.reverse().map(xy).join("L")}Z`);
+			g.querySelector("[data-shine]")?.setAttribute("d", `M${edge(-.2 * .45, .3).slice(2, -3).map(xy).join("L")}`);
+			g.style.opacity = w > 0 ? "" : "0";
+		}
+		const drop = root.querySelector("[data-drop]");
+		if (drop) {
+			const turn = t / 2.4 % 1;
+			const fall = Math.max(0, turn - .35) / .65;
+			drop.setAttribute("transform", `translate(0 ${n$1(Number(drop.dataset.drop) * fall * fall * 1.5)})`);
+			drop.style.opacity = String(n$1(turn < .12 ? turn / .12 : fall > .8 ? (1 - fall) / .2 : 1));
+		}
+		for (const el of root.querySelectorAll("[data-twinkle]")) {
+			const i = Number(el.dataset.twinkle);
+			const [x, y] = (el.dataset.at ?? "0 0").split(" ").map(Number);
+			const k = .86 + .2 * Math.sin(t * 7 + i * 2.4);
+			el.setAttribute("transform", `translate(${x} ${y}) rotate(${n$1(Math.sin(t * 3 + i) * 10)}) scale(${k.toFixed(3)}) translate(${-x} ${-y})`);
+		}
+	}
 	// src/renderer/character.ts
 	var nearest = {
 		open: "explaining",
 		idea: "explaining",
-		worried: "unsure"
+		worried: "unsure",
+		proud: "happy",
+		disappointed: "sad",
+		crying: "sad"
 	};
 	var moodOf = (c, name) => c.moods[name] ?? c.moods[nearest[name]] ?? c.moods.explaining ?? {};
 	var parents = {
@@ -1520,7 +1719,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		if (c.face && pose) {
 			const [x, y] = pose.at ?? [0, 0];
 			const extra = (under) => (mood.draw ?? []).filter((e) => !!e.under === under).map((e) => `<g data-x="${e.move ?? ""}">${e.svg}</g>`).join("");
-			return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${pose.defs ?? ""}<clipPath id="${uid}-face">${pose.clip}</clipPath></defs><g data-all=""><g transform="translate(${x} ${y})">${extra(true)}${pose.back}<g clip-path="url(#${uid}-face)"><g data-face="" transform="matrix(${pose.face.join(" ")})">${faceSVG(c.face, uid)}</g></g>${pose.front}${extra(false)}</g></g></svg>`;
+			return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${pose.defs ?? ""}<clipPath id="${uid}-face">${pose.clip}</clipPath></defs><g data-all=""><g transform="translate(${x} ${y})">${extra(true)}${pose.back}<g clip-path="url(#${uid}-face)"><g data-face="" transform="matrix(${pose.face.join(" ")})">${faceSVG(c.face, uid)}</g></g>${pose.front}${extra(false)}<g data-mark="top" transform="matrix(${pose.face.join(" ")})"></g></g></g></svg>`;
 		}
 		const of = partOf(c);
 		const hide = /* @__PURE__ */ new Set([...mood.hide ?? [], ...c.parts.mouth?.units ?? []]);
@@ -1541,8 +1740,13 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const lastHead = Math.max(-1, ...units.map((_, i) => of[i] && of[i] !== "body" && !of[i].startsWith("arm") ? i : -1));
 		const mouthAt = drawnAt >= 0 ? drawnAt : lastHead >= 0 ? lastHead : units.length - 1;
 		const eyesAt = Math.max(-1, ...c.parts.eyeL?.units ?? [], ...c.parts.eyeR?.units ?? []);
-		const body = units.map((svg, i) => (hide.has(i) ? "" : g(of[i] ?? "body", svg)) + (i === mouthAt ? mouth : "") + (i === (eyesAt >= 0 ? eyesAt : mouthAt) ? eyes : "")).join("");
-		return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${c.defs ?? ""}</defs><g data-all="">${extras(true)}${body}${extras(false)}</g></svg>`;
+		const body = units.map((svg, i) => (hide.has(i) ? "" : g(of[i] ?? "body", svg)) + (i === mouthAt ? mouth : "") + (i === (eyesAt >= 0 ? eyesAt : mouthAt) ? eyes + [
+			"under",
+			"eyeL",
+			"eyeR",
+			"over"
+		].map((l) => g("head", "", ` data-mark="${l}"`)).join("") : "")).join("");
+		return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${c.defs ?? ""}</defs><g data-all="">${extras(true)}${body}${extras(false)}${g("head", "", ` data-mark="top"`)}</g></svg>`;
 	}
 	var hash = (v) => {
 		const s = Math.sin(v * 127.1) * 43758.5453;
@@ -1581,7 +1785,10 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			y: -b[0] * eye,
 			rot: b[1] * turn
 		};
-		if (face.eyes) m.eyes = face.eyes === "squint" ? "half" : face.eyes;
+		if (face.eyes) m.eyes = {
+			squint: "half",
+			blank: "closed"
+		}[face.eyes] ?? face.eyes;
 		if (face.mouth) m.mouth = {
 			smile: .8,
 			smirk: .4,
@@ -1589,6 +1796,47 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			frown: -.6
 		}[face.mouth] ?? m.mouth;
 		return m;
+	}
+	/** Eyes and mouth of a character made of parts, when it has all of them. */
+	function partSpots(c) {
+		const [l, r, m] = [
+			c.parts.eyeL?.box,
+			c.parts.eyeR?.box,
+			c.parts.mouth?.box
+		];
+		if (!l || !r || !m) return null;
+		const eye = ([x, y, w, h]) => {
+			const wide = Math.max(w, m[2] * .42);
+			return {
+				from: [x - wide / 2, y],
+				to: [x + wide / 2, y],
+				mid: [x, y],
+				low: y + h / 2,
+				high: y - h / 2
+			};
+		};
+		return {
+			eyes: {
+				L: eye(l),
+				R: eye(r)
+			},
+			mouth: [m[0], m[1]],
+			ink: c.ink,
+			whole: false
+		};
+	}
+	/** The signs of a feeling: the mood's own, and one more for this moment. */
+	function mark(svg, moodName, mood, more, s, t) {
+		if (!s) return;
+		const own = mood.marks ?? (mood.draw?.length ? [] : MOOD_MARKS[moodName] ?? []);
+		const list = more === "none" ? [] : more && !own.includes(more) ? [...own, more] : own;
+		const root = svg;
+		const key = JSON.stringify([list, s]);
+		if (root.dataset.marks !== key) {
+			root.dataset.marks = key;
+			for (const el of svg.querySelectorAll("[data-mark]")) el.innerHTML = marksSVG(list, el.dataset.mark, s, `m${svg.querySelector("clipPath")?.id ?? moodName}`);
+		}
+		if (list.length) moveMarks(svg, s, t);
 	}
 	/** Puts the figure in its place for time t (seconds since the mood began). */
 	function poseFigure(svg, c, moodName, t, mouth, clock = t, acting = {}) {
@@ -1604,6 +1852,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			const hop = mood.motion === "bounce" ? Math.abs(Math.sin(t * 6.5)) * h * .02 : 0;
 			svg.querySelector("[data-all]")?.setAttribute("transform", `translate(${n(shake)} ${n(-hop)})`);
 			extrasAt(svg, t, w, h);
+			mark(svg, moodName, mood, acting.face?.mark, spotsOf(c.face, look), t);
 			return;
 		}
 		if (acting.face) mood = older(c, mood, acting.face);
@@ -1686,6 +1935,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}
 		}
 		extrasAt(svg, t, vw, vh);
+		mark(svg, moodName, mood, acting.face?.mark, partSpots(c), t);
+		for (const el of svg.querySelectorAll("[data-mark^=\"eye\"]")) el.style.visibility = shut || blink ? "hidden" : "";
 	}
 	/** Tears fall, sparks pulse. */
 	function extrasAt(svg, t, vw, vh) {

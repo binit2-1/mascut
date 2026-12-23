@@ -3,7 +3,8 @@
 // stand in every mood. Everything here is a function of the time, so a frame
 // looks the same in the preview and in the export.
 
-import { type Body, type Face, type FaceWords, faceSVG, type Look, lookOf, poseFace } from "./face";
+import { type Body, type Face, type FaceWords, faceSVG, type Look, lookOf, poseFace, spotsOf } from "./face";
+import { type Layer, MOOD_MARKS, marksSVG, moveMarks, type Spots } from "./marks";
 
 // closed, slightly open, wide, round, teeth, open, puckered, teeth on the lip
 export type Mouth = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -41,6 +42,7 @@ export interface Mood {
   art?: string; // a picture of its own instead of the drawing
   body?: string; // characters with a face: which of the bodies
   look?: Look;
+  marks?: string[]; // signs of the feeling, see marks.ts; without it the mood's usual ones
 }
 
 export interface Character {
@@ -59,7 +61,14 @@ export interface Character {
 }
 
 // Characters made before a mood existed use the nearest one they have.
-const nearest: Record<string, string> = { open: "explaining", idea: "explaining", worried: "unsure" };
+const nearest: Record<string, string> = {
+  open: "explaining",
+  idea: "explaining",
+  worried: "unsure",
+  proud: "happy",
+  disappointed: "sad",
+  crying: "sad",
+};
 const moodOf = (c: Character, name: string): Mood =>
   c.moods[name] ?? c.moods[nearest[name]] ?? c.moods.explaining ?? {};
 
@@ -159,7 +168,7 @@ export function figureSVG(
         .filter((e) => !!e.under === under)
         .map((e) => `<g data-x="${e.move ?? ""}">${e.svg}</g>`)
         .join("");
-    return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${pose.defs ?? ""}<clipPath id="${uid}-face">${pose.clip}</clipPath></defs><g data-all=""><g transform="translate(${x} ${y})">${extra(true)}${pose.back}<g clip-path="url(#${uid}-face)"><g data-face="" transform="matrix(${pose.face.join(" ")})">${faceSVG(c.face, uid)}</g></g>${pose.front}${extra(false)}</g></g></svg>`;
+    return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${pose.defs ?? ""}<clipPath id="${uid}-face">${pose.clip}</clipPath></defs><g data-all=""><g transform="translate(${x} ${y})">${extra(true)}${pose.back}<g clip-path="url(#${uid}-face)"><g data-face="" transform="matrix(${pose.face.join(" ")})">${faceSVG(c.face, uid)}</g></g>${pose.front}${extra(false)}<g data-mark="top" transform="matrix(${pose.face.join(" ")})"></g></g></g></svg>`;
   }
   const of = partOf(c);
   const hide = new Set([...(mood.hide ?? []), ...(c.parts.mouth?.units ?? [])]);
@@ -210,10 +219,15 @@ export function figureSVG(
       (svg, i) =>
         (hide.has(i) ? "" : g(of[i] ?? "body", svg)) +
         (i === mouthAt ? mouth : "") +
-        (i === (eyesAt >= 0 ? eyesAt : mouthAt) ? eyes : ""),
+        (i === (eyesAt >= 0 ? eyesAt : mouthAt)
+          ? eyes +
+            (["under", "eyeL", "eyeR", "over"] as const)
+              .map((l) => g("head", "", ` data-mark="${l}"`))
+              .join("")
+          : ""),
     )
     .join("");
-  return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${c.defs ?? ""}</defs><g data-all="">${extras(true)}${body}${extras(false)}</g></svg>`;
+  return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${c.defs ?? ""}</defs><g data-all="">${extras(true)}${body}${extras(false)}${g("head", "", ` data-mark="top"`)}</g></svg>`;
 }
 
 const hash = (v: number) => {
@@ -253,9 +267,54 @@ function older(c: Character, mood: Mood, face: FaceWords): Mood {
     ["browR", l.browR, -1],
   ] as const)
     if (b) m.poses[part] = { y: -b[0] * eye, rot: b[1] * turn };
-  if (face.eyes) m.eyes = face.eyes === "squint" ? "half" : face.eyes;
+  if (face.eyes) m.eyes = { squint: "half", blank: "closed" }[face.eyes] ?? face.eyes;
   if (face.mouth) m.mouth = { smile: 0.8, smirk: 0.4, flat: 0, frown: -0.6 }[face.mouth] ?? m.mouth;
   return m;
+}
+
+/** Eyes and mouth of a character made of parts, when it has all of them. */
+function partSpots(c: Character): Spots | null {
+  const [l, r, m] = [c.parts.eyeL?.box, c.parts.eyeR?.box, c.parts.mouth?.box];
+  if (!l || !r || !m) return null;
+  const eye = ([x, y, w, h]: number[]) => {
+    const wide = Math.max(w, m[2] * 0.42); // dots for eyes
+    return {
+      from: [x - wide / 2, y] as [number, number],
+      to: [x + wide / 2, y] as [number, number],
+      mid: [x, y] as [number, number],
+      low: y + h / 2,
+      high: y - h / 2,
+    };
+  };
+  return { eyes: { L: eye(l), R: eye(r) }, mouth: [m[0], m[1]], ink: c.ink, whole: false };
+}
+
+/** The signs of a feeling: the mood's own, and one more for this moment. */
+function mark(
+  svg: Element,
+  moodName: string,
+  mood: Mood,
+  more: string | undefined,
+  s: Spots | null,
+  t: number,
+) {
+  if (!s) return;
+  // A mood that has extras of its own shows its feeling with them.
+  const own = mood.marks ?? (mood.draw?.length ? [] : (MOOD_MARKS[moodName] ?? []));
+  const list = more === "none" ? [] : more && !own.includes(more) ? [...own, more] : own;
+  const root = svg as SVGElement;
+  const key = JSON.stringify([list, s]);
+  if (root.dataset.marks !== key) {
+    root.dataset.marks = key;
+    for (const el of svg.querySelectorAll<SVGElement>("[data-mark]"))
+      el.innerHTML = marksSVG(
+        list,
+        el.dataset.mark as Layer,
+        s,
+        `m${svg.querySelector("clipPath")?.id ?? moodName}`,
+      );
+  }
+  if (list.length) moveMarks(svg, s, t);
 }
 
 /** Puts the figure in its place for time t (seconds since the mood began). */
@@ -280,6 +339,7 @@ export function poseFigure(
     const hop = mood.motion === "bounce" ? Math.abs(Math.sin(t * 6.5)) * h * 0.02 : 0;
     svg.querySelector("[data-all]")?.setAttribute("transform", `translate(${n(shake)} ${n(-hop)})`);
     extrasAt(svg, t, w, h);
+    mark(svg, moodName, mood, acting.face?.mark, spotsOf(c.face, look), t);
     return;
   }
   if (acting.face) mood = older(c, mood, acting.face);
@@ -352,6 +412,9 @@ export function poseFigure(
     }
   }
   extrasAt(svg, t, vw, vh);
+  mark(svg, moodName, mood, acting.face?.mark, partSpots(c), t);
+  for (const el of svg.querySelectorAll<SVGElement>('[data-mark^="eye"]'))
+    el.style.visibility = shut || blink ? "hidden" : "";
 }
 
 /** Tears fall, sparks pulse. */

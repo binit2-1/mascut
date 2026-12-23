@@ -260,7 +260,7 @@ func (b Beat) Assets() []string {
 }
 
 // Moods are what a character overlay can look like.
-var Moods = []string{"explaining", "open", "pointing", "idea", "happy", "excited", "thinking", "unsure", "worried", "surprised", "sad", "angry", "neutral"}
+var Moods = []string{"explaining", "open", "pointing", "idea", "happy", "excited", "thinking", "unsure", "worried", "surprised", "sad", "angry", "neutral", "proud", "disappointed", "crying"}
 
 // Face changes how a character looks for one moment, on top of its mood. Every
 // field may be empty: then the mood decides. Left and right are the sides of
@@ -270,14 +270,16 @@ type Face struct {
 	Eyes  string `json:"eyes,omitempty"`
 	Gaze  string `json:"gaze,omitempty"`
 	Mouth string `json:"mouth,omitempty"`
+	Mark  string `json:"mark,omitempty"` // a sign of the feeling, on top of the mood's own
 }
 
 // FaceWords are what each field of a Face can be. renderer/face.ts draws them.
 var FaceWords = map[string][]string{
 	"brows": {"up", "down", "left-up", "right-up", "worried", "angry"},
-	"eyes":  {"wide", "squint", "half", "closed", "happy"},
+	"eyes":  {"wide", "squint", "half", "closed", "happy", "blank"},
 	"gaze":  {"viewer", "content", "up", "down", "away"},
 	"mouth": {"smile", "smirk", "flat", "frown"},
+	"mark":  {"anger", "gloom", "bags", "tears", "tear", "blush", "sparkle", "none"},
 }
 
 // Check names the first word it does not know.
@@ -285,7 +287,7 @@ func (f *Face) Check() error {
 	if f == nil {
 		return nil
 	}
-	for _, x := range [][2]string{{"brows", f.Brows}, {"eyes", f.Eyes}, {"gaze", f.Gaze}, {"mouth", f.Mouth}} {
+	for _, x := range [][2]string{{"brows", f.Brows}, {"eyes", f.Eyes}, {"gaze", f.Gaze}, {"mouth", f.Mouth}, {"mark", f.Mark}} {
 		if x[1] != "" && !slices.Contains(FaceWords[x[0]], x[1]) {
 			return fmt.Errorf("a face's %s are %s, not %q", x[0], strings.Join(FaceWords[x[0]], ", "), x[1])
 		}

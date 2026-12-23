@@ -70,6 +70,7 @@ type Mood struct {
 	Art    string          `json:"art,omitempty"` // a picture of the person's own for this mood, next to character.json
 	Body   string          `json:"body,omitempty"`
 	Look   *Look           `json:"look,omitempty"`
+	Marks  []string        `json:"marks,omitempty"` // signs of the feeling, see renderer/marks.ts
 }
 
 // MoodInfo describes a mood for people and for the AI.
@@ -77,23 +78,27 @@ type MoodInfo struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	About string `json:"about"`
+	From  string `json:"-"` // made from this mood when nobody drew it
 }
 
 // Moods are the ones every character gets.
 var Moods = []MoodInfo{
-	{"explaining", "Explaining", "talking to you, friendly; one hand open in front of the body, slightly raised"},
-	{"open", "Open hands", "\"there it is\": both arms open and low, palms up, relaxed confident smile, level brows, shoulders down"},
-	{"pointing", "Pointing", "one arm stretched out to the right side of the picture, pointing at something there, head turned a little that way"},
-	{"idea", "Finger up", "making a point: one hand raised beside the head with only the index finger up, brows raised, friendly"},
-	{"happy", "Happy, proud", "big smile, happy eyes, chest out, arms proud: hands on the hips or a thumb up"},
-	{"excited", "Excited", "ready to go: both fists up in front of the shoulders, wide grin, bright eyes"},
-	{"thinking", "Thinking", "a hand at the chin, head tilted, one brow up, mouth small and flat"},
-	{"unsure", "Unsure", "a shrug: both hands out with palms up, shoulders up, crooked brows, mouth pulled down a little"},
-	{"worried", "Worried", "a problem: one hand on the forehead or in the hair, brows up in the middle, uneasy mouth"},
-	{"surprised", "Shocked", "wide eyes, brows high, leaning back, hands up beside the face or on the cheeks"},
-	{"sad", "Sad", "head down, brows up in the middle, mouth down, a tear, arms hanging"},
-	{"angry", "Angry", "brows down in the middle, mouth down, head forward, fists, a red anger mark or steam"},
-	{"neutral", "Listening", "calm, standing still, small smile, arms down"},
+	{ID: "explaining", Name: "Explaining", About: "talking to you, friendly; one hand open in front of the body, slightly raised"},
+	{ID: "open", Name: "Open hands", About: "\"there it is\": both arms open and low, palms up, relaxed confident smile, level brows, shoulders down"},
+	{ID: "pointing", Name: "Pointing", About: "one arm stretched out to the right side of the picture, pointing at something there, head turned a little that way"},
+	{ID: "idea", Name: "Finger up", About: "making a point: one hand raised beside the head with only the index finger up, brows raised, friendly"},
+	{ID: "happy", Name: "Happy", About: "big smile, happy eyes, chest out, arms proud: hands on the hips or a thumb up"},
+	{ID: "excited", Name: "Excited", About: "ready to go: both fists up in front of the shoulders, wide grin, bright eyes"},
+	{ID: "thinking", Name: "Thinking", About: "a hand at the chin, head tilted, one brow up, mouth small and flat"},
+	{ID: "unsure", Name: "Unsure", About: "a shrug: both hands out with palms up, shoulders up, crooked brows, mouth pulled down a little"},
+	{ID: "worried", Name: "Worried", About: "a problem: one hand on the forehead or in the hair, brows up in the middle, uneasy mouth"},
+	{ID: "surprised", Name: "Shocked", About: "wide eyes, brows high, leaning back, hands up beside the face or on the cheeks"},
+	{ID: "sad", Name: "Sad", About: "head down, brows up in the middle, mouth down, a tear, arms hanging"},
+	{ID: "angry", Name: "Angry", About: "brows down in the middle, mouth down, head forward, fists, a red anger mark or steam"},
+	{ID: "neutral", Name: "Listening", About: "calm, standing still, small smile, arms down"},
+	{ID: "proud", Name: "Proud", About: "pleased with itself: chest out, big smile, blushing cheeks, sparkling eyes", From: "happy"},
+	{ID: "disappointed", Name: "Disappointed", About: "let down and tired: bags under half-closed eyes, a grey forehead, mouth down", From: "sad"},
+	{ID: "crying", Name: "Crying", About: "crying like in a cartoon: streams of tears from white eyes, mouth down", From: "sad"},
 }
 
 var partNames = []string{"body", "head", "armL", "armR", "eyeL", "eyeR", "browL", "browR", "mouth"}
@@ -183,6 +188,11 @@ func (c *Character) Check() error {
 			return fmt.Errorf("%s: motion is still, sway, bounce, shake or sob, not %q", id, m.Motion)
 		}
 		m.Mouth = max(-1, min(1, m.Mouth))
+		for _, k := range m.Marks {
+			if !slices.Contains(Marks, k) {
+				return fmt.Errorf("%s: a mark is %s, not %q", id, strings.Join(Marks, ", "), k)
+			}
+		}
 		if m.Art != "" && !artName.MatchString(m.Art) {
 			return fmt.Errorf("%s: its picture has to lie next to character.json", id)
 		}
@@ -229,10 +239,63 @@ func (c *Character) Files() (out []string) {
 	return out
 }
 
+// complete gives a character the moods that can be made from others, so the
+// ones made before such a mood existed have it too.
+func (c *Character) complete() {
+	for _, m := range Moods {
+		if _, ok := c.Moods[m.ID]; ok || m.From == "" {
+			continue
+		}
+		from, ok := c.Moods[m.From]
+		if !ok {
+			continue
+		}
+		now := Mood{Poses: from.Poses, Mouth: from.Mouth, Eyes: from.Eyes, Hide: from.Hide, Draw: from.Draw, Art: from.Art, Body: from.Body}
+		now.Marks = slices.Clone(moodMarks[m.ID])
+		if c.Face != nil {
+			look := looks[m.ID]
+			now.Look, now.Body = &look, c.pose(m.ID, from.Body)
+		}
+		switch m.ID {
+		case "proud":
+			now.Eyes, now.Mouth = "open", max(from.Mouth, 0.8) // sparkles need open eyes
+		case "disappointed":
+			now.Eyes, now.Mouth = "half", min(from.Mouth, -0.5)
+			now.Draw = nil // the tears of a sad figure
+		case "crying":
+			now.Eyes, now.Mouth, now.Motion = "closed", -1, "sob"
+			now.Draw = nil
+		}
+		if c.Face != nil {
+			now.Motion = ""
+		}
+		c.Moods[m.ID] = now
+	}
+}
+
+// pose is the drawing that suits a mood best.
+func (c *Character) pose(mood, other string) string {
+	for _, p := range bodyOf[mood] {
+		if _, ok := c.Bodies[p]; ok {
+			return p
+		}
+	}
+	return other
+}
+
+// Marks are the signs of a feeling a mood can show, and moodMarks the ones
+// that belong to it. renderer/marks.ts draws them.
+var (
+	Marks     = []string{"anger", "gloom", "bags", "tears", "tear", "blush", "sparkle"}
+	moodMarks = map[string][]string{
+		"angry": {"anger"}, "disappointed": {"gloom", "bags"}, "crying": {"tears"}, "proud": {"blush", "sparkle"},
+	}
+)
+
 // Missing lists the usual moods this character does not have.
 func (c *Character) Missing() (out []string) {
 	for _, m := range Moods {
-		if _, ok := c.Moods[m.ID]; !ok {
+		if _, ok := c.Moods[m.ID]; !ok && m.From == "" {
 			out = append(out, m.ID)
 		}
 	}
@@ -262,7 +325,11 @@ func Load(file string) (*Character, error) {
 	if c.Defs, err = rewrite(c.Defs); err != nil {
 		return nil, err
 	}
-	return &c, c.Check()
+	if err := c.Check(); err != nil {
+		return nil, err
+	}
+	c.complete()
+	return &c, nil
 }
 
 // Save writes character.json into dir.

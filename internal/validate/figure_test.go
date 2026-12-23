@@ -33,7 +33,7 @@ func TestTheCharacterIsThereMostOfTheTimeAndCalm(t *testing.T) {
 	if got := check(at("open", 0, 5), at("idea", 5, 0.4), at("open", 5.4, 4.6)); !strings.Contains(got, "for only") {
 		t.Errorf("a mood nobody can read: %q", got)
 	}
-	if got := check(at("sad", 0, 3), at("open", 3, 2), at("angry", 5, 2), at("open", 7, 1), at("surprised", 8, 2)); !strings.Contains(got, "shocked, sad or angry") {
+	if got := check(at("sad", 0, 3), at("open", 3, 2), at("angry", 5, 2), at("open", 7, 1), at("surprised", 8, 2)); !strings.Contains(got, "shocked, sad, angry, let down or crying") {
 		t.Errorf("three outbursts in twenty seconds: %q", got)
 	}
 }
