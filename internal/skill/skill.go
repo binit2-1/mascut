@@ -30,6 +30,10 @@ var owned = map[string]bool{
 	"references/motion.md":         true,
 	"references/audio.md":          true,
 	"references/formats.md":        true,
+	"references/character.md":      true,
+	"references/collage.md":        true,
+	"references/editing.md":        true,
+	"references/memes.md":          true,
 }
 
 // Result reports what Install did.

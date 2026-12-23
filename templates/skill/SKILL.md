@@ -30,6 +30,8 @@ A project with its own talking character (an asset of kind `character`)? Read `c
 Only a recording, no script? `mascut create <audio> <dir>` does steps 1–6 as a first draft; carry on from step 6.
 Only an idea ("a video on Go in 30 sec")? `mascut create --idea "…" <dir>` also writes the script and reads it aloud. However vague the request, the result is always this style.
 Both write the whole plan to `<dir>/storyboard.md` and check it before they download anything.
+In a terminal, `create` stops for the human to approve the script and then the shot plan. Without a terminal, or with `--yes`, it does not stop: show the human the script and `storyboard.md` yourself if they want a say.
+`--background black|#rrggbb|<file>` replaces the usual grid, and `--character <name>` lets a saved character tell the story (`mascut character list`).
 
 1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`
    by the formula in `script.md` (about 210 wpm, a hook in the first sentence, a joke every 10–15 s).
@@ -58,7 +60,7 @@ Both write the whole plan to `<dir>/storyboard.md` and check it before they down
 - **Literal visuals.** The picture shows what the sentence says: a named person is real footage or a real photo of them, and a named product is its real logo or UI. A logo alone on black is a last resort (at most 1 shot in 8).
 - **No dead air on screen.** Nothing may stay static for more than 1.5 s (1.2 s for 9:16). A long shot must keep building: diagram parts, counters, cards stacking, a highlighter sweep.
 - **One long build per video.** Make one diagram or counter of 15–35 s for the "how it works" part, animated step by step.
-- **No presenter on camera.** Add no captions in 16:9. Use word-chunk captions in 9:16 (on by default).
+- **No presenter on camera**, except the project's own drawn character (`character.md`). Add no captions in 16:9. Use word-chunk captions in 9:16 (on by default).
 - **Short third-party clips.** Any third-party clip stays under 5 s per shot with narration over it (`"commentary": true`). `credits.md` records every source.
 - **Never copy the channel.** Never copy Fireship's name, title card, logo, music or catchphrases. Copy the grammar, not the brand.
 - **`plan.json` is the source of truth.** Never edit `build/`, `lessons.md` or this file.
@@ -70,6 +72,9 @@ Both write the whole plan to `<dir>/storyboard.md` and check it before they down
 - `references/fireship-study.md`: the measurements, structure and device catalogue this skill is built from.
 - `references/script.md`: hook, structure, the 7-step explanation, jokes, words per minute.
 - `references/shots.md`: the shot list, device catalogue and budgets per minute.
+- `references/collage.md`: how to fill a shot with cutouts, stickers and cards.
+- `references/memes.md`: choosing memes and GIFs.
+- `references/character.md`: the talking character, its moods and when to show it.
 - `references/assets.md`: where to get footage, logos, memes, photos, screenshots, cutouts and chroma key.
 - `references/plan-schema.md`: every field of plan.json.
 - `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.
