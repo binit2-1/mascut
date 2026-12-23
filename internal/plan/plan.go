@@ -250,7 +250,7 @@ func (b Beat) Assets() []string {
 }
 
 // Moods are what a character overlay can look like.
-var Moods = []string{"explaining", "pointing", "happy", "excited", "thinking", "unsure", "surprised", "sad", "angry", "neutral"}
+var Moods = []string{"explaining", "open", "pointing", "idea", "happy", "excited", "thinking", "unsure", "worried", "surprised", "sad", "angry", "neutral"}
 
 // Overlay is an element on top of whatever shot is showing. X/Y are % of the
 // frame (the element's centre); 0 means "the type's default place".

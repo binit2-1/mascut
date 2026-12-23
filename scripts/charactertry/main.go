@@ -2,6 +2,7 @@
 // a sheet of all moods in a folder, for looking at.
 //
 //	go run ./scripts/charactertry drawing.svg out/ [claude|codex] [redraw]
+//	go run ./scripts/charactertry assets/characters/milo mouths.png  # only draw its sheets again
 package main
 
 import (
@@ -19,6 +20,10 @@ func main() {
 	engine := "claude"
 	if len(os.Args) > 3 {
 		engine = os.Args[3]
+	}
+	if st, err := os.Stat(os.Args[1]); err == nil && st.IsDir() {
+		check(character.Draw(context.Background(), os.Args[1], os.Args[2]))
+		return
 	}
 	out, err := filepath.Abs(os.Args[2])
 	check(err)

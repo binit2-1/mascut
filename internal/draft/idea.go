@@ -50,6 +50,11 @@ func IdeaLetters(idea, language string) int {
 // 30 seconds": it writes the script in the house style, has it read aloud, and
 // carries on exactly as with a recording.
 func FromIdea(ctx context.Context, o Options) (*Result, error) {
+	given := strings.TrimSpace(o.Script)
+	if given != "" {
+		o.Idea = given
+		o.Seconds = float64(len(strings.Fields(given))) / wordsPerSecond(o.Voice.Language)
+	}
 	if strings.TrimSpace(o.Idea) == "" {
 		return nil, errors.New("say what the video is about")
 	}
@@ -69,10 +74,12 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if err := d.research(ctx, o.Idea); err != nil {
 		return nil, err
 	}
-	d.step("Writing the script for %.0f seconds", o.Seconds)
-	title, script, err := writeScript(ctx, o, d.brief(true))
-	if err != nil {
-		return nil, err
+	title, script := "", given
+	if given == "" {
+		d.step("Writing the script for %.0f seconds", o.Seconds)
+		if title, script, err = writeScript(ctx, o, d.brief(true)); err != nil {
+			return nil, err
+		}
 	}
 	if title, script, err = d.reviewScript(ctx, title, script); err != nil {
 		return nil, err

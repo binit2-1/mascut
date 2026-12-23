@@ -75,13 +75,16 @@ type MoodInfo struct {
 // Moods are the ones every character gets.
 var Moods = []MoodInfo{
 	{"explaining", "Explaining", "talking to you, friendly; one hand open in front of the body, slightly raised"},
+	{"open", "Open hands", "\"there it is\": both arms open and low, palms up, relaxed confident smile, level brows, shoulders down"},
 	{"pointing", "Pointing", "one arm stretched out to the right side of the picture, pointing at something there, head turned a little that way"},
+	{"idea", "Finger up", "making a point: one hand raised beside the head with only the index finger up, brows raised, friendly"},
 	{"happy", "Happy, proud", "big smile, happy eyes, chest out, arms proud: hands on the hips or a thumb up"},
-	{"excited", "Excited", "both arms thrown up, wide eyes, big smile"},
+	{"excited", "Excited", "ready to go: both fists up in front of the shoulders, wide grin, bright eyes"},
 	{"thinking", "Thinking", "a hand at the chin, head tilted, one brow up, mouth small and flat"},
 	{"unsure", "Unsure", "a shrug: both hands out with palms up, shoulders up, crooked brows, mouth pulled down a little"},
+	{"worried", "Worried", "a problem: one hand on the forehead or in the hair, brows up in the middle, uneasy mouth"},
 	{"surprised", "Shocked", "wide eyes, brows high, leaning back, hands up beside the face or on the cheeks"},
-	{"sad", "Sad, crying", "head down, brows up in the middle, mouth down, tears, arms hanging"},
+	{"sad", "Sad, crying", "head down, brows up in the middle, mouth down, a tear, arms hanging"},
 	{"angry", "Angry", "brows down in the middle, mouth down, head forward, fists, a red anger mark or steam"},
 	{"neutral", "Listening", "calm, standing still, small smile, arms down"},
 }

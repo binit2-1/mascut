@@ -12,6 +12,8 @@ export type Review = {
   words?: number;
   cost?: string;
   shots?: string;
+  /** The character's moods, one line each: "- 1.2 **idea**: the words". */
+  moods?: string;
   note?: string;
 };
 

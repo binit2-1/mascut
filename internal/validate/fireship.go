@@ -3,6 +3,7 @@ package validate
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -59,13 +60,20 @@ func (s shot) figure() bool {
 	return false
 }
 
-// How much of a video its own character may be seen, and for how long in one
-// mood, before it turns into a talking head or a frozen one.
+// How much of a video its own character may be seen, and in which moods. The
+// numbers come from references/character-study.md: a calm storyteller on
+// screen about two thirds of the time, whose strong feelings are rare.
 const (
-	figureLeast = 0.3
-	figureMost  = 0.7
-	figureHold  = 5.5
+	figureLeast  = 0.4
+	figureMost   = 0.85
+	figureHold   = 5.0  // longest time in one mood
+	figureBrief  = 0.6  // shortest time in one mood
+	figureStrong = 20.0 // one shocked, sad or angry moment at most every so many seconds
+	figureSame   = 0.5  // share of one mood
 )
+
+var strong = map[string]bool{"surprised": true, "sad": true, "angry": true}
+var cheerful = map[string]bool{"happy": true, "excited": true}
 
 // figures checks the character that tells the story, when there is one.
 func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
@@ -77,9 +85,13 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 		return
 	}
 	seen, held, last, mood := 0.0, 0.0, -1.0, ""
+	share := map[string]float64{}
+	var outbursts []string
+	count := 0
 	for _, b := range p.Beats {
 		list := slices.Clone(b.Overlays)
 		slices.SortStableFunc(list, func(a, b plan.Overlay) int { return cmp.Compare(a.At, b.At) })
+		before := ""
 		for _, o := range list {
 			if o.Type != "character" {
 				continue
@@ -90,17 +102,36 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 			}
 			if o.Mood != mood || from > last+0.1 {
 				held = 0
+				count++
+				if strong[o.Mood] {
+					outbursts = append(outbursts, fmt.Sprintf("%s in %s", o.Mood, b.ID))
+				}
+			}
+			if to-from < figureBrief {
+				add(b.ID, "the character is %q for only %.1fs: nobody can read that, so keep the mood before it", o.Mood, to-from)
+			}
+			if cheerful[before] && strong[o.Mood] || strong[before] && cheerful[o.Mood] {
+				add(b.ID, "the character jumps from %q to %q in one sentence: put a calmer mood in between, or keep one", before, o.Mood)
 			}
 			if now := held + to - from; now > figureHold && held <= figureHold {
 				add(b.ID, "the character stays %q for %.1fs: change its mood on a new phrase, or let it leave", o.Mood, now)
 			}
 			held += to - from
 			seen += to - from
-			last, mood = to, o.Mood
+			share[o.Mood] += to - from
+			last, mood, before = to, o.Mood, o.Mood
 		}
 	}
-	if share := seen / p.Duration(); share < figureLeast || share > figureMost {
-		add("", "the character is on screen %.0f%% of the time: it must be 40 to 60%%", share*100)
+	if s := seen / p.Duration(); s < figureLeast || s > figureMost {
+		add("", "the character is on screen %.0f%% of the time: it must be 50 to 75%%", s*100)
+	}
+	if most := 1 + int(p.Duration()/figureStrong); len(outbursts) > most {
+		add("", "the character is shocked, sad or angry %d times (%s): at most %d. The others are calm: explaining, open, pointing, idea, thinking or worried", len(outbursts), strings.Join(outbursts, ", "), most)
+	}
+	for _, m := range slices.Sorted(maps.Keys(share)) {
+		if count >= 5 && share[m]/seen > figureSame {
+			add("", "the character is %q %.0f%% of the time: vary its gestures", m, share[m]/seen*100)
+		}
 	}
 }
 

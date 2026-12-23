@@ -181,5 +181,5 @@ func (o Options) narrator() string {
 	}
 	return `
 
-This video has a narrator: the owner's own drawn character, who speaks every word of the narration. Place it with {"type":"character","mood":"explaining","at":1.2} overlays, as the character guide says. It is not a picture for "media", and needs no "asset". It has to be on screen 40 to 60% of the time.`
+This video has a narrator: the owner's own drawn character, who speaks every word of the narration. Place it with {"type":"character","mood":"explaining","at":1.2} overlays, as the character guide says. It is not a picture for "media", and needs no "asset". It has to be on screen 50 to 75% of the time: beside the picture it talks about, or alone and big. Decide when and where it stands; its moods are gone over once more afterwards.`
 }

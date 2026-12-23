@@ -86,6 +86,24 @@ function Approval({ review: r }: { review: Review }) {
         <>
           <strong>Is this plan right?</strong>
           <small>{r.shots}. Nothing is downloaded yet.</small>
+          {r.moods && (
+            <details className="build-moods">
+              <summary>The character's moods</summary>
+              <ul>
+                {r.moods
+                  .trim()
+                  .split("\n")
+                  .map((line) => {
+                    const [, at, mood, words] = /^- (\S+) \*\*(.+?)\*\*: (.*)$/.exec(line) ?? [];
+                    return (
+                      <li key={at}>
+                        <b>{mood}</b> {words}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </details>
+          )}
         </>
       )}
       {r.note && <p role="alert">{r.note}</p>}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/wrenlyte/mascut/internal/agent"
@@ -17,7 +18,7 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // keyboard reads the lines typed by the person at the terminal, or is nil when
@@ -72,6 +73,9 @@ func questions(o *draft.Options, approve bool) {
 			fmt.Println("\n" + r.Note)
 		}
 		if r.Stage == "shots" {
+			if r.Moods != "" {
+				fmt.Print("\nThe character's moods and their words:\n", strings.ReplaceAll(r.Moods, "**", ""))
+			}
 			fmt.Printf("\nThe plan: %s.\nEvery shot is in %s\n", r.Shots, filepath.Join(o.Dir, "storyboard.md"))
 			change, err := read(ctx, "Enter to make it, or say what to change > ")
 			return draft.Decision{Change: change}, err
@@ -88,6 +92,25 @@ func questions(o *draft.Options, approve bool) {
 	}
 }
 
+var errPlanned = errors.New("the plan is ready")
+
+// planning stops at the plan of shots, after one change if there is one.
+func planning(change string) func(context.Context, draft.Review) (draft.Decision, error) {
+	return func(_ context.Context, r draft.Review) (draft.Decision, error) {
+		switch {
+		case r.Stage != "shots":
+			return draft.Decision{}, nil
+		case r.Note != "":
+			fmt.Println(r.Note)
+		case change != "":
+			d := draft.Decision{Change: change}
+			change = ""
+			return d, nil
+		}
+		return draft.Decision{}, errPlanned
+	}
+}
+
 func cmdCreate(args []string) error {
 	fs := flags("create")
 	title := fs.String("title", "", "video title (default: chosen for you)")
@@ -99,6 +122,9 @@ func cmdCreate(args []string) error {
 	dim := fs.Float64("dim", 0, "how much darker a background picture is, 0 to 0.9")
 	figure := fs.String("character", "", "the saved character that tells the story: see mascut character")
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
+	words := fs.String("script", "", "a text file with your finished script; Mascut reads it aloud as it is")
+	planOnly := fs.Bool("plan-only", false, "stop when the plan of shots is ready: read storyboard.md, then --resume to make it")
+	change := fs.String("change", "", "with --resume: change the plan first, in plain words, and stop again")
 	var sources []string
 	fs.Func("source", "link to an article the video must be built on (may be given more than once)", func(s string) error {
 		sources = append(sources, s)
@@ -110,7 +136,20 @@ func cmdCreate(args []string) error {
 	if err != nil {
 		return err
 	}
-	if (*resume || *idea != "") && len(pos) == 1 {
+	text := ""
+	if *words != "" {
+		data, err := os.ReadFile(*words)
+		if err != nil {
+			return err
+		}
+		if text = strings.TrimSpace(string(data)); text == "" {
+			return errors.New("the script is empty")
+		}
+	}
+	if *change != "" && !*resume {
+		return errors.New("--change goes with --resume <folder>")
+	}
+	if (*resume || *idea != "" || text != "") && len(pos) == 1 {
 		pos = []string{"", pos[0]}
 	}
 	if len(pos) != 2 {
@@ -119,12 +158,16 @@ func cmdCreate(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	from := draft.FromAudio
-	if *idea != "" && !*resume {
+	if (*idea != "" || text != "") && !*resume {
 		from = draft.FromIdea
 		if err := voice.Ready(*c); err != nil {
 			return err
 		}
-		if err := spend(*c, draft.IdeaLetters(*idea, c.Language), *yes); err != nil {
+		letters := len([]rune(text))
+		if text == "" {
+			letters = draft.IdeaLetters(*idea, c.Language)
+		}
+		if err := spend(*c, letters, *yes); err != nil {
 			return err
 		}
 	}
@@ -141,7 +184,7 @@ func cmdCreate(args []string) error {
 		}
 		*figure = c.ID
 	}
-	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources,
+	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":
@@ -153,7 +196,15 @@ func cmdCreate(args []string) error {
 			}
 		}}
 	questions(&o, !*yes)
+	if *planOnly || *change != "" {
+		o.Review = planning(*change)
+	}
 	r, err := from(ctx, o)
+	if errors.Is(err, errPlanned) {
+		fmt.Printf("\nThe plan is ready and nothing was downloaded yet. Read %s\nchange it: mascut create --resume %s --change \"...\"\nmake it:   mascut create --resume %[2]s --yes\n",
+			filepath.Join(o.Dir, "storyboard.md"), o.Dir)
+		return nil
+	}
 	if err != nil {
 		return err
 	}

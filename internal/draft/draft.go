@@ -23,6 +23,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/align"
 	"github.com/wrenlyte/mascut/internal/assets"
 	"github.com/wrenlyte/mascut/internal/character"
+	"github.com/wrenlyte/mascut/internal/lipsync"
 	"github.com/wrenlyte/mascut/internal/news"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -37,6 +38,7 @@ import (
 type Options struct {
 	Audio    string       // any audio or video file with the narration
 	Idea     string       // FromIdea: what the video is about, in the user's words
+	Script   string       // FromIdea: the finished script, read as it is; Idea is not needed then
 	Seconds  float64      // FromIdea: how long; 0 reads it from the idea, or 45
 	Voice    voice.Choice // FromIdea: who reads the script; empty is the free voice
 	Language string       // of the recording and of the text on screen: en (or empty) or hi
@@ -100,6 +102,7 @@ type job struct {
 	cut       sync.Mutex
 	placing   sync.Mutex // one batch at a time writes the plan
 	pages     *sync.Mutex
+	hearing   chan struct{} // closed when the mouth of the character is worked out
 	log       *os.File
 	logMu     sync.Mutex
 
@@ -231,6 +234,10 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		if err := d.approve(ctx, times); err != nil {
 			return nil, err
 		}
+		d.act(ctx, nil)
+		if err := d.writeShots(); err != nil {
+			return nil, err
+		}
 		if o.Title == "" && b.Title != "" {
 			pl.Title = b.Title
 			if err := pr.Save(pl); err != nil {
@@ -270,6 +277,7 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		oldBoard.Beats = append([]plan.Beat{}, d.board.Beats...)
 		d.step("Improving %d sentences", len(b.Beats))
 		d.merge(b)
+		d.act(ctx, d.recast(b))
 		if err := d.collect(ctx); err != nil {
 			return nil, err
 		}
@@ -286,6 +294,9 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			break
 		}
 		issues = next
+	}
+	if d.hearing != nil {
+		<-d.hearing
 	}
 	if err := d.writeReferences(); err != nil {
 		return nil, err
@@ -389,6 +400,14 @@ func (d *job) listen() error {
 	}
 	if d.pl.Beats = Beats(words, round(total)); len(d.pl.Beats) == 0 {
 		return errors.New("no speech was found in this file")
+	}
+	if d.o.figure != "" {
+		if lipsync.Installed() == "" {
+			d.step("Getting the lip-sync tool, only this once")
+		}
+		d.hearing = make(chan struct{})
+		audio := *d.pl // the plan changes while the voice is listened to
+		go func() { defer close(d.hearing); pipeline.Sounds(d.pr, &audio, true) }()
 	}
 	// From here on the project can be opened: an empty stage and the voice,
 	// until the pictures are in.
@@ -529,6 +548,7 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 			break
 		}
 		d.merge(b)
+		d.act(ctx, d.recast(b))
 		if err := d.collect(ctx); err != nil {
 			return nil, err
 		}
@@ -641,6 +661,9 @@ func (d *job) assemble() []string {
 					o.Mood = "explaining"
 				}
 				o.At = d.snap(b, o.At)
+				if d.spec.Width > d.spec.Height && o.X != 0 { // it faces the content
+					o.Flip = o.X > 55
+				}
 				overlays = append(overlays, o)
 				continue
 			}

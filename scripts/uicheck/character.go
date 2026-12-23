@@ -50,7 +50,7 @@ func characters(u *user, dir string) {
 	u.wait(`document.querySelectorAll("dialog.chars .chars-moods svg.figure").length===10`)
 	nap(700 * time.Millisecond)
 	u.shot("characters-moods")
-	u.expect("an uploaded drawing gets all ten moods", true)
+	u.expect("an uploaded drawing gets all moods", true)
 	before := u.js(`document.querySelector('dialog.chars .chars-moods [data-mouth]').innerHTML`)
 	moved := false
 	for range 12 {

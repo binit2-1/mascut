@@ -22,6 +22,7 @@ type Review struct {
 	Words  int    `json:"words,omitempty"`
 	Cost   string `json:"cost,omitempty"`  // what reading it aloud will cost, for a paid voice
 	Shots  string `json:"shots,omitempty"` // a short count of what will be found and made
+	Moods  string `json:"moods,omitempty"` // the character's moods, each with the words it is for
 	Note   string `json:"note,omitempty"`  // why the last change was not made
 }
 
@@ -104,7 +105,7 @@ func (d *job) reviewShots(ctx context.Context, times string) error {
 		d.keep()
 		d.o.On(agent.Event{Kind: "plan", Text: d.outline()})
 		d.step("Waiting for you to approve the plan")
-		a, err := d.o.Review(ctx, Review{Stage: "shots", Title: d.pl.Title, Shots: d.summary(), Note: note})
+		a, err := d.o.Review(ctx, Review{Stage: "shots", Title: d.pl.Title, Shots: d.summary(), Moods: d.moods(), Note: note})
 		if err != nil {
 			return err
 		}

@@ -37,6 +37,10 @@ func (d *job) approve(ctx context.Context, times string) error {
 		d.merge(b)
 	}
 	d.step("The plan: %s", d.summary())
+	return d.writeShots()
+}
+
+func (d *job) writeShots() error {
 	return os.WriteFile(d.pr.Path("storyboard.md"), []byte(d.shotList()), 0o644)
 }
 
@@ -122,14 +126,19 @@ func (d *job) outline() string {
 			if what == "" {
 				what = firstOf(v.Visual.Text, v.Visual.Type)
 			}
+			var moods []string
 			for _, o := range b.Overlays {
 				if o.Type == "character" && o.At >= v.At-0.05 && (i+1 == len(vs) || o.At < vs[i+1].At-0.05) {
-					if v.Visual.Type == "plain" {
-						what = "the character, " + o.Mood
-					} else {
-						what += " + the character, " + o.Mood
-					}
+					moods = append(moods, o.Mood)
 				}
+			}
+			if len(moods) > 0 {
+				if v.Visual.Type == "plain" {
+					what = ""
+				} else {
+					what += " + "
+				}
+				what += "the character, " + strings.Join(moods, ", then ")
 			}
 			see = append(see, what)
 		}
@@ -177,6 +186,9 @@ func (d *job) shotList() string {
 			}
 			fmt.Fprintf(&s, "| %.1f | %s | %s |\n", b.Start+v.At, strings.ReplaceAll(what, "|", "/"), strings.ReplaceAll(strings.Join(on, "; "), "|", "/"))
 		}
+	}
+	if m := d.moods(); m != "" {
+		s.WriteString("\n## The character\nDoes each mood fit what the speaker is doing with these words?\n\n" + m)
 	}
 	return s.String()
 }

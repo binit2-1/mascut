@@ -1701,3 +1701,21 @@
 .insp-head .ask-ai {
   color: var(--accent);
 }
+
+.build-moods {
+  font-size: 12px;
+}
+.build-moods ul {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.build-moods li {
+  padding: 3px 0;
+  color: var(--muted-foreground);
+}
+.build-moods b {
+  color: var(--foreground);
+}

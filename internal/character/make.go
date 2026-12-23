@@ -19,7 +19,7 @@ const rounds = 2
 const poseHelp = `How a mood is written:
 {"poses":{"head":{"rot":-6},"armR":{"rot":-70,"swing":4},"browL":{"rot":12,"y":-6}},"mouth":0.6,"eyes":"open","motion":"sway","hide":[3],"draw":[{"part":"body","svg":"<path d=\"...\" fill=\"#...\"/>"}]}
 - poses: "rot" is degrees, positive turns clockwise on the screen, around the part's pivot. "x" and "y" move it, in the drawing's own units (y grows downwards). "sx","sy" stretch it. "swing" makes it wave to and fro by that many degrees. Parts: body, head, armL, armR, browL, browR, eyeL, eyeR. L is the left side of the picture. Head and arms move with the body; brows, eyes and mouth move with the head.
-- mouth: -1 (very sad) to 1 (very happy). Mascut draws the mouth itself, in five shapes, and moves it to the voice.
+- mouth: -1 (very sad) to 1 (very happy). Mascut draws the mouth itself, in eight shapes, and moves it to the voice.
 - eyes: open | wide | half | happy | closed. Mascut makes it blink.
 - motion: still | sway | bounce | shake | sob.
 - hide: pieces that are not shown in this mood. draw: new shapes, at most 12, in the drawing's own coordinates, colours and line width, on top of everything (or "under":true, behind the figure). "part" is what they move with; coordinates are those of the resting figure, before the part turns. "move" makes a small thing "fall" (a tear), "rise", "pulse" or "shake".
@@ -96,7 +96,7 @@ Answer with only JSON:
 
 The moods, all of them:
 %s
-Make them strong: a viewer has to read the mood in half a second at a small size, from the whole silhouette and not only the face. Exaggerate like a cartoon. Keep the character's own style.`, c.View, about, poseHelp, moodList(nil))
+A viewer has to read the mood in half a second at a small size, from the hands and the whole silhouette and not only the face. But these are the gestures of somebody telling a story, not a pantomime: "explaining", "open", "pointing", "idea" and "thinking" are seen most of the time and must look relaxed. Only "surprised", "sad" and "angry" are exaggerated. Use "bounce", "shake" and "sob" for at most one mood each; the others stand still or sway. Keep the character's own style.`, c.View, about, poseHelp, moodList(nil))
 
 	var last error
 	for range 3 {
@@ -141,7 +141,7 @@ Make them strong: a viewer has to read the mood in half a second at a small size
 
 // Redo makes one mood again with a person's remark.
 func Redo(ctx context.Context, c *Character, dir, engine, mood, remark, sheet string, on func(agent.Event)) error {
-	if _, ok := c.Moods[mood]; !ok {
+	if !slices.ContainsFunc(Moods, func(m MoodInfo) bool { return m.ID == mood }) {
 		return fmt.Errorf("there is no mood %q", mood)
 	}
 	e, err := newEasel(ctx)
@@ -301,4 +301,37 @@ func quiet(on func(agent.Event)) func(agent.Event) {
 			on(e)
 		}
 	}
+}
+
+// Draw makes the sheets of the character in dir again after its file was
+// changed by hand. mouths, when not empty, gets a picture of its eight mouths
+// in a friendly, a worried and an angry mood.
+func Draw(ctx context.Context, dir, mouths string) error {
+	c, err := Load(filepath.Join(dir, "character.json"))
+	if err != nil {
+		return err
+	}
+	e, err := newEasel(ctx)
+	if err != nil {
+		return err
+	}
+	defer e.close()
+	if err := c.drawSheet(e, dir, filepath.Join(dir, Sheet)); err != nil || mouths == "" {
+		return err
+	}
+	var cells []cell
+	for _, mood := range []string{"explaining", "worried", "angry"} {
+		for i, name := range []string{"closed", "slight", "wide", "round", "teeth", "open", "pucker", "f, v"} {
+			cells = append(cells, cell{mood, i, 1.2, name})
+		}
+	}
+	file, err := e.sheet(c, dir, "mouths.png", cells, 8)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(mouths, data, 0o644)
 }
