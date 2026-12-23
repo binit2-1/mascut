@@ -441,8 +441,10 @@ func strip(n *node) {
 }
 
 // Fragment cleans a few shapes an AI has drawn.
-func Fragment(svg string) (string, error) {
-	if len(svg) > 20000 {
+func Fragment(svg string) (string, error) { return fragment(svg, 20000) }
+
+func fragment(svg string, most int) (string, error) {
+	if len(svg) > most {
 		return "", errors.New("an extra drawing is too large")
 	}
 	root, err := parse([]byte("<svg>" + svg + "</svg>"))

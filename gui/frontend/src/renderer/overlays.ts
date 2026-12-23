@@ -64,6 +64,26 @@ function since(d: Doc, asset: string | undefined, mood: string | undefined, from
   return { there, inMood };
 }
 
+// The eyes are at the next thing this long before the pose follows.
+const GLANCE = 0.14;
+
+/** What a figure does right after this, when it stays on the screen. */
+function follows(d: Doc, o: Overlay, from: number) {
+  const list = stands(d).filter((s) => s.o.asset === o.asset);
+  const me = list.find((s) => s.o === o || Math.abs(s.from - from) < 1e-3);
+  const next = me && list.find((s) => s.from > from + 1e-3 && Math.abs(s.from - me.to) <= 0.07);
+  return next && { from: next.from, mood: next.o.mood ?? "explaining", face: next.o.face };
+}
+
+/** How far a stressed word lifts the brows at time t: quickly up, slowly back. */
+function stress(d: Doc, t: number): number {
+  for (const at of d.stress ?? []) {
+    const k = t - at;
+    if (k >= 0 && k < 0.4) return k < 0.1 ? 1 : k < 0.27 ? 0.6 : 0.3;
+  }
+  return 0;
+}
+
 const mouthAt = (d: Doc, t: number): Mouth => {
   const cues = d.mouth ?? [];
   let [lo, hi] = [0, cues.length];
@@ -80,7 +100,12 @@ export function figuresIn(d: Doc, b: Beat, overlays: Overlay[]) {
   const own = overlays.filter((o) => o.type === "character");
   if (own.length === 0) return null;
   return [
-    own.map((o) => [d.characters?.[o.asset ?? ""]?.rev, since(d, o.asset, o.mood, b.start + (o.at ?? 0))]),
+    own.map((o) => [
+      d.characters?.[o.asset ?? ""]?.rev,
+      since(d, o.asset, o.mood, b.start + (o.at ?? 0)),
+      follows(d, o, b.start + (o.at ?? 0)),
+    ]),
+    d.stress?.filter((t) => t >= b.start - 1 && t <= b.end),
     (d.mouth ?? []).filter((c) => c.t >= b.start - 1 && c.t <= b.end),
   ];
 }
@@ -313,7 +338,9 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number, beatStart: 
         fig,
         mood,
         Object.fromEntries(Object.entries(fig.urls ?? {}).map(([k, u]) => [k, c.url(u)])),
+        `fig${Math.round(from * 1000)}-${i}`,
       );
+      const next = follows(c.doc, o, from);
       return {
         html: `<div class="ov ov-figure" data-ov="${i}" style="left:${left}%;top:${top.toFixed(3)}%;width:${w}%"><div class="ovk"><div><div style="transform:scaleX(${o.flip ? -1 : 1})">${svg}</div></div></div></div>`,
         animate(el, tl, at) {
@@ -322,7 +349,12 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number, beatStart: 
         },
         tick(el, t) {
           const s = el.querySelector(".figure");
-          if (s) poseFigure(s, fig, mood, Math.max(0, t - inMood), mouthAt(c.doc, t), t);
+          if (!s) return;
+          poseFigure(s, fig, mood, Math.max(0, t - inMood), mouthAt(c.doc, t), t, {
+            face: o.face,
+            next: next && t >= next.from - GLANCE ? next : undefined,
+            lift: stress(c.doc, t),
+          });
         },
       };
     }

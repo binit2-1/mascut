@@ -272,6 +272,9 @@ func checkOverlays(add func(Level, string, string, ...any), id string, b plan.Be
 			if o.Mood != "" && !slices.Contains(plan.Moods, o.Mood) {
 				add(Error, id, "there is no mood %q (%s)", o.Mood, strings.Join(plan.Moods, ", "))
 			}
+			if err := o.Face.Check(); err != nil {
+				add(Error, id, "%v", err)
+			}
 		case "arrow":
 			if o.TX == 0 && o.TY == 0 {
 				add(Error, id, "arrow overlay needs a head position (tx, ty)")

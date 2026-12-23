@@ -1160,6 +1160,250 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}
 		};
 	}
+	// src/renderer/face.ts
+	var atLeast = (e, top, tilt = 0) => [
+		Math.max(e?.[0] ?? 0, top),
+		e?.[1] ?? 0,
+		tilt || (e?.[2] ?? 0)
+	];
+	var free = (e) => [
+		0,
+		e?.[1] ?? 0,
+		0
+	];
+	var BROWS = {
+		up: (l) => ({
+			browL: [.3, 0],
+			browR: [.34, -3],
+			eyeL: free(l.eyeL),
+			eyeR: free(l.eyeR)
+		}),
+		down: (l) => ({
+			browL: [-.42, 4],
+			browR: [-.4, 4],
+			eyeL: atLeast(l.eyeL, .26),
+			eyeR: atLeast(l.eyeR, .26)
+		}),
+		"left-up": (l) => ({
+			browL: [.36, -5],
+			browR: [-.44, 6],
+			eyeL: free(l.eyeL),
+			eyeR: atLeast(l.eyeR, .32, 3)
+		}),
+		"right-up": (l) => ({
+			browL: [-.42, 6],
+			browR: [.36, -5],
+			eyeL: atLeast(l.eyeL, .32, 3),
+			eyeR: free(l.eyeR)
+		}),
+		worried: (l) => ({
+			browL: [.12, -20],
+			browR: [.16, -18],
+			eyeL: atLeast(l.eyeL, .18, -14),
+			eyeR: atLeast(l.eyeR, .18, -14)
+		}),
+		angry: (l) => ({
+			browL: [-.46, 18],
+			browR: [-.44, 18],
+			eyeL: atLeast(l.eyeL, .32, 16),
+			eyeR: atLeast(l.eyeR, .32, 16)
+		})
+	};
+	var EYES = {
+		wide: () => ({
+			open: 1.2,
+			eyeL: [
+				0,
+				0,
+				0
+			],
+			eyeR: [
+				0,
+				0,
+				0
+			],
+			shut: "",
+			pupil: .75
+		}),
+		squint: (l) => ({
+			open: 1,
+			shut: "",
+			eyeL: [
+				.34,
+				.26,
+				l.eyeL?.[2] ?? 0
+			],
+			eyeR: [
+				.4,
+				.26,
+				l.eyeR?.[2] ?? 0
+			]
+		}),
+		half: (l) => ({
+			open: 1,
+			shut: "",
+			eyeL: [
+				.44,
+				0,
+				l.eyeL?.[2] ?? 0
+			],
+			eyeR: [
+				.4,
+				0,
+				l.eyeR?.[2] ?? 0
+			]
+		}),
+		closed: () => ({ shut: "closed" }),
+		happy: () => ({ shut: "happy" })
+	};
+	var GAZE = {
+		viewer: [0, 0],
+		content: [1, .05],
+		up: [.35, -1],
+		down: [.15, 1],
+		away: [-1, .15]
+	};
+	function lookOf(base, words) {
+		let l = { ...base };
+		if (words?.brows) l = {
+			...l,
+			...BROWS[words.brows]?.(l)
+		};
+		if (words?.eyes) l = {
+			...l,
+			...EYES[words.eyes]?.(l)
+		};
+		if (words?.gaze) l.gaze = GAZE[words.gaze] ?? l.gaze;
+		if (words?.mouth) l.mouth = words.mouth;
+		return l;
+	}
+	var n$1 = (v) => +v.toFixed(1);
+	var line = (ps) => ps.map(([x, y], i) => `${i ? "L" : "M"}${n$1(x)} ${n$1(y)}`).join("");
+	/** The two lid lines of an eye, as they are drawn. */
+	function lids(eye, side, look, blink = false) {
+		const [a0, a1] = [eye.top[0], eye.top[eye.top.length - 1]];
+		const len = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1;
+		const u = [(a1[0] - a0[0]) / len, (a1[1] - a0[1]) / len];
+		const mid = [(a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2];
+		const into = ([x, y]) => [(x - mid[0]) * u[0] + (y - mid[1]) * u[1], (x - mid[0]) * u[1] - (y - mid[1]) * u[0]];
+		const out = ([a, h]) => [mid[0] + a * u[0] + h * u[1], mid[1] + a * u[1] - h * u[0]];
+		const open = look.open ?? 1;
+		const grow = ([a, h]) => [a * (1 + (open - 1) * .35), h * open];
+		let top = eye.top.map((p) => grow(into(p)));
+		let bottom = eye.bottom.map((p) => grow(into(p)));
+		const at = (ps, a) => {
+			for (let i = 1; i < ps.length; i++) {
+				const [[x0, y0], [x1, y1]] = [ps[i - 1], ps[i]];
+				if (a >= Math.min(x0, x1) && a <= Math.max(x0, x1) && x1 !== x0) return y0 + (y1 - y0) * (a - x0) / (x1 - x0);
+			}
+			return a < ps[0][0] ? ps[0][1] : ps[ps.length - 1][1];
+		};
+		const high = Math.max(...top.map((p) => p[1]));
+		const low = Math.min(...bottom.map((p) => p[1]));
+		if (blink || look.shut) {
+			const happy = look.shut === "happy" && !blink;
+			const one = bottom.map(([a, h]) => [a, happy ? at(top, a) * .62 : h * .62 + at(top, a) * .06]);
+			return {
+				top: one.map(out),
+				bottom: one.map(out)
+			};
+		}
+		const [cutTop, cutBottom, tilt] = look[`eye${side}`] ?? [
+			0,
+			0,
+			0
+		];
+		const fall = Math.tan(tilt * Math.PI / 180) * (side === "L" ? -1 : 1);
+		const tall = high - low;
+		const edge = (a) => cutTop > 0 ? high - cutTop * tall + fall * a : 1e400;
+		const cheek = (a) => cutBottom > 0 ? low + cutBottom * tall - (a / len) ** 2 * tall * .5 : -1e400;
+		const [t0, b0] = [top, bottom];
+		top = t0.map(([a, h]) => [a, Math.max(Math.min(h, edge(a)), at(b0, a))]);
+		bottom = b0.map(([a, h]) => [a, Math.min(Math.max(h, cheek(a)), at(t0, a), Math.max(edge(a), h))]);
+		return {
+			top: top.map(out),
+			bottom: bottom.map(out)
+		};
+	}
+	var SHAPES = [
+		"closed",
+		"slight",
+		"wide",
+		"round",
+		"teeth",
+		"open",
+		"pucker",
+		"lip"
+	];
+	var NEAREST = {
+		slight: ["teeth", "open"],
+		wide: ["open", "teeth"],
+		round: ["open", "wide"],
+		teeth: ["slight", "open"],
+		open: ["wide", "slight"],
+		pucker: ["round", "slight"],
+		lip: ["teeth", "slight"]
+	};
+	function mouthOf(f, feeling, shape) {
+		const name = SHAPES[shape];
+		for (const set of [
+			feeling === "smirk" ? "smile" : feeling,
+			"flat",
+			"smile",
+			"frown"
+		]) for (const s of [name, ...NEAREST[name] ?? []]) {
+			const svg = f.mouths[set]?.[s];
+			if (svg) return feeling === "smirk" ? smirk(f, svg) : svg;
+		}
+		return Object.values(Object.values(f.mouths)[0] ?? {})[0] ?? "";
+	}
+	var smirk = (f, svg) => `<g transform="translate(${n$1(f.mid[0] + 14)} ${n$1(f.mid[1])}) rotate(-7) scale(.8) translate(${n$1(-f.mid[0])} ${n$1(-f.mid[1])})">${svg}</g>`;
+	/** The empty places of a face; poseFace fills them. uid keeps its clips apart from other figures. */
+	function faceSVG(f, uid) {
+		const stroke = `fill="none" stroke="#000" stroke-width="${f.line}" stroke-linecap="round" stroke-linejoin="round"`;
+		const eye = (s) => `<clipPath id="${uid}-eye${s}"><path data-hole="${s}"/></clipPath><path data-hole="${s}" fill="#fff"/><g clip-path="url(#${uid}-eye${s})"><g data-iris="${s}">${f.eyes[s].iris}<g data-pupil="${s}">${f.eyes[s].pupil ?? ""}</g></g></g><path data-lid="${s}" ${stroke}/>`;
+		const brow = (s) => `<g data-brow="${s}">${f.brows[s].svg}</g>`;
+		return `${eye("L")}${eye("R")}${brow("L")}${brow("R")}<g data-lips=""></g>`;
+	}
+	/** Puts a face into a look. lift raises the brows a little, on a stressed word. */
+	function poseFace(el, f, look, mouth, blink, lift = 0) {
+		const key = JSON.stringify([
+			look,
+			mouth,
+			blink,
+			+lift.toFixed(2)
+		]);
+		const root = el;
+		if (root.dataset.now === key) return;
+		root.dataset.now = key;
+		const set = (sel, name, value) => {
+			for (const e of el.querySelectorAll(sel)) e.setAttribute(name, value);
+		};
+		for (const s of ["L", "R"]) {
+			const eye = f.eyes[s];
+			const ys = [...eye.top, ...eye.bottom].map((p) => p[1]);
+			const xs = eye.top.map((p) => p[0]);
+			const [tall, wide] = [Math.max(...ys) - Math.min(...ys), Math.max(...xs) - Math.min(...xs)];
+			const { top, bottom } = lids(eye, s, look, blink);
+			const hole = `${line(top)}${line([...bottom].reverse()).replace("M", "L")}Z`;
+			set(`[data-hole="${s}"]`, "d", hole);
+			set(`[data-lid="${s}"]`, "d", line(top) + line(bottom));
+			const [gx, gy] = look.gaze ?? [0, 0];
+			set(`[data-iris="${s}"]`, "transform", `translate(${n$1(gx * wide * .23)} ${n$1(gy * tall * .22)})`);
+			const [px, py] = eye.mid;
+			const k = look.pupil ?? 1;
+			set(`[data-pupil="${s}"]`, "transform", `translate(${px} ${py}) scale(${k}) translate(${-px} ${-py})`);
+			const [up, slant] = look[`brow${s}`] ?? [0, 0];
+			const [bx, by] = f.brows[s].mid;
+			set(`[data-brow="${s}"]`, "transform", `translate(0 ${n$1(-(up + lift) * tall)}) rotate(${n$1(s === "L" ? slant : -slant)} ${n$1(bx)} ${n$1(by)})`);
+		}
+		const lips = el.querySelector("[data-lips]");
+		const feeling = look.mouth ?? "smile";
+		if (lips && lips.dataset.lips !== `${feeling}${mouth}`) {
+			lips.dataset.lips = `${feeling}${mouth}`;
+			lips.innerHTML = mouthOf(f, feeling, mouth);
+		}
+	}
 	// src/renderer/character.ts
 	var nearest = {
 		open: "explaining",
@@ -1266,11 +1510,17 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		return of;
 	};
 	/** The figure in one mood, as markup. poseFigure moves it. */
-	function figureSVG(c, moodName, urls) {
+	function figureSVG(c, moodName, urls, uid = `${c.id}-${moodName}`) {
 		const mood = moodOf(c, moodName);
 		if (mood.art) {
 			const [x, y, w, h] = c.view;
 			return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><g data-all=""><image href="${urls[mood.art] ?? ""}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
+		}
+		const pose = c.bodies?.[mood.body ?? ""] ?? Object.values(c.bodies ?? {})[0];
+		if (c.face && pose) {
+			const [x, y] = pose.at ?? [0, 0];
+			const extra = (under) => (mood.draw ?? []).filter((e) => !!e.under === under).map((e) => `<g data-x="${e.move ?? ""}">${e.svg}</g>`).join("");
+			return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${pose.defs ?? ""}<clipPath id="${uid}-face">${pose.clip}</clipPath></defs><g data-all=""><g transform="translate(${x} ${y})">${extra(true)}${pose.back}<g clip-path="url(#${uid}-face)"><g data-face="" transform="matrix(${pose.face.join(" ")})">${faceSVG(c.face, uid)}</g></g>${pose.front}${extra(false)}</g></g></svg>`;
 		}
 		const of = partOf(c);
 		const hide = /* @__PURE__ */ new Set([...mood.hide ?? [], ...c.parts.mouth?.units ?? []]);
@@ -1304,9 +1554,59 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const at = slot * 3.1 + .9 + hash(slot + 3) * 1.8;
 		return t >= at && t < at + .13;
 	}
+	/** A person blinks every two to six seconds, sometimes twice, and not at all while it stares. */
+	function blinks(t) {
+		const slot = Math.floor(t / 4.3);
+		const at = slot * 4.3 + .4 + hash(slot + 11) * 3.2;
+		const twice = hash(slot + 29) > .8 ? .27 : 0;
+		return t >= at && t < at + .1 || twice > 0 && t >= at + twice && t < at + twice + .1;
+	}
+	/** A change to the face for characters made of parts. Their eyes cannot look around. */
+	function older(c, mood, face) {
+		const m = {
+			...mood,
+			poses: { ...mood.poses }
+		};
+		const eye = c.parts.eyeL?.box?.[3] ?? c.view[3] * .04;
+		const l = lookOf({}, { brows: face.brows });
+		for (const [part, b, turn] of [[
+			"browL",
+			l.browL,
+			1
+		], [
+			"browR",
+			l.browR,
+			-1
+		]]) if (b) m.poses[part] = {
+			y: -b[0] * eye,
+			rot: b[1] * turn
+		};
+		if (face.eyes) m.eyes = face.eyes === "squint" ? "half" : face.eyes;
+		if (face.mouth) m.mouth = {
+			smile: .8,
+			smirk: .4,
+			flat: 0,
+			frown: -.6
+		}[face.mouth] ?? m.mouth;
+		return m;
+	}
 	/** Puts the figure in its place for time t (seconds since the mood began). */
-	function poseFigure(svg, c, moodName, t, mouth, clock = t) {
-		const mood = moodOf(c, moodName);
+	function poseFigure(svg, c, moodName, t, mouth, clock = t, acting = {}) {
+		let mood = moodOf(c, moodName);
+		const spot = svg.querySelector("[data-face]");
+		if (c.face && spot) {
+			const look = lookOf(mood.look ?? {}, acting.face);
+			if (acting.next) look.gaze = lookOf(moodOf(c, acting.next.mood).look ?? {}, acting.next.face).gaze;
+			const blink = !look.shut && (look.open ?? 1) < 1.1 && t > .25 && blinks(clock);
+			poseFace(spot, c.face, look, mouth, blink, (acting.lift ?? 0) * .14);
+			const [, , w, h] = c.view;
+			const shake = mood.motion === "shake" ? Math.sin(t * 58) * w * .005 : 0;
+			const hop = mood.motion === "bounce" ? Math.abs(Math.sin(t * 6.5)) * h * .02 : 0;
+			svg.querySelector("[data-all]")?.setAttribute("transform", `translate(${n(shake)} ${n(-hop)})`);
+			extrasAt(svg, t, w, h);
+			return;
+		}
+		if (acting.face) mood = older(c, mood, acting.face);
 		const [vx, vy, vw, vh] = c.view;
 		const foot = [vx + vw / 2, vy + vh];
 		const talk = [
@@ -1379,12 +1679,16 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const lips = svg.querySelector("[data-mouth]");
 		const box = c.parts.mouth?.box;
 		if (lips && box) {
-			const key = `${mouth}`;
+			const key = `${mouth}${acting.face?.mouth ?? ""}`;
 			if (lips.dataset.mouth !== key) {
 				lips.dataset.mouth = key;
 				lips.innerHTML = mouthSVG(mouth, mood.mouth ?? .4, box, c.ink);
 			}
 		}
+		extrasAt(svg, t, vw, vh);
+	}
+	/** Tears fall, sparks pulse. */
+	function extrasAt(svg, t, vw, vh) {
 		for (const el of svg.querySelectorAll("[data-x]")) {
 			const turn = t * 1.1 % 1;
 			switch (el.dataset.x) {
@@ -1449,6 +1753,26 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			inMood
 		};
 	}
+	var GLANCE = .14;
+	/** What a figure does right after this, when it stays on the screen. */
+	function follows(d, o, from) {
+		const list = stands(d).filter((s) => s.o.asset === o.asset);
+		const me = list.find((s) => s.o === o || Math.abs(s.from - from) < .001);
+		const next = me && list.find((s) => s.from > from + .001 && Math.abs(s.from - me.to) <= .07);
+		return next && {
+			from: next.from,
+			mood: next.o.mood ?? "explaining",
+			face: next.o.face
+		};
+	}
+	/** How far a stressed word lifts the brows at time t: quickly up, slowly back. */
+	function stress(d, t) {
+		for (const at of d.stress ?? []) {
+			const k = t - at;
+			if (k >= 0 && k < .4) return k < .1 ? 1 : k < .27 ? .6 : .3;
+		}
+		return 0;
+	}
 	var mouthAt = (d, t) => {
 		const cues = d.mouth ?? [];
 		let [lo, hi] = [0, cues.length];
@@ -1463,7 +1787,15 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	function figuresIn(d, b, overlays) {
 		const own = overlays.filter((o) => o.type === "character");
 		if (own.length === 0) return null;
-		return [own.map((o) => [d.characters?.[o.asset ?? ""]?.rev, since(d, o.asset, o.mood, b.start + (o.at ?? 0))]), (d.mouth ?? []).filter((c) => c.t >= b.start - 1 && c.t <= b.end)];
+		return [
+			own.map((o) => [
+				d.characters?.[o.asset ?? ""]?.rev,
+				since(d, o.asset, o.mood, b.start + (o.at ?? 0)),
+				follows(d, o, b.start + (o.at ?? 0))
+			]),
+			d.stress?.filter((t) => t >= b.start - 1 && t <= b.end),
+			(d.mouth ?? []).filter((c) => c.t >= b.start - 1 && c.t <= b.end)
+		];
 	}
 	function overlaysScene(c, overlays, beat) {
 		const beatDur = beat.end - beat.start;
@@ -1692,7 +2024,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				const mood = o.mood ?? "explaining";
 				const from = beatStart + (o.at ?? 0);
 				const { there, inMood } = since(c.doc, o.asset, o.mood, from);
-				const svg = figureSVG(fig, mood, Object.fromEntries(Object.entries(fig.urls ?? {}).map(([k, u]) => [k, c.url(u)])));
+				const svg = figureSVG(fig, mood, Object.fromEntries(Object.entries(fig.urls ?? {}).map(([k, u]) => [k, c.url(u)])), `fig${Math.round(from * 1e3)}-${i}`);
+				const next = follows(c.doc, o, from);
 				return {
 					html: `<div class="ov ov-figure" data-ov="${i}" style="left:${left}%;top:${top.toFixed(3)}%;width:${w}%"><div class="ovk"><div><div style="transform:scaleX(${o.flip ? -1 : 1})">${svg}</div></div></div></div>`,
 					animate(el, tl, at) {
@@ -1700,7 +2033,12 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					},
 					tick(el, t) {
 						const s = el.querySelector(".figure");
-						if (s) poseFigure(s, fig, mood, Math.max(0, t - inMood), mouthAt(c.doc, t), t);
+						if (!s) return;
+						poseFigure(s, fig, mood, Math.max(0, t - inMood), mouthAt(c.doc, t), t, {
+							face: o.face,
+							next: next && t >= next.from - GLANCE ? next : void 0,
+							lift: stress(c.doc, t)
+						});
 					}
 				};
 			}

@@ -2,6 +2,7 @@
 // internal/plan (Beat, Visual, Overlay); keep them in step.
 
 import type { Character, Mouth } from "./character";
+import type { FaceWords } from "./face";
 
 export interface Word {
   text: string;
@@ -27,6 +28,7 @@ export interface Overlay {
   exit?: string;
   move?: string;
   color?: string;
+  face?: FaceWords; // character: a change to the mood's face
   mood?: string; // character
   flip?: boolean;
   // Free text: px on a 1080-wide frame, wrap width in % of the frame.
@@ -171,6 +173,7 @@ export interface Doc {
   // Talking figures by asset id, and their mouth over the whole video.
   characters?: Record<string, Character & { rev: string; urls?: Record<string, string> }>;
   mouth?: { t: number; s: Mouth }[];
+  stress?: number[]; // when a word is stressed, for the brows
   narration: string;
   music?: string;
   narrationGain?: number;

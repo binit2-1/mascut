@@ -25,6 +25,11 @@ type Character struct {
 	Skin  string          `json:"skin"`          // colour around the mouth and eyes
 	Parts map[string]Part `json:"parts"`
 	Moods map[string]Mood `json:"moods"`
+
+	// A character with one drawing per pose and a face that acts has these
+	// instead of units and parts. See build.go.
+	Bodies map[string]Body `json:"bodies,omitempty"`
+	Face   *Face           `json:"face,omitempty"`
 }
 
 // Part is a piece of the body: body, head, armL, armR, eyeL, eyeR, browL,
@@ -63,6 +68,8 @@ type Mood struct {
 	Draw   []Extra         `json:"draw,omitempty"`
 	Motion string          `json:"motion,omitempty"`
 	Art    string          `json:"art,omitempty"` // a picture of the person's own for this mood, next to character.json
+	Body   string          `json:"body,omitempty"`
+	Look   *Look           `json:"look,omitempty"`
 }
 
 // MoodInfo describes a mood for people and for the AI.
@@ -138,10 +145,29 @@ func (c *Character) Check() error {
 			return fmt.Errorf("%s: pivot is [x,y], box is [centre x, centre y, width, height]", name)
 		}
 	}
-	if c.Parts["mouth"].Box == nil {
+	if c.Face != nil {
+		if err := c.checkFace(); err != nil {
+			return err
+		}
+	} else if len(c.Bodies) > 0 {
+		return errors.New("a character with bodies needs a face")
+	} else if c.Parts["mouth"].Box == nil {
 		return errors.New("the mouth needs a box")
 	}
 	for id, m := range c.Moods {
+		if c.Face != nil {
+			if _, ok := c.Bodies[m.Body]; !ok {
+				return fmt.Errorf("%s: there is no body %q; there are %s", id, m.Body, strings.Join(slices.Sorted(maps.Keys(c.Bodies)), ", "))
+			}
+			if m.Look == nil {
+				m.Look = &Look{}
+			}
+			look := *m.Look
+			if err := look.check(); err != nil {
+				return fmt.Errorf("%s: %w", id, err)
+			}
+			m.Look = &look
+		}
 		for part, p := range m.Poses {
 			if !slices.Contains(partNames, part) {
 				return fmt.Errorf("%s: there is no part called %q", id, part)

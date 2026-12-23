@@ -149,6 +149,12 @@ func Redo(ctx context.Context, c *Character, dir, engine, mood, remark, sheet st
 		return err
 	}
 	defer e.close()
+	if c.Face != nil {
+		if err := c.redoFace(ctx, e, dir, engine, mood, remark, on); err != nil {
+			return err
+		}
+		return c.drawSheet(e, dir, sheet)
+	}
 	figure, err := e.ruled(c, dir)
 	if err != nil {
 		return err

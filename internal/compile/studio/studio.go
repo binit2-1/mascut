@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -76,6 +77,7 @@ type Doc struct {
 	// mouth does over the whole video.
 	Characters map[string]Figure `json:"characters,omitempty"`
 	Mouth      []lipsync.Cue     `json:"mouth,omitempty"`
+	Stress     []float64         `json:"stress,omitempty"` // when a face raises its brows
 }
 
 // Figure is a character with the addresses of its pictures.
@@ -234,6 +236,11 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 			doc.Mouth = lipsync.Mouths(in.Sounds, loud)
 		} else {
 			doc.Mouth = lipsync.Track(in.Spoken, loud)
+		}
+		for _, f := range doc.Characters {
+			if f.Face != nil {
+				doc.Stress = stressed(in.Spoken)
+			}
 		}
 	}
 	if p.Audio.Music != "" {
@@ -496,6 +503,21 @@ func (doc *Doc) figure(in Input, out *compile.Output, where, id string) error {
 	}
 	doc.Characters[id] = f
 	return nil
+}
+
+// stressed finds the words a speaker leans on: long ones that take longer to
+// say than most, and not two of them close together.
+func stressed(words []transcript.Word) (out []float64) {
+	last := -9.0
+	for _, w := range words {
+		letters := len([]rune(strings.Trim(w.Text, " .,!?;:'\"")))
+		if letters < 4 || w.End-w.Start < 0.34 || w.Start-last < 1.7 {
+			continue
+		}
+		last = w.Start
+		out = append(out, math.Round(w.Start*1000)/1000)
+	}
+	return out
 }
 
 // loudness of the narration, for closing a character's mouth in pauses.

@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/skill"
 )
@@ -27,6 +29,26 @@ type feeling struct {
 	At   float64 `json:"at"`
 	Does string  `json:"does"`
 	Mood string  `json:"mood"`
+
+	Face *plan.Face `json:"face,omitempty"`
+}
+
+// faceHelp is for characters whose face can act; the words are plan.FaceWords.
+const faceHelp = `This character's face can act. Where the words call for more than the mood gives, add "face" with one or two of these: "brows" (up, down, left-up, right-up, worried, angry), "eyes" (wide, squint, half, closed, happy), "gaze" (viewer, content, up, down, away), "mouth" (smile, smirk, flat, frown). For example {"at":1.4,"does":"jokes about itself","mood":"explaining","face":{"brows":"right-up","mouth":"smirk"}}. One brow up is for doubt, teasing and irony; squint for looking closely or distrust; gaze content just before or while it talks about the thing beside it; back to the viewer for the punchline. Leave "face" out for about half of the moods. The same mood again with another face counts as a new one: people change their face more often than their pose.
+`
+
+// acts reports whether the character has a face of its own.
+func (d *job) acts() bool {
+	a, ok := d.pl.Assets[d.o.figure]
+	if !ok {
+		return false
+	}
+	file := a.File
+	if !filepath.IsAbs(file) {
+		file = d.pr.Path(file)
+	}
+	c, err := character.Load(file)
+	return err == nil && c.Face != nil
 }
 
 // shortest is the least time a mood needs to be read.
@@ -128,6 +150,10 @@ func (d *job) act(ctx context.Context, only map[string]bool) {
 	if len(d.o.wishes) > 0 {
 		wishes = "What the person who ordered the video asked for. Where it is about the character, it always wins:\n- " + strings.Join(d.o.wishes, "\n- ") + "\n"
 	}
+	faces := ""
+	if d.acts() {
+		faces = faceHelp
+	}
 	d.step("Choosing the character's moods")
 	var r struct {
 		Turns []struct {
@@ -145,8 +171,8 @@ It is on screen in these moments. Times are seconds from the start of the senten
 %sFor every moment say what the speaker is doing with those words ("does": presents, makes a point, wonders, admits a problem, does not know, objects, jokes, cheers, …), and from that the mood. The topic of the words does not matter, only the speaker's attitude to it. Read the sentences before and after: the moods together must feel like one person talking.
 Use one mood for a moment, or two to four when it is longer than 2.5 seconds or the attitude turns ("but", "however", "so"). Each starts on the word where the attitude begins, the first one at the start of the moment, and lasts at least %.1f seconds.
 Moods: %s.
-Answer with only JSON: {"turns":[{"n":1,"moods":[{"at":0,"does":"presents the topic","mood":"open"},{"at":2.1,"does":"admits a problem","mood":"worried"}]}]}`,
-		skill.Guide(d.o.Dir, "character"), script.String(), list.String(), wishes, shortest, strings.Join(plan.Moods, ", "))}, &r)
+%sAnswer with only JSON: {"turns":[{"n":1,"moods":[{"at":0,"does":"presents the topic","mood":"open"},{"at":2.1,"does":"admits a problem","mood":"worried"}]}]}`,
+		skill.Guide(d.o.Dir, "character"), script.String(), list.String(), wishes, shortest, strings.Join(plan.Moods, ", "), faces)}, &r)
 	if err != nil {
 		d.logf("moods: %v", err)
 		return // the storyboard's own moods stay
@@ -251,11 +277,17 @@ func play(from plan.Overlay, t turn, moods []feeling, snap func(float64) float64
 		if at > t.end-shortest+0.05 && len(out) > 0 {
 			break
 		}
-		if n := len(out); n > 0 && (out[n-1].Mood == m.Mood || at-out[n-1].At < shortest-0.05) {
+		if m.Face.Check() != nil || m.Face != nil && *m.Face == (plan.Face{}) {
+			m.Face = nil
+		}
+		same := func(o plan.Overlay) bool {
+			return o.Mood == m.Mood && (o.Face == nil) == (m.Face == nil) && (o.Face == nil || *o.Face == *m.Face)
+		}
+		if n := len(out); n > 0 && (same(out[n-1]) || at-out[n-1].At < shortest-0.05) {
 			continue
 		}
 		o := from
-		o.At, o.Dur, o.Mood = round(at), 0, m.Mood
+		o.At, o.Dur, o.Mood, o.Face = round(at), 0, m.Mood, m.Face
 		out = append(out, o)
 	}
 	for i := range out {

@@ -222,6 +222,39 @@ const place: Field[] = [
   { k: "y", label: "Y (% of height)", kind: "number" },
   { k: "rot", label: "Rotation (°)", kind: "number" },
 ];
+// A change to the face the mood gives; "" leaves it to the mood. The words are
+// those of plan.FaceWords.
+const FACE: Field[] = [
+  {
+    k: "face.brows",
+    label: "Brows",
+    kind: "select",
+    options: ["", "up", "down", "left-up", "right-up", "worried", "angry"],
+    names: { "": "From the mood", "left-up": "Left one up", "right-up": "Right one up" },
+  },
+  {
+    k: "face.eyes",
+    label: "Eyes",
+    kind: "select",
+    options: ["", "wide", "squint", "half", "closed", "happy"],
+    names: { "": "From the mood", half: "Half closed", happy: "Laughing" },
+  },
+  {
+    k: "face.gaze",
+    label: "Looks at",
+    kind: "select",
+    options: ["", "viewer", "content", "up", "down", "away"],
+    names: { "": "From the mood", viewer: "You", content: "What is beside it" },
+  },
+  {
+    k: "face.mouth",
+    label: "Mouth",
+    kind: "select",
+    options: ["", "smile", "smirk", "flat", "frown"],
+    names: { "": "From the mood" },
+  },
+];
+
 const overlayFields: Record<string, Field[]> = {
   sticker: [
     { k: "text", label: "Text", kind: "text" },
@@ -260,17 +293,21 @@ const overlayFields: Record<string, Field[]> = {
       kind: "select",
       options: [
         "explaining",
+        "open",
         "pointing",
+        "idea",
         "happy",
         "excited",
         "thinking",
         "unsure",
+        "worried",
         "surprised",
         "sad",
         "angry",
         "neutral",
       ],
     },
+    ...FACE,
     { k: "flip", label: "Face the other way", kind: "bool" },
     { k: "scale", label: "Width (% of frame)", kind: "number" },
     ...animation.filter((f) => f.k !== "move"),
@@ -386,10 +423,20 @@ export default function Inspector({
       break;
   }
   if (count > 1) heading += ` (+${count - 1} more selected)`;
-  const set = (field: string, value: unknown) =>
-    selection.kind === "marker"
-      ? onEdit({ op: "mark", ref: selection, t: Number(obj.t), value: value ?? "" })
-      : onEdit({ op: "set", ref: selection, field, value });
+  const faceOf = (obj.face ?? {}) as Record<string, unknown>;
+  const shownAt = (k: string) => (k.startsWith("face.") ? faceOf[k.slice(5)] : obj[k]);
+  const set = (field: string, value: unknown) => {
+    if (field.startsWith("face.")) {
+      const face = Object.fromEntries(
+        Object.entries({ ...faceOf, [field.slice(5)]: value }).filter(([, v]) => v),
+      );
+      onEdit({ op: "set", ref: selection, field: "face", value: Object.keys(face).length > 0 ? face : null });
+    } else if (selection.kind === "marker") {
+      onEdit({ op: "mark", ref: selection, t: Number(obj.t), value: value ?? "" });
+    } else {
+      onEdit({ op: "set", ref: selection, field, value });
+    }
+  };
   const assets = Object.keys(plan.assets ?? {});
 
   return (
@@ -462,7 +509,7 @@ export default function Inspector({
         <FieldInput
           key={`${selection.beat}-${selection.kind}-${selection.index}-${f.k}`}
           f={f}
-          value={obj[f.k]}
+          value={shownAt(f.k)}
           assets={assets}
           onSet={(v) => set(f.k, v)}
         />
@@ -481,7 +528,7 @@ export default function Inspector({
             <FieldInput
               key={`${selection.beat}-${selection.kind}-${selection.index}-${f.k}`}
               f={f}
-              value={obj[f.k]}
+              value={shownAt(f.k)}
               assets={assets}
               onSet={(v) => set(f.k, v)}
             />

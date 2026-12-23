@@ -86,6 +86,21 @@ func characters(u *user, dir string) {
 	}
 	u.expect("the character is on the video once", n == 1)
 	u.expect("its mood can be chosen", u.js(`document.querySelector(".side").innerText.includes("Mood")`) == "true")
+	drawn := `document.querySelector("[data-mr] .ov-figure svg").innerHTML`
+	was2 := u.js(drawn)
+	u.js(`(()=>{const s=[...document.querySelectorAll(".side select")].find(s=>[...s.options].some(o=>o.value==="squint"));Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"happy");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
+	nap(900 * time.Millisecond)
+	face := ""
+	for _, b := range read(dir).Beats {
+		for _, o := range b.Overlays {
+			if o.Face != nil {
+				face = o.Face.Eyes
+			}
+		}
+	}
+	u.expect("a face menu is saved in the plan", face == "happy")
+	u.expect("and changes the drawing", u.js(drawn) != was2)
+	u.shot("character-face")
 	u.key("Escape")
 	nap(200 * time.Millisecond)
 }

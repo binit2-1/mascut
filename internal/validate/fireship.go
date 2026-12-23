@@ -84,7 +84,7 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 	if !has || p.Duration() <= 0 {
 		return
 	}
-	seen, held, last, mood := 0.0, 0.0, -1.0, ""
+	seen, held, last, mood, face := 0.0, 0.0, -1.0, "", plan.Face{}
 	share := map[string]float64{}
 	var outbursts []string
 	count := 0
@@ -99,6 +99,13 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 			from, to := b.Start+o.At, b.End
 			if o.Dur > 0 {
 				to = min(to, from+o.Dur)
+			}
+			look := plan.Face{}
+			if o.Face != nil {
+				look = *o.Face
+			}
+			if look != face { // another face on the same pose is something new, too
+				held = 0
 			}
 			if o.Mood != mood || from > last+0.1 {
 				held = 0
@@ -119,7 +126,7 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 			held += to - from
 			seen += to - from
 			share[o.Mood] += to - from
-			last, mood, before = to, o.Mood, o.Mood
+			last, mood, before, face = to, o.Mood, o.Mood, look
 		}
 	}
 	if s := seen / p.Duration(); s < figureLeast || s > figureMost {

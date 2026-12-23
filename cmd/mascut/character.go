@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | redo <name> <mood> \"what to change\" | remove <name>] [--with claude|codex]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
+	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | build <folder> | redo <name> <mood> \"what to change\" | remove <name>] [--with claude|codex]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
 }
 
 func findCharacter(name string) (*character.Character, error) {
@@ -70,6 +70,8 @@ func cmdCharacter(args []string) error {
 		return show(character.Sample())
 	case pos[0] == "new" && len(pos) == 2:
 		return show(character.New(ctx, pos[1], *name, *with, *redraw, on))
+	case pos[0] == "build" && len(pos) == 2:
+		return show(character.Build(ctx, pos[1], *name))
 	case pos[0] == "redo" && len(pos) == 4:
 		c, err := findCharacter(pos[1])
 		if err != nil {
@@ -83,5 +85,5 @@ func cmdCharacter(args []string) error {
 		}
 		return character.Remove(c.ID)
 	}
-	return errors.New("usage: mascut character [list | sample | new <file> | redo <name> <mood> <change> | remove <name>]")
+	return errors.New("usage: mascut character [list | sample | new <file> | build <folder> | redo <name> <mood> <change> | remove <name>]")
 }

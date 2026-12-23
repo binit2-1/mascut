@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/transcript"
@@ -252,6 +253,37 @@ func (b Beat) Assets() []string {
 // Moods are what a character overlay can look like.
 var Moods = []string{"explaining", "open", "pointing", "idea", "happy", "excited", "thinking", "unsure", "worried", "surprised", "sad", "angry", "neutral"}
 
+// Face changes how a character looks for one moment, on top of its mood. Every
+// field may be empty: then the mood decides. Left and right are the sides of
+// the picture before it is mirrored.
+type Face struct {
+	Brows string `json:"brows,omitempty"`
+	Eyes  string `json:"eyes,omitempty"`
+	Gaze  string `json:"gaze,omitempty"`
+	Mouth string `json:"mouth,omitempty"`
+}
+
+// FaceWords are what each field of a Face can be. renderer/face.ts draws them.
+var FaceWords = map[string][]string{
+	"brows": {"up", "down", "left-up", "right-up", "worried", "angry"},
+	"eyes":  {"wide", "squint", "half", "closed", "happy"},
+	"gaze":  {"viewer", "content", "up", "down", "away"},
+	"mouth": {"smile", "smirk", "flat", "frown"},
+}
+
+// Check names the first word it does not know.
+func (f *Face) Check() error {
+	if f == nil {
+		return nil
+	}
+	for _, x := range [][2]string{{"brows", f.Brows}, {"eyes", f.Eyes}, {"gaze", f.Gaze}, {"mouth", f.Mouth}} {
+		if x[1] != "" && !slices.Contains(FaceWords[x[0]], x[1]) {
+			return fmt.Errorf("a face's %s are %s, not %q", x[0], strings.Join(FaceWords[x[0]], ", "), x[1])
+		}
+	}
+	return nil
+}
+
 // Overlay is an element on top of whatever shot is showing. X/Y are % of the
 // frame (the element's centre); 0 means "the type's default place".
 type Overlay struct {
@@ -274,6 +306,7 @@ type Overlay struct {
 	Color    string  `json:"color,omitempty"`
 	Mood     string  `json:"mood,omitempty"` // character: explaining, happy, sad, ...
 	Flip     bool    `json:"flip,omitempty"` // character: mirrored, to face the other way
+	Face     *Face   `json:"face,omitempty"` // character: a change to the mood's face
 	// Free text (type "text"): size in px on a 1080-wide frame, wrap width in %
 	// of the frame (0 = one line per typed line), and its look.
 	Size    float64 `json:"size,omitempty"`

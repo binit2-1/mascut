@@ -126,11 +126,16 @@ func Sample() (*Character, error) {
 	return c, err
 }
 
-func newID(name string) string {
+func slug(name string) string {
 	id := strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(name), "-"), "-")
 	if id == "" {
 		id = "character"
 	}
+	return id
+}
+
+func newID(name string) string {
+	id := slug(name)
 	for n, base := 2, id; ; n++ {
 		if _, err := os.Stat(filepath.Join(Home(), id)); errors.Is(err, os.ErrNotExist) {
 			return id

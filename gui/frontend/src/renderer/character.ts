@@ -3,6 +3,8 @@
 // stand in every mood. Everything here is a function of the time, so a frame
 // looks the same in the preview and in the export.
 
+import { type Body, type Face, type FaceWords, faceSVG, type Look, lookOf, poseFace } from "./face";
+
 // closed, slightly open, wide, round, teeth, open, puckered, teeth on the lip
 export type Mouth = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -37,6 +39,8 @@ export interface Mood {
   draw?: Extra[];
   motion?: string; // still | sway | bounce | shake | sob
   art?: string; // a picture of its own instead of the drawing
+  body?: string; // characters with a face: which of the bodies
+  look?: Look;
 }
 
 export interface Character {
@@ -50,6 +54,8 @@ export interface Character {
   skin: string;
   parts: Record<string, Part>;
   moods: Record<string, Mood>;
+  bodies?: Record<string, Body>; // one drawing per pose, instead of units
+  face?: Face;
 }
 
 // Characters made before a mood existed use the nearest one they have.
@@ -134,11 +140,26 @@ const partOf = (c: Character) => {
 };
 
 /** The figure in one mood, as markup. poseFigure moves it. */
-export function figureSVG(c: Character, moodName: string, urls: Record<string, string>): string {
+export function figureSVG(
+  c: Character,
+  moodName: string,
+  urls: Record<string, string>,
+  uid = `${c.id}-${moodName}`,
+): string {
   const mood = moodOf(c, moodName);
   if (mood.art) {
     const [x, y, w, h] = c.view;
     return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><g data-all=""><image href="${urls[mood.art] ?? ""}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
+  }
+  const pose = c.bodies?.[mood.body ?? ""] ?? Object.values(c.bodies ?? {})[0];
+  if (c.face && pose) {
+    const [x, y] = pose.at ?? [0, 0];
+    const extra = (under: boolean) =>
+      (mood.draw ?? [])
+        .filter((e) => !!e.under === under)
+        .map((e) => `<g data-x="${e.move ?? ""}">${e.svg}</g>`)
+        .join("");
+    return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><defs>${pose.defs ?? ""}<clipPath id="${uid}-face">${pose.clip}</clipPath></defs><g data-all=""><g transform="translate(${x} ${y})">${extra(true)}${pose.back}<g clip-path="url(#${uid}-face)"><g data-face="" transform="matrix(${pose.face.join(" ")})">${faceSVG(c.face, uid)}</g></g>${pose.front}${extra(false)}</g></g></svg>`;
   }
   const of = partOf(c);
   const hide = new Set([...(mood.hide ?? []), ...(c.parts.mouth?.units ?? [])]);
@@ -207,9 +228,61 @@ function blinking(t: number): boolean {
   return t >= at && t < at + 0.13;
 }
 
+/** A person blinks every two to six seconds, sometimes twice, and not at all while it stares. */
+function blinks(t: number): boolean {
+  const slot = Math.floor(t / 4.3);
+  const at = slot * 4.3 + 0.4 + hash(slot + 11) * 3.2;
+  const twice = hash(slot + 29) > 0.8 ? 0.27 : 0;
+  return (t >= at && t < at + 0.1) || (twice > 0 && t >= at + twice && t < at + twice + 0.1);
+}
+
+/** What a face does for one moment, besides its mood. */
+export interface Acting {
+  face?: FaceWords;
+  next?: { mood: string; face?: FaceWords }; // where it goes in a moment: the eyes go first
+  lift?: number; // 0 to 1: a stressed word raises the brows
+}
+
+/** A change to the face for characters made of parts. Their eyes cannot look around. */
+function older(c: Character, mood: Mood, face: FaceWords): Mood {
+  const m = { ...mood, poses: { ...mood.poses } };
+  const eye = c.parts.eyeL?.box?.[3] ?? c.view[3] * 0.04;
+  const l = lookOf({}, { brows: face.brows });
+  for (const [part, b, turn] of [
+    ["browL", l.browL, 1],
+    ["browR", l.browR, -1],
+  ] as const)
+    if (b) m.poses[part] = { y: -b[0] * eye, rot: b[1] * turn };
+  if (face.eyes) m.eyes = face.eyes === "squint" ? "half" : face.eyes;
+  if (face.mouth) m.mouth = { smile: 0.8, smirk: 0.4, flat: 0, frown: -0.6 }[face.mouth] ?? m.mouth;
+  return m;
+}
+
 /** Puts the figure in its place for time t (seconds since the mood began). */
-export function poseFigure(svg: Element, c: Character, moodName: string, t: number, mouth: Mouth, clock = t) {
-  const mood = moodOf(c, moodName);
+export function poseFigure(
+  svg: Element,
+  c: Character,
+  moodName: string,
+  t: number,
+  mouth: Mouth,
+  clock = t,
+  acting: Acting = {},
+) {
+  let mood = moodOf(c, moodName);
+  const spot = svg.querySelector("[data-face]");
+  if (c.face && spot) {
+    const look = lookOf(mood.look ?? {}, acting.face);
+    if (acting.next) look.gaze = lookOf(moodOf(c, acting.next.mood).look ?? {}, acting.next.face).gaze;
+    const blink = !look.shut && (look.open ?? 1) < 1.1 && t > 0.25 && blinks(clock);
+    poseFace(spot, c.face, look, mouth, blink, (acting.lift ?? 0) * 0.14);
+    const [, , w, h] = c.view;
+    const shake = mood.motion === "shake" ? Math.sin(t * 58) * w * 0.005 : 0;
+    const hop = mood.motion === "bounce" ? Math.abs(Math.sin(t * 6.5)) * h * 0.02 : 0;
+    svg.querySelector("[data-all]")?.setAttribute("transform", `translate(${n(shake)} ${n(-hop)})`);
+    extrasAt(svg, t, w, h);
+    return;
+  }
+  if (acting.face) mood = older(c, mood, acting.face);
   const [vx, vy, vw, vh] = c.view;
   const foot: [number, number] = [vx + vw / 2, vy + vh];
   const talk = [0, 0.35, 1, 0.6, 0.4, 0.7, 0.35, 0.3][mouth];
@@ -272,12 +345,17 @@ export function poseFigure(svg: Element, c: Character, moodName: string, t: numb
   const lips = svg.querySelector<SVGElement>("[data-mouth]");
   const box = c.parts.mouth?.box;
   if (lips && box) {
-    const key = `${mouth}`;
+    const key = `${mouth}${acting.face?.mouth ?? ""}`;
     if (lips.dataset.mouth !== key) {
       lips.dataset.mouth = key;
       lips.innerHTML = mouthSVG(mouth, mood.mouth ?? 0.4, box, c.ink);
     }
   }
+  extrasAt(svg, t, vw, vh);
+}
+
+/** Tears fall, sparks pulse. */
+function extrasAt(svg: Element, t: number, vw: number, vh: number) {
   for (const el of svg.querySelectorAll<SVGElement>("[data-x]")) {
     const turn = (t * 1.1) % 1;
     switch (el.dataset.x) {
