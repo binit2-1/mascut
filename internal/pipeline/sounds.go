@@ -92,17 +92,27 @@ func AfterWords(pr *project.Project, pl *plan.Plan, text, beat string, near floa
 	return best, nil
 }
 
-// spoken are the words of the narration with their times, or none.
+// spoken are the words of the narration with their times, or none. Each ends
+// where the voice stops, not where the next one begins.
 func spoken(pr *project.Project, pl *plan.Plan) []transcript.Word {
-	if len(pl.Captions.Words) > 0 {
-		return pl.Captions.Words
+	words := slices.Clone(pl.Captions.Words)
+	if len(words) == 0 {
+		if pl.Audio.Transcript == "" {
+			return nil
+		}
+		ws, err := Words(pr, pl)
+		if err != nil {
+			return nil
+		}
+		words = slices.Clone(ws)
 	}
-	if pl.Audio.Transcript == "" {
-		return nil
+	if pl.Audio.Narration == "" {
+		return words
 	}
-	words, err := Words(pr, pl)
-	if err != nil {
-		return nil
+	if ends, err := sound.SpeechEnds(pr.Abs(pl.Audio.Narration)); err == nil {
+		for i := range words {
+			words[i].End = ends(words[i].Start, words[i].End)
+		}
 	}
 	return words
 }

@@ -7,12 +7,16 @@ package assets
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/wrenlyte/mascut/internal/proc"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/wrenlyte/mascut/internal/plan"
 )
@@ -29,7 +33,8 @@ type Entry struct {
 type Library struct {
 	Dir     string
 	Entries map[string]Entry
-	mu      sync.Mutex // guards Entries: a draft fetches several files at once
+	was     map[string]Entry // as last read, to see what this process changed
+	mu      sync.Mutex       // guards Entries: a draft fetches several files at once
 }
 
 // DefaultDir is $MASCUT_LIBRARY or ~/.local/share/mascut/library.
@@ -46,27 +51,77 @@ func Open(dir string) (*Library, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "files"), 0o755); err != nil {
 		return nil, err
 	}
-	l := &Library{Dir: dir, Entries: map[string]Entry{}}
+	l := &Library{Dir: dir}
+	var err error
+	if l.Entries, err = l.read(); err != nil {
+		return nil, err
+	}
+	l.was = maps.Clone(l.Entries)
+	return l, nil
+}
+
+func (l *Library) read() (map[string]Entry, error) {
+	es := map[string]Entry{}
 	data, err := os.ReadFile(l.manifest())
 	if err == nil {
-		if err := json.Unmarshal(data, &l.Entries); err != nil {
+		if err := json.Unmarshal(data, &es); err != nil {
 			return nil, fmt.Errorf("%s: %w", l.manifest(), err)
 		}
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	return l, nil
+	return es, nil
 }
 
 func (l *Library) manifest() string { return filepath.Join(l.Dir, "manifest.json") }
 
-// Save writes the manifest.
+// Save writes what this process changed into the manifest. Others may have
+// added files meanwhile, since agents fetch several at once: theirs stay.
 func (l *Library) Save() error {
-	data, err := json.MarshalIndent(l.Entries, "", "  ")
+	lock, err := os.OpenFile(l.manifest()+".lock", os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(l.manifest(), append(data, '\n'), 0o644)
+	defer lock.Close() // also unlocks
+	for t := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		busy, err := proc.TryLock(lock)
+		if !busy && err != nil {
+			return err
+		}
+		if !busy {
+			break
+		}
+		if time.Since(t) > 15*time.Second {
+			return fmt.Errorf("the media library is in use by another program")
+		}
+	}
+	now, err := l.read()
+	if err != nil {
+		return err
+	}
+	for id, e := range l.Entries {
+		if old, had := l.was[id]; !had || !reflect.DeepEqual(old, e) {
+			now[id] = e
+		}
+	}
+	for id := range l.was {
+		if _, kept := l.Entries[id]; !kept {
+			delete(now, id)
+		}
+	}
+	data, err := json.MarshalIndent(now, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := l.manifest() + ".new"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, l.manifest()); err != nil {
+		return err
+	}
+	l.Entries, l.was = now, maps.Clone(now)
+	return nil
 }
 
 // Path returns the absolute path of an entry's file.

@@ -133,3 +133,22 @@ func TestTheLibraryIsComplete(t *testing.T) {
 		t.Error("loud songs must be turned down more")
 	}
 }
+
+func TestSpeechEndsBeforeThePause(t *testing.T) {
+	needFFmpeg(t)
+	f := filepath.Join(t.TempDir(), "voice.wav")
+	tone(t, f, 0.5, 0.6, 0.8, 0.5) // a word from 0.5 to 1.1 s
+	ends, err := SpeechEnds(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := ends(0.5, 1.9); math.Abs(e-1.1) > 0.03 {
+		t.Errorf("the word ends at %.2f, want 1.10", e)
+	}
+	if e := ends(0.5, 0.9); e != 0.9 {
+		t.Errorf("cut inside the word: %.2f", e)
+	}
+	if e := ends(1.3, 1.9); e < 1.3 {
+		t.Errorf("before its own start: %.2f", e)
+	}
+}
