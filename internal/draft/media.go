@@ -420,12 +420,15 @@ func (d *job) footage(ctx context.Context, n *need, q string, fail func(error)) 
 		}
 		if _, err := assets.ClipSheet(v.URL, n.sheet, 2, 0, 0); err != nil {
 			fail(err)
-			if strings.Contains(err.Error(), "403") { // YouTube refuses: do not keep asking
+			// One video may be refused on its own. Three in a row mean that
+			// YouTube refuses us: do not keep asking.
+			if strings.Contains(err.Error(), "403") && d.refusals.Add(1) >= 3 {
 				d.noYouTube.Store(true)
 				return
 			}
 			continue
 		}
+		d.refusals.Store(0)
 		n.found = []candidate{{title: v.Title, video: v.URL}}
 		return
 	}

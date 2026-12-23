@@ -99,6 +99,7 @@ type job struct {
 	work      string
 	videos    sync.Map // online videos already looked at
 	noYouTube atomic.Bool
+	refusals  atomic.Int32 // videos YouTube refused in a row
 	cut       sync.Mutex
 	placing   sync.Mutex // one batch at a time writes the plan
 	pages     *sync.Mutex
@@ -601,7 +602,7 @@ func (d *job) assemble() []string {
 				*ref = n.Asset
 				return true
 			}
-			missing = append(missing, fmt.Sprintf("%s: the picture @%s for the %s could not be found: use another picture or another idea", b.ID, key, what))
+			missing = append(missing, fmt.Sprintf("%s: the picture @%s for the %s could not be found: use another picture or another idea that still shows what the words say, not something merely connected with it", b.ID, key, what))
 			*ref = ""
 			return false
 		}
