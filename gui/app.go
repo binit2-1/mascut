@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sync"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
 	"github.com/wrenlyte/mascut/internal/voice"
@@ -36,7 +38,14 @@ var audioFiles = []runtime.FileFilter{{DisplayName: "Audio or video", Pattern: "
 
 func NewApp() *App { return &App{svc: gui.New()} }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	go func() {
+		if err := skill.Refresh(); err != nil { // the agents' copy, where one is installed
+			fmt.Fprintln(os.Stderr, "mascut: the skill was not refreshed:", err)
+		}
+	}()
+}
 
 func (a *App) Settings() gui.Settings                          { return a.svc.Settings() }
 func (a *App) SaveSettings(s gui.Settings) error               { return a.svc.SaveSettings(s) }

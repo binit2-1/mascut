@@ -4,11 +4,14 @@
 package skill
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/wrenlyte/mascut"
@@ -18,27 +21,32 @@ import (
 // AGENTS.md points Codex at the same files).
 const Rel = ".claude/skills/mascut-video"
 
-// owned are files Mascut may overwrite on --upgrade. SKILL.md, lessons.md and
+// owned are the files that are Mascut's alone: Install refreshes them on
+// --upgrade, and Mascut itself always reads its built-in ones. lessons.md and
 // examples/ hold learned or approved content and are never overwritten.
+// SKILL.md may have learned rules too: it is refreshed only while it is still
+// as Mascut wrote it.
 var owned = map[string]bool{
-	"NOTICE.md":                    true,
-	"references/fireship-study.md": true,
-	"references/script.md":         true,
-	"references/shots.md":          true,
-	"references/assets.md":         true,
-	"references/plan-schema.md":    true,
-	"references/motion.md":         true,
-	"references/audio.md":          true,
-	"references/formats.md":        true,
-	"references/character.md":      true,
-	"references/collage.md":        true,
-	"references/editing.md":        true,
-	"references/memes.md":          true,
+	"NOTICE.md":                     true,
+	"references/fireship-study.md":  true,
+	"references/script.md":          true,
+	"references/shots.md":           true,
+	"references/assets.md":          true,
+	"references/plan-schema.md":     true,
+	"references/motion.md":          true,
+	"references/audio.md":           true,
+	"references/formats.md":         true,
+	"references/character.md":       true,
+	"references/character-study.md": true,
+	"references/collage.md":         true,
+	"references/editing.md":         true,
+	"references/memes.md":           true,
 }
 
 // Result reports what Install did.
 type Result struct {
 	Written, Kept []string
+	Changed       bool // SKILL.md was changed here, so it was not refreshed
 	Committed     bool
 }
 
@@ -51,10 +59,30 @@ func Install(workspace string, upgrade bool) (Result, error) {
 			return err
 		}
 		rel := strings.TrimPrefix(p, "templates/skill/")
-		return r.write(mascut.Files, p, filepath.Join(skillDir, rel), rel, upgrade && owned[rel])
+		dst := filepath.Join(skillDir, rel)
+		over := upgrade && owned[rel]
+		if rel == "SKILL.md" && upgrade {
+			if now, err := os.ReadFile(dst); err == nil {
+				ours, _ := os.ReadFile(filepath.Join(skillDir, stampFile))
+				over = strings.TrimSpace(string(ours)) == sum(now)
+				built, _ := fs.ReadFile(mascut.Files, p)
+				r.Changed = !over && !bytes.Equal(now, built)
+			}
+		}
+		if err := r.write(mascut.Files, p, dst, rel, over); err != nil || rel != "SKILL.md" || !slices.Contains(r.Written, rel) {
+			return err
+		}
+		data, err := fs.ReadFile(mascut.Files, p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(skillDir, stampFile), []byte(sum(data)+"\n"), 0o644)
 	})
 	if err != nil {
 		return r, err
+	}
+	if home, err := os.UserHomeDir(); err == nil && samePath(home, workspace) {
+		return r, nil // the skill for every folder: no notes in, and no git over, somebody's home
 	}
 	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
 		if err := r.write(mascut.Files, "templates/"+f, filepath.Join(workspace, f), f, false); err != nil {
@@ -83,6 +111,82 @@ func (r *Result) write(fsys fs.FS, src, dst, rel string, overwrite bool) error {
 	return os.WriteFile(dst, data, 0o644)
 }
 
+// stampFile remembers what SKILL.md looked like when Mascut wrote it.
+const stampFile = ".installed"
+
+func sum(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
+func samePath(a, b string) bool {
+	x, err1 := filepath.Abs(a)
+	y, err2 := filepath.Abs(b)
+	return err1 == nil && err2 == nil && x == y
+}
+
+// Codex looks for its own skills here, below the home folder.
+const codexRel = ".codex/skills/mascut-video"
+
+// Global installs the skill for every folder: Claude Code reads it from the
+// home folder, and Codex gets the same files when it is there. It returns the
+// folders it wrote.
+func Global() ([]string, Result, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, Result{}, err
+	}
+	r, err := Install(home, true)
+	if err != nil {
+		return nil, r, err
+	}
+	dirs := []string{filepath.Join(home, Rel)}
+	if _, err := os.Stat(filepath.Join(home, ".codex")); err == nil {
+		to := filepath.Join(home, codexRel)
+		if err := mirror(dirs[0], to); err != nil {
+			return dirs, r, err
+		}
+		dirs = append(dirs, to)
+	}
+	return dirs, r, nil
+}
+
+// Refresh brings an installed global skill up to date, and does nothing when
+// there is none.
+func Refresh() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(home, Rel, "SKILL.md")); err != nil {
+		return nil
+	}
+	_, _, err = Global()
+	return err
+}
+
+// mirror copies the files of one skill folder over another.
+func mirror(from, to string) error {
+	return filepath.WalkDir(from, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(from, p)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(to, rel)
+		if now, err := os.ReadFile(dst); err == nil && bytes.Equal(now, data) {
+			return nil
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(dst, data, 0o644)
+	})
+}
+
 // Dir finds the skill pack for a project folder by walking up to a
 // workspace that has one.
 func Dir(start string) (string, error) {
@@ -104,6 +208,9 @@ func Dir(start string) (string, error) {
 // (creating one if needed) and commits them. It returns false if git is not
 // installed or nothing changed.
 func Commit(workspace, msg string) (bool, error) {
+	if home, err := os.UserHomeDir(); err == nil && samePath(home, workspace) {
+		return false, Refresh() // never a git repository out of a home folder
+	}
 	if _, err := exec.LookPath("git"); err != nil {
 		return false, nil
 	}

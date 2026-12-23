@@ -17,9 +17,10 @@ const House = `You work inside Mascut, which makes one kind of video: fast, funn
 - Collages of cutouts, GIF stickers and memes carry the video. Text alone is the exception.
 - Nothing covers text, a face or a logo. Never copy the channel's name, logo or title card.`
 
-// Guide returns the skill's guides by name, after the house style. A
-// workspace's own copy wins over the built-in one, because it holds what
-// Mascut learned from the user's corrections there.
+// Guide returns the skill's guides by name, after the house style. The guides
+// are Mascut's own and always the built-in ones, so an old workspace never
+// holds a video back. The lessons are the workspace's: they hold what Mascut
+// learned from the user's corrections there.
 func Guide(start string, names ...string) string {
 	dir, err := "", error(nil)
 	if start != "" {
@@ -29,7 +30,7 @@ func Guide(start string, names ...string) string {
 	b.WriteString("<style>\n" + House + "\n</style>\n")
 	for _, n := range append(names, "lessons") {
 		var text []byte
-		if dir != "" && err == nil {
+		if dir != "" && err == nil && !owned["references/"+n+".md"] {
 			text, _ = os.ReadFile(filepath.Join(dir, "references", n+".md"))
 		}
 		if len(text) == 0 {

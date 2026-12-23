@@ -11,18 +11,29 @@ import (
 )
 
 func init() {
-	register("skill", "install [workspace] [--upgrade]  write the mascut-video skill pack, CLAUDE.md and AGENTS.md", cmdSkill)
+	register("skill", "install [workspace] [--upgrade] | --global  write the mascut-video skill pack, CLAUDE.md and AGENTS.md", cmdSkill)
 	register("golden", "[workspace]  validate + compile every approved example plan (regression check)", cmdGolden)
 }
 
 func cmdSkill(args []string) error {
 	if len(args) == 0 || args[0] != "install" {
-		return errors.New("usage: mascut skill install [workspace] [--upgrade]")
+		return errors.New("usage: mascut skill install [workspace] [--upgrade], or mascut skill install --global")
 	}
 	fs := flags("skill")
-	upgrade := fs.Bool("upgrade", false, "refresh Mascut-owned references (style guide, schema); never touches SKILL.md, lessons or examples")
+	upgrade := fs.Bool("upgrade", false, "refresh Mascut-owned references (style guide, schema) and SKILL.md unless it was changed; never touches lessons or examples")
+	global := fs.Bool("global", false, "for every folder: into ~/.claude/skills, and ~/.codex/skills when Codex is there")
 	pos, err := parse(fs, args[1:])
 	if err != nil {
+		return err
+	}
+	if *global {
+		dirs, r, err := skill.Global()
+		for _, d := range dirs {
+			fmt.Println("skill pack:", d)
+		}
+		if r.Changed {
+			fmt.Println("SKILL.md was changed there, so it was kept: compare it with the new one, or delete it and run this again")
+		}
 		return err
 	}
 	ws := dirArg(pos)
@@ -35,6 +46,9 @@ func cmdSkill(args []string) error {
 	}
 	if len(r.Kept) > 0 {
 		fmt.Println("kept (already there):", strings.Join(r.Kept, ", "))
+	}
+	if r.Changed {
+		fmt.Println("SKILL.md was changed here, so it was not refreshed: compare it with the new one, or delete it and run this again")
 	}
 	if r.Committed {
 		fmt.Println("committed to git in", ws)

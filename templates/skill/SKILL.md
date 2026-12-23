@@ -1,6 +1,6 @@
 ---
 name: mascut-video
-description: Make or edit a fast, meme-dense tech explainer in the Fireship "Code Report" style with the mascut CLI. Covers the script, voice-over, shot list, sourcing real footage, logos, memes and cutouts, writing plan.json, and rendering 16:9 YouTube or 9:16 Shorts/Reels. Use whenever asked to make, draft, edit, retime or render a mascut video, or to change plan.json in a mascut project.
+description: Make or edit a fast, meme-dense tech explainer in the Fireship "Code Report" style with the mascut CLI. Covers the script, voice-over, shot list, sourcing real footage, logos, memes and cutouts, writing plan.json, and rendering 16:9 YouTube or 9:16 Shorts/Reels. Also videos told by a drawn talking character (Milo or the user's own) with moods and lip-sync. Use whenever asked to make, draft, edit, retime or render a video, short or reel with mascut or in this style, from an idea, a script or a recording, or to change plan.json in a mascut project.
 ---
 
 # Mascut video
@@ -10,7 +10,36 @@ corrections into lessons. **Lessons in `references/lessons.md` override everythi
 
 The target look is measured, not guessed: read `references/fireship-study.md` once per session.
 
-## Workflow (copy this checklist and tick it off)
+## Make a video: the short way
+
+`mascut create` does the whole job: script, voice, plan of shots, real pictures, style check, corrections. Use it
+unless the human wants to build the video by hand. `mascut` is on the PATH; if it is not, ask the human to run
+`make install` in the Mascut project.
+
+1. **Know what you were given.** Pick one start; write the project into a new folder, `~/Videos/<short-name>` if the human named none:
+   - an idea: `mascut create --idea "why Go has no exceptions, in 30 seconds, funny" <dir>`
+   - a finished script: `mascut create --script script.txt <dir>`
+   - a recording: `mascut create narration.wav <dir>`
+2. **Add what the human asked for**, and nothing they did not:
+   - `--character NAME`: a drawn narrator. `mascut character list` shows the saved ones, `mascut character sample` adds Milo,
+     `mascut character new drawing.svg` makes one from the human's drawing (2 to 4 minutes, once).
+   - `--background black` (or `#rrggbb`, or a picture or video file) instead of the faint grid.
+   - `--format vertical` for Shorts and Reels. `--lang hi` for Hindi. `--source URL` for a page it must be built on.
+   - `--with codex` when you are Codex, so that the planning runs on the same account.
+3. **Plan first:** add `--plan-only`. It stops before anything is downloaded. Read `<dir>/storyboard.md` next to the
+   narration: does every picture show what is said, and does the character's mood fit what the speaker is *doing*
+   (`character.md`)? Fix with `mascut create --resume <dir> --change "what should be different"`. If the human wants to
+   approve it, show it to them now.
+4. **Make it:** `mascut create --resume <dir> --yes`. This takes 5 to 15 minutes for a minute of video. Run it in the background and
+   do not start it twice.
+5. **Look:** `mascut frame <dir> --every 2`, open the picture, and fix single things with `mascut edit` (`editing.md`).
+6. **Export:** `mascut render <dir> --quality final -o <dir>/<name>.mp4`. If it refuses because of pictures nobody has cleared, tell the human
+   which ones and let them decide about `--allow-unverified`.
+7. **Report** the path of the MP4, what is unverified in the credits, and anything that still looks wrong. Never publish it.
+
+Free by default: the voice runs on this computer. Ask before `--engine elevenlabs` or `sarvam`, because they cost money.
+
+## By hand (copy this checklist and tick it off)
 
 ```
 - [ ] 1. Script      → references/script.md
@@ -24,14 +53,7 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 
 Read `collage.md` before planning shots and `memes.md` before choosing any meme or GIF.
 `mascut assets meme "<name>"` shows GIFs and transparent stickers on one lettered sheet; `mascut assets cutout <id>` removes a background, also from moving clips.
-
 A project with its own talking character (an asset of kind `character`)? Read `character.md` too.
-
-Only a recording, no script? `mascut create <audio> <dir>` does steps 1–6 as a first draft; carry on from step 6.
-Only an idea ("a video on Go in 30 sec")? `mascut create --idea "…" <dir>` also writes the script and reads it aloud. However vague the request, the result is always this style.
-Both write the whole plan to `<dir>/storyboard.md` and check it before they download anything.
-In a terminal, `create` stops for the human to approve the script and then the shot plan. Without a terminal, or with `--yes`, it does not stop: show the human the script and `storyboard.md` yourself if they want a say.
-`--background black|#rrggbb|<file>` replaces the usual grid, and `--character <name>` lets a saved character tell the story (`mascut character list`).
 
 1. **Script.** `mascut new <dir> --title "…" --format landscape|vertical|portrait|square`. Write `<dir>/script.txt`
    by the formula in `script.md` (about 210 wpm, a hook in the first sentence, a joke every 10–15 s).
@@ -74,7 +96,8 @@ In a terminal, `create` stops for the human to approve the script and then the s
 - `references/shots.md`: the shot list, device catalogue and budgets per minute.
 - `references/collage.md`: how to fill a shot with cutouts, stickers and cards.
 - `references/memes.md`: choosing memes and GIFs.
-- `references/character.md`: the talking character, its moods and when to show it.
+- `references/character.md`: the talking character: which mood for which sentence, where it stands, how often it is seen.
+- `references/character-study.md`: the measurements behind it: pace, gestures and mouth of a channel with a drawn narrator.
 - `references/assets.md`: where to get footage, logos, memes, photos, screenshots, cutouts and chroma key.
 - `references/plan-schema.md`: every field of plan.json.
 - `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.

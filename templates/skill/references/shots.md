@@ -21,6 +21,8 @@ In `notes.md`, before editing plan.json:
 | Effect transitions | about 1 cut in 5 | about 1 in 4 |
 | Long builds (>5 s) | 15–20 % of shots, and only if building | one, ≤ 8 s |
 
+**With a character** (`character.md`) the figures above still hold, but its change of mood counts as a change: beside it a picture may stay 3–4 s while the character makes two or three gestures. Expect about 35 visible changes a minute, a third of them only the character.
+
 A beat (sentence) longer than about 2.5 s gets extra `shots`. A shot longer than about 1.5 s gets an overlay change (sticker, pointer, arrow, highlight).
 
 ## Device catalogue: what to use when

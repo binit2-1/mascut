@@ -60,3 +60,56 @@ func TestUpgradeRefreshesEveryGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestUpgradeRefreshesSkillUnlessItWasChanged(t *testing.T) {
+	ws := t.TempDir()
+	if _, err := Install(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	file, stamp := filepath.Join(ws, Rel, "SKILL.md"), filepath.Join(ws, Rel, stampFile)
+	built, _ := os.ReadFile(file)
+	older := []byte("as an older Mascut wrote it")
+	os.WriteFile(file, older, 0o644)
+	os.WriteFile(stamp, []byte(sum(older)), 0o644)
+	if r, err := Install(ws, true); err != nil || r.Changed {
+		t.Fatal(r, err)
+	}
+	if now, _ := os.ReadFile(file); string(now) != string(built) {
+		t.Error("an untouched SKILL.md is refreshed")
+	}
+	os.WriteFile(file, []byte("with a rule of my own"), 0o644)
+	if r, _ := Install(ws, true); !r.Changed {
+		t.Error("a changed SKILL.md is reported")
+	}
+	if now, _ := os.ReadFile(file); string(now) != "with a rule of my own" {
+		t.Error("a changed SKILL.md is kept")
+	}
+}
+
+func TestGlobalReachesCodexAndLeavesTheHomeAlone(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	os.Mkdir(filepath.Join(home, ".codex"), 0o755)
+	if err := Refresh(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude")); err == nil {
+		t.Fatal("nothing is installed unasked")
+	}
+	if dirs, _, err := Global(); err != nil || len(dirs) != 2 {
+		t.Fatal(dirs, err)
+	}
+	lessons := filepath.Join("references", "lessons.md")
+	os.WriteFile(filepath.Join(home, Rel, lessons), []byte("learned"), 0o644)
+	if _, err := Commit(home, "learned something"); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(filepath.Join(home, codexRel, lessons)); string(now) != "learned" {
+		t.Error("Codex gets the lessons too")
+	}
+	for _, f := range []string{".git", "CLAUDE.md", "AGENTS.md"} {
+		if _, err := os.Stat(filepath.Join(home, f)); err == nil {
+			t.Errorf("%s does not belong in a home folder", f)
+		}
+	}
+}

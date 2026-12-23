@@ -4,8 +4,10 @@
 build:
 	go build -o bin/mascut ./cmd/mascut
 
-install:
-	go install ./cmd/mascut
+# The command for every folder, and the skill for Claude Code and Codex.
+install: build
+	install -Dm755 bin/mascut $(HOME)/.local/bin/mascut
+	$(HOME)/.local/bin/mascut skill install --global
 
 test:
 	go test ./...
