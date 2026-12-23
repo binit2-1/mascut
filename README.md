@@ -6,18 +6,11 @@ a skill pack that learns from your corrections. Mascut Studio previews and rende
 
 ## Install
 
-| System | File | How |
-|---|---|---|
-| Windows 10/11 | `Mascut-<version>-windows-setup.exe` | Open it. No administrator needed. FFmpeg and speech recognition are included, and it uses Chrome or the Edge that comes with Windows. The file is not signed, so Windows may warn first: **More info, Run anyway**. |
-| Ubuntu 22.04 or newer | `mascut_<version>_amd64.deb` | `sudo apt install ./mascut_<version>_amd64.deb`, and [Google Chrome](https://www.google.com/chrome) (Ubuntu's own Chromium is a snap and may not read Mascut's files) |
-| Arch | `mascut-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U mascut-<version>-1-x86_64.pkg.tar.zst`, and `sudo pacman -S chromium` or Google Chrome |
+**[Step by step for Windows, Ubuntu and Arch](INSTALL.md)**, including how to connect Claude or Codex. In short:
 
-This installs the app and the `mascut` command (open a new terminal on Windows). The first recording downloads a listening model once (141 MB for English, 465 MB for other languages).
-
-Optional:
-- **Claude Code or Codex**, signed in, for everything the AI writes. `mascut skill install --global` teaches them to make videos with Mascut.
-- **yt-dlp** for footage from YouTube (`winget install yt-dlp.yt-dlp`, `apt`, `pacman`).
-- **Node.js and [uv](https://docs.astral.sh/uv/)** only for the free local voice. Cloud voices and your own recording need neither.
+- **Windows 10/11:** open `Mascut-<version>-windows-setup.exe`. It is not signed yet: **More info**, **Run anyway**.
+- **Ubuntu 22.04+:** `sudo apt install ./mascut_<version>_amd64.deb`, and Google Chrome.
+- **Arch:** `sudo pacman -U mascut-<version>-1-x86_64.pkg.tar.zst`, and Chromium or Google Chrome.
 
 ### Build it yourself
 

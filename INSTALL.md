@@ -1,0 +1,109 @@
+# Installing Mascut
+
+Get the file for your system from the [releases page](https://github.com/binit2-1/mascut/releases), or build all three with `make dist`.
+
+| System | File |
+|---|---|
+| [Windows 10 or 11](#windows) | `Mascut-<version>-windows-setup.exe` |
+| [Ubuntu 22.04 or newer](#ubuntu) | `mascut_<version>_amd64.deb` |
+| [Arch](#arch) | `mascut-<version>-1-x86_64.pkg.tar.zst` |
+
+All are for 64-bit Intel and AMD computers. In the commands below, replace `<version>` with the one in your file's name.
+You get the app **Mascut** and the command `mascut`.
+
+## Windows
+
+1. Double-click `Mascut-<version>-windows-setup.exe`.
+2. The file is not signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+3. Click through the installer. It needs no administrator. If your Windows lacks WebView2 (most have it), it downloads it from Microsoft.
+4. Open **Mascut** from the Start menu or the desktop.
+
+FFmpeg and speech recognition are included. Videos are exported with Chrome, or with Edge if there is no Chrome.
+To use the command, open a **new** terminal and type `mascut version`.
+
+**Remove it:** Settings, Apps, Installed apps, Mascut, Uninstall.
+
+## Ubuntu
+
+1. Open a terminal in the folder with the file and install it (the `./` matters):
+   ```bash
+   sudo apt update
+   sudo apt install ./mascut_<version>_amd64.deb
+   ```
+2. Install Google Chrome, which exports the videos. Ubuntu's own Chromium does not work: it is a snap and may not read Mascut's files.
+   ```bash
+   wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+   sudo apt install ./google-chrome-stable_current_amd64.deb
+   ```
+3. Open **Mascut** from the app menu, or type `mascut-gui`.
+
+**Remove it:** `sudo apt remove mascut`
+
+## Arch
+
+1. Install the file:
+   ```bash
+   sudo pacman -Syu
+   sudo pacman -U mascut-<version>-1-x86_64.pkg.tar.zst
+   ```
+2. Install a browser to export the videos, unless you have Chrome or Chromium:
+   ```bash
+   sudo pacman -S chromium
+   ```
+3. Open **Mascut** from the app menu, or type `mascut-gui`.
+
+**Remove it:** `sudo pacman -R mascut`
+
+## Connect Claude or Codex
+
+Mascut uses the Claude Code or Codex on your computer, with the plan you already have. It needs no key, and never sees your password.
+You need one of them for everything the AI writes: scripts, shot plans, changes in the chat. Editing by hand and exporting work without.
+
+1. Install one:
+
+   | | Windows (PowerShell) | Ubuntu, Arch |
+   |---|---|---|
+   | Claude Code | `irm https://claude.ai/install.ps1 \| iex` | `curl -fsSL https://claude.ai/install.sh \| bash` |
+   | Codex (needs [Node.js](https://nodejs.org)) | `npm install -g @openai/codex` | `npm install -g @openai/codex` |
+
+2. Restart Mascut.
+   - **Already signed in** there? Then it is connected, with nothing else to do.
+   - **Not signed in?** Open a project, go to the **AI** tab and click **Sign in**. Your browser opens. Or type `claude auth login` or `codex login` in a terminal.
+3. Choose Claude or Codex where it says **Made with** when you create a video.
+
+**The other way round**, so that you can ask Claude Code or Codex in a terminal to "make a video about …", run this once:
+
+```bash
+mascut skill install --global
+```
+
+If you install Codex later, run it again. After that, the app keeps the skill up to date.
+
+## Good to know
+
+- **First recording:** Mascut downloads a listening model once (141 MB for English, 465 MB for other languages). If the connection breaks, try again and it carries on.
+- **First talking character:** it downloads Rhubarb Lip Sync once.
+- **Voices and picture sources:** add your own keys in the app under **Preferences**, **Connections**. All are optional; you can use your own recording.
+- **Clips from YouTube** need yt-dlp, and it has to be recent:
+  - Windows: `winget install yt-dlp.yt-dlp`
+  - Ubuntu: `sudo apt install pipx && pipx install yt-dlp` (the one from `apt` is too old)
+  - Arch: `sudo pacman -S yt-dlp`
+- **The free local voice** is the only part that needs Node.js and [uv](https://docs.astral.sh/uv/). Mascut shows the command to set it up.
+- **Update:** install the newer file over the old one. Your videos, characters and settings stay.
+
+## If something does not work
+
+| What you see | What to do |
+|---|---|
+| "Chrome or Chromium not found" | Install Google Chrome. If it is in an unusual place, set `MASCUT_CHROME` to its full path. |
+| "Claude is not installed on this computer", but it is | Restart Mascut. If it stays, type `mascut-gui` in the terminal where `claude` works. |
+| "Mascut needs yt-dlp" | See above, then restart Mascut. |
+| `mascut` is not found on Windows | Open a new terminal: old ones do not know it yet. |
+| `apt` says "Unsupported file" or "Unable to locate package" | Write `./` before the file name, in the folder where the file is. |
+
+**Check a download** (optional): `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `Get-FileHash <file>` in PowerShell, compared with `SHA256SUMS`.
+
+**What stays after removing it:** your characters, saved media, downloaded models and settings.
+Delete these folders if you want them gone too. **Your own characters are in the first one.**
+- Linux: `~/.local/share/mascut`, `~/.cache/mascut`, `~/.config/mascut`
+- Windows: `%USERPROFILE%\.local\share\mascut`, `%LocalAppData%\mascut`, `%AppData%\mascut`

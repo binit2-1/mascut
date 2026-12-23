@@ -94,7 +94,7 @@ func HasAudio(path string) bool {
 // ffmpeg's ebur128 filter.
 func Loudness(path string) (lufs, peak float64, err error) {
 	out, _ := Output("ffmpeg", "-hide_banner", "-nostats", "-i", path,
-		"-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-")
+		"-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-")
 	lufs, ok1 := lastField(out, "I:")
 	peak, ok2 := lastField(out, "Peak:")
 	if !ok1 || !ok2 {

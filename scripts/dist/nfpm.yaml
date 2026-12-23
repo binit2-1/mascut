@@ -18,6 +18,7 @@ contents:
 overrides:
   deb:
     depends: [libgtk-3-0, libwebkit2gtk-4.1-0, libgomp1, ffmpeg]
-    recommends: [google-chrome-stable | chromium, yt-dlp, git, fontconfig]
+    # Not Chromium (a snap there) and not yt-dlp (years old there): see INSTALL.md.
+    recommends: [git, fontconfig]
   archlinux:
     depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig]

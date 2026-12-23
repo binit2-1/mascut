@@ -35,7 +35,7 @@ func TestProcessHitsTarget(t *testing.T) {
 	if err := Process(in, out, Defaults()); err != nil {
 		t.Fatal(err)
 	}
-	res, _ := exec.Command("ffmpeg", "-hide_banner", "-nostats", "-i", out, "-af", "ebur128=framelog=quiet", "-f", "null", "-").CombinedOutput()
+	res, _ := exec.Command("ffmpeg", "-hide_banner", "-nostats", "-i", out, "-af", "ebur128=framelog=verbose", "-f", "null", "-").CombinedOutput()
 	m := regexp.MustCompile(`I:\s+(-?[\d.]+) LUFS`).FindAllSubmatch(res, -1)
 	if len(m) == 0 {
 		t.Fatalf("no loudness in %s", res)
