@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Event is something worth showing while the agent works.
@@ -195,7 +197,7 @@ func command(ctx context.Context, r Request) (*exec.Cmd, error) {
 		for _, f := range r.Images {
 			args = append(args, "--image", f)
 		}
-		cmd = exec.CommandContext(ctx, "codex", append(args, "-")...)
+		cmd = proc.CommandContext(ctx, "codex", append(args, "-")...)
 	case "claude":
 		tools := ""
 		if r.Web {
@@ -236,7 +238,7 @@ func command(ctx context.Context, r Request) (*exec.Cmd, error) {
 			stdin = string(body) + "\n"
 			args = append(args, "--input-format", "stream-json")
 		}
-		cmd = exec.CommandContext(ctx, "claude", args...)
+		cmd = proc.CommandContext(ctx, "claude", args...)
 	default:
 		return nil, errors.New("choose Claude or Codex")
 	}

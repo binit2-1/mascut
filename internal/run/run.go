@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // HyperframesVersion is the pinned engine version. Change it deliberately and
@@ -28,7 +30,7 @@ func Hyperframes(dir string, args ...string) error {
 
 func HyperframesContext(ctx context.Context, dir string, args ...string) error {
 	full := append([]string{"-y", "hyperframes@" + HyperframesVersion}, args...)
-	cmd := exec.CommandContext(ctx, "npx", full...)
+	cmd := proc.CommandContext(ctx, "npx", full...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HYPERFRAMES_NO_TELEMETRY=1", "DO_NOT_TRACK=1", "_ZO_DOCTOR=0")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -38,7 +40,7 @@ func HyperframesContext(ctx context.Context, dir string, args ...string) error {
 // FFmpeg runs ffmpeg quietly, returning stderr in the error on failure.
 func FFmpeg(args ...string) error {
 	full := append([]string{"-hide_banner", "-loglevel", "error", "-y"}, args...)
-	cmd := exec.Command("ffmpeg", full...)
+	cmd := proc.Command("ffmpeg", full...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := start(cmd); err != nil {
@@ -49,7 +51,7 @@ func FFmpeg(args ...string) error {
 
 // Output runs a command and returns its combined stdout+stderr.
 func Output(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+	cmd := proc.Command(name, args...)
 	if Verbose {
 		fmt.Fprintln(os.Stderr, "$", cmd.String())
 	}
@@ -59,7 +61,7 @@ func Output(name string, args ...string) (string, error) {
 
 // Duration returns a media file's duration in seconds via ffprobe.
 func Duration(path string) (float64, error) {
-	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration",
+	out, err := proc.Command("ffprobe", "-v", "error", "-show_entries", "format=duration",
 		"-of", "csv=p=0", path).Output()
 	if err != nil {
 		return 0, fmt.Errorf("ffprobe %s: %w", path, err)
@@ -69,7 +71,7 @@ func Duration(path string) (float64, error) {
 
 // Probe returns width, height and duration of a video file.
 func Probe(path string) (w, h int, dur float64, err error) {
-	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+	out, err := proc.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
 		"-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", path).Output()
 	if err != nil {
 		return 0, 0, 0, fmt.Errorf("ffprobe %s: %w", path, err)
@@ -83,7 +85,7 @@ func Probe(path string) (w, h int, dur float64, err error) {
 
 // HasAudio reports whether a media file has an audio stream.
 func HasAudio(path string) bool {
-	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "a",
+	out, err := proc.Command("ffprobe", "-v", "error", "-select_streams", "a",
 		"-show_entries", "stream=index", "-of", "csv=p=0", path).Output()
 	return err == nil && strings.TrimSpace(string(out)) != ""
 }
@@ -115,9 +117,9 @@ func lastField(out, key string) (float64, bool) {
 }
 
 // Need checks that an external program is on PATH, with install advice.
-func Need(name, advice string) error {
+func Need(name string) error {
 	if _, err := exec.LookPath(name); err != nil {
-		return fmt.Errorf("%s not found on PATH: %s", name, advice)
+		return fmt.Errorf("Mascut needs %s: %s", name, proc.Install(name))
 	}
 	return nil
 }

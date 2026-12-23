@@ -5,8 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // scratchDir is where working files go: ~/.cache/mascut/tmp.
@@ -53,11 +54,11 @@ func Turn(ctx context.Context, waiting func()) (done func(), err error) {
 		return func() {}, nil
 	}
 	for first := true; ; first = false {
-		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		busy, err := proc.TryLock(f)
 		if err == nil {
 			return func() { f.Close() }, nil
 		}
-		if err != syscall.EWOULDBLOCK {
+		if !busy {
 			f.Close()
 			return func() {}, nil
 		}

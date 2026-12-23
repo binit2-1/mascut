@@ -6,13 +6,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/proc"
+	"github.com/wrenlyte/mascut/internal/run"
 )
 
 // UserSuppliedLicense tags media from URLs the human pasted.
@@ -126,8 +127,8 @@ func (l *Library) AddFile(src string, o AddOptions) (Entry, error) {
 }
 
 func (l *Library) ytdlp(e *Entry, raw string, trim []float64) error {
-	if _, err := exec.LookPath("yt-dlp"); err != nil {
-		return fmt.Errorf("yt-dlp not found: install it (e.g. `pipx install yt-dlp`) to add non-direct URLs")
+	if err := run.Need("yt-dlp"); err != nil {
+		return err
 	}
 	out := filepath.Join(l.Dir, "files", e.ID+".%(ext)s")
 	args := []string{"--no-playlist", "--quiet", "--no-warnings",
@@ -136,7 +137,7 @@ func (l *Library) ytdlp(e *Entry, raw string, trim []float64) error {
 	if len(trim) == 2 {
 		args = append(args, "--download-sections", fmt.Sprintf("*%g-%g", trim[0], trim[1]), "--force-keyframes-at-cuts")
 	}
-	cmd := exec.Command("yt-dlp", append(args, raw)...)
+	cmd := proc.Command("yt-dlp", append(args, raw)...)
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("yt-dlp: %w", err)
@@ -155,7 +156,7 @@ func (l *Library) ytdlp(e *Entry, raw string, trim []float64) error {
 func (l *Library) clearGIF(e *Entry) error {
 	src := l.Path(*e)
 	dst := strings.TrimSuffix(src, filepath.Ext(src)) + ".webm"
-	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-t", "8", "-i", src, "-an",
+	cmd := proc.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-t", "8", "-i", src, "-an",
 		"-vf", "format=rgba,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",
 		"-b:v", "0", "-crf", "26", "-auto-alt-ref", "0", "-row-mt", "1", dst)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -175,7 +176,7 @@ func (l *Library) trim(e *Entry, t []float64) error {
 		ext = ".mp4"
 	}
 	dst := strings.TrimSuffix(src, filepath.Ext(src)) + fmt.Sprintf(".trim-%g-%g", t[0], t[1]) + ext
-	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", fmt.Sprint(t[0]), "-to", fmt.Sprint(t[1]),
+	cmd := proc.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", fmt.Sprint(t[0]), "-to", fmt.Sprint(t[1]),
 		"-i", src, "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", dst)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("trim: %v: %s", err, out)
@@ -236,7 +237,7 @@ func copyTo(src, dst string) error {
 }
 
 func probeDuration(p string) float64 {
-	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p).Output()
+	out, err := proc.Command("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p).Output()
 	if err != nil {
 		return 0
 	}

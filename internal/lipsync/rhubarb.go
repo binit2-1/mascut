@@ -12,12 +12,13 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Rhubarb Lip Sync (MIT, github.com/DanielSWolf/rhubarb-lip-sync) listens to
@@ -199,7 +200,7 @@ func Listen(ctx context.Context, wav, words, language string) ([]Sound, error) {
 		}
 		args = append(args, "--dialogFile", f.Name())
 	}
-	cmd := exec.CommandContext(ctx, bin, append(args, wav)...)
+	cmd := proc.CommandContext(ctx, bin, append(args, wav)...)
 	var msg strings.Builder
 	cmd.Stderr = &msg
 	out, err := cmd.Output()

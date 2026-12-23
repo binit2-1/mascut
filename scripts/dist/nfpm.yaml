@@ -1,0 +1,23 @@
+# Packages for Ubuntu and Arch. Built by build.sh.
+name: mascut
+arch: amd64
+version: ${VERSION}
+maintainer: Mascut <noreply@users.noreply.github.com>
+description: |
+  Make explainer videos with a drawn narrator.
+  A desktop editor and a command for coding agents.
+section: video
+license: Proprietary
+contents:
+  - { src: dist/work/linux/mascut, dst: /usr/bin/mascut, file_info: { mode: 0755 } }
+  - { src: dist/work/linux/mascut-gui, dst: /usr/bin/mascut-gui, file_info: { mode: 0755 } }
+  - { src: dist/work/linux/whisper, dst: /usr/lib/mascut/whisper, type: tree }
+  - { src: scripts/dist/mascut.desktop, dst: /usr/share/applications/mascut.desktop }
+  - { src: dist/work/linux/icon.png, dst: /usr/share/icons/hicolor/512x512/apps/mascut.png }
+  - { src: dist/work/linux/THIRD-PARTY.txt, dst: /usr/share/doc/mascut/THIRD-PARTY.txt }
+overrides:
+  deb:
+    depends: [libgtk-3-0, libwebkit2gtk-4.1-0, libgomp1, ffmpeg]
+    recommends: [google-chrome-stable | chromium, yt-dlp, git, fontconfig]
+  archlinux:
+    depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig]

@@ -1,4 +1,5 @@
 Unicode true
+SetCompressor /SOLID lzma
 
 ####
 ## Please note: Template replacements don't work in this file. They are provided with default defines like
@@ -96,6 +97,15 @@ Section
 
     !insertmacro wails.files
 
+    # The command for terminals and coding agents, and the helper programs.
+    # scripts/dist/build.sh puts them here.
+    File "..\..\..\..\dist\work\windows\mascut.exe"
+    File "..\..\..\..\dist\work\windows\THIRD-PARTY.txt"
+    RMDir /r "$INSTDIR\tools"
+    File /r "..\..\..\..\dist\work\windows\tools"
+    nsExec::ExecToLog '"$INSTDIR\mascut.exe" path add'
+    Pop $0
+
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
@@ -108,9 +118,16 @@ SectionEnd
 Section "uninstall"
     !insertmacro wails.setShellContext
 
+    nsExec::ExecToLog '"$INSTDIR\mascut.exe" path remove'
+    Pop $0
+
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 
-    RMDir /r $INSTDIR
+    # Only what was installed: somebody may have chosen a folder with other things in it.
+    RMDir /r "$INSTDIR\tools"
+    Delete "$INSTDIR\mascut.exe"
+    Delete "$INSTDIR\THIRD-PARTY.txt"
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
@@ -119,4 +136,5 @@ Section "uninstall"
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
+    RMDir "$INSTDIR"
 SectionEnd

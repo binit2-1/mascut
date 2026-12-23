@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/wrenlyte/mascut"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -56,7 +57,7 @@ func (e *easel) page(body, script string) (json.RawMessage, error) {
 	if err := os.WriteFile(file, []byte(page), 0o600); err != nil {
 		return nil, err
 	}
-	if err := e.c.Navigate("file://" + file); err != nil {
+	if err := e.c.Navigate(proc.FileURL(file)); err != nil {
 		return nil, err
 	}
 	for range 200 {

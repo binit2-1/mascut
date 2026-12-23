@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // AudioClip is a stretch of a media file's audio placed on the timeline.
@@ -31,7 +32,7 @@ const ProjectTag = "comment=mascut-project:"
 // ProjectOf returns the project folder recorded in a video Mascut exported,
 // or "" when there is none.
 func ProjectOf(video string) string {
-	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format_tags=comment",
+	out, err := proc.Command("ffprobe", "-v", "error", "-show_entries", "format_tags=comment",
 		"-of", "default=noprint_wrappers=1:nokey=1", video).Output()
 	if err != nil {
 		return ""
@@ -68,7 +69,7 @@ func Export(j ExportJob) error {
 }
 
 func ExportContext(ctx context.Context, j ExportJob) error {
-	if err := Need("ffmpeg", "install ffmpeg (dnf install ffmpeg)"); err != nil {
+	if err := Need("ffmpeg"); err != nil {
 		return err
 	}
 	total := int(math.Ceil(j.Duration * float64(j.FPS)))
@@ -106,7 +107,7 @@ func ExportContext(ctx context.Context, j ExportJob) error {
 		}(w)
 	}
 
-	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegArgs(j)...)
+	cmd := proc.CommandContext(ctx, "ffmpeg", ffmpegArgs(j)...)
 	if Verbose {
 		fmt.Fprintln(os.Stderr, "$", cmd.String())
 	}

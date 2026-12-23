@@ -80,7 +80,17 @@ func Check(pl *plan.Plan, video, outDir string) (Report, error) {
 		cols := min(len(inputs), 6)
 		rows := (len(inputs) + cols - 1) / cols
 		r.Sheet = filepath.Join(outDir, "contact-sheet.png")
-		args := []string{"-pattern_type", "glob", "-i", filepath.Join(frames, "*.png"),
+		// A list instead of *.png, which FFmpeg cannot read on Windows.
+		var list strings.Builder
+		for _, f := range inputs {
+			fmt.Fprintf(&list, "file '%s'\nduration 1\n", strings.ReplaceAll(filepath.Base(f), "'", `'\''`))
+		}
+		names := filepath.Join(frames, "list.txt")
+		if err := os.WriteFile(names, []byte(list.String()), 0o644); err != nil {
+			return r, err
+		}
+		defer os.Remove(names)
+		args := []string{"-f", "concat", "-safe", "0", "-i", names,
 			"-vf", fmt.Sprintf("tile=%dx%d:padding=8:color=black", cols, rows), "-frames:v", "1", r.Sheet}
 		if err := run.FFmpeg(args...); err != nil {
 			return r, err

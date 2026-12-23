@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -112,7 +113,7 @@ func rembg() string {
 }
 
 func command(name string, args ...string) error {
-	if msg, err := exec.Command(name, args...).CombinedOutput(); err != nil {
+	if msg, err := proc.Command(name, args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, lastLines(msg))
 	}
 	return nil
@@ -173,7 +174,7 @@ func measureCut(file string) (cut, error) {
 		args = append(args, "-c:v", "libvpx-vp9") // the only decoder that keeps the transparency
 	}
 	args = append(args, "-i", file, "-vf", fmt.Sprintf("format=rgba,alphaextract,scale=%d:%d:flags=area,format=gray", cutGrid, cutGrid), "-f", "rawvideo", "-")
-	px, err := exec.Command("ffmpeg", args...).Output()
+	px, err := proc.Command("ffmpeg", args...).Output()
 	if err != nil || len(px) < cutGrid*cutGrid {
 		return cut{}, fmt.Errorf("read the cutout: %v", err)
 	}

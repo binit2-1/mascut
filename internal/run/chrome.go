@@ -2,21 +2,26 @@ package run
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Chrome is a headless Chrome driven over the DevTools protocol. It knows
@@ -31,17 +36,58 @@ type Chrome struct {
 }
 
 // FindChrome returns the browser to use: $MASCUT_CHROME, or the first
-// Chrome/Chromium on PATH.
+// Chrome, Chromium or Edge on this computer.
 func FindChrome() (string, error) {
 	if p := os.Getenv("MASCUT_CHROME"); p != "" {
 		return p, nil
 	}
-	for _, n := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"} {
+	snap := false
+	for _, n := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "microsoft-edge", "microsoft-edge-stable"} {
 		if p, err := exec.LookPath(n); err == nil {
+			if !isSnap(p) {
+				return p, nil
+			}
+			snap = true
+		}
+	}
+	for _, p := range windowsBrowsers() {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("Chrome or Chromium not found on PATH: install Google Chrome (needed for H.264 clips) or set MASCUT_CHROME")
+	if snap {
+		return "", errors.New("Ubuntu's Chromium is a snap and may not read Mascut's files: install Google Chrome from https://www.google.com/chrome, or set MASCUT_CHROME")
+	}
+	return "", errors.New("Chrome or Chromium not found: install Google Chrome from https://www.google.com/chrome, or set MASCUT_CHROME")
+}
+
+// isSnap recognises a browser that is locked into its own folders.
+func isSnap(p string) bool {
+	if real, err := filepath.EvalSymlinks(p); err == nil && (strings.HasPrefix(p, "/snap/") || filepath.Base(real) == "snap") {
+		return true
+	}
+	st, err := os.Stat(p) // Ubuntu's /usr/bin/chromium-browser is a script that starts the snap
+	if err != nil || st.Size() > 16<<10 {
+		return false
+	}
+	b, _ := os.ReadFile(p)
+	return bytes.Contains(b, []byte("/snap/bin/"))
+}
+
+// windowsBrowsers lists where Windows keeps them: they are not on PATH there.
+// Edge is part of Windows, so there is always one.
+func windowsBrowsers() (files []string) {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	for _, app := range []string{`Google\Chrome\Application\chrome.exe`, `Microsoft\Edge\Application\msedge.exe`} {
+		for _, base := range []string{"ProgramFiles", "ProgramFiles(x86)", "LocalAppData"} {
+			if d := os.Getenv(base); d != "" {
+				files = append(files, filepath.Join(d, app))
+			}
+		}
+	}
+	return files
 }
 
 var devtoolsRe = regexp.MustCompile(`DevTools listening on (ws://[^\s]+)`)
@@ -60,7 +106,7 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, bin,
+	cmd := proc.CommandContext(ctx, bin,
 		"--headless=new", "--remote-debugging-port=0", "--password-store=basic", // basic: never ask for the desktop wallet
 		"--user-data-dir="+dir,
 		"--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
@@ -68,7 +114,7 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 		"--disable-background-timer-throttling", "--disable-renderer-backgrounding",
 		"--disable-backgrounding-occluded-windows", "--disable-extensions",
 		fmt.Sprintf("--window-size=%d,%d", w, h), "about:blank")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // so Close can end the whole family
+	proc.Family(cmd) // so Close can end all of it
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		return nil, err
@@ -270,7 +316,7 @@ func (c *Chrome) Close() {
 	if c.cmd != nil && c.cmd.Process != nil {
 		// Chrome is a family of processes. Any that outlive the first one keep
 		// memory, and keep writing to the folder while it is being removed.
-		_ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
+		proc.StopFamily(c.cmd.Process)
 		_ = c.cmd.Process.Kill()
 		_ = c.cmd.Wait()
 	}

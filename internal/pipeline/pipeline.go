@@ -5,6 +5,7 @@ package pipeline
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,8 +28,8 @@ import (
 // fast; Hindi needs a bigger one to hear words at all.
 var whisperModels = map[string]string{"en": "base.en", "hi": "small"}
 
-// Transcribe runs local whisper.cpp (through HyperFrames) on the narration and
-// writes audio/transcript.json.
+// Transcribe runs local whisper.cpp on the narration (HyperFrames installs it
+// when it did not come with Mascut) and writes audio/transcript.json.
 func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 	language := cmp.Or(pl.Audio.Language, "en")
 	if model == "" {
@@ -39,8 +40,11 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 		return fmt.Errorf("narration %s not found: %w", narr, err)
 	}
 	want := pr.Abs(pl.Audio.Transcript)
-	if transcribeExact(narr, want, model, language) == nil {
-		return nil
+	if err := transcribeExact(narr, want, model, language); !errors.Is(err, errNoWhisper) {
+		return err
+	}
+	if err := run.Need("npx"); err != nil {
+		return err
 	}
 	if err := run.Hyperframes(filepath.Dir(narr), "transcribe", filepath.Base(narr),
 		"--engine", "whisper", "--model", model, "--language", language); err != nil {

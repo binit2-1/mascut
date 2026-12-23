@@ -12,6 +12,7 @@ func TestScratchIsOnTheDiskAndClearsOldLeftovers(t *testing.T) {
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)
 	t.Setenv("HOME", cache)
+	t.Setenv("USERPROFILE", os.Getenv("HOME")) // its name on Windows
 	t.Setenv("TMPDIR", "")
 	dir, err := scratchDir()
 	if err != nil {
@@ -37,6 +38,7 @@ func TestExportsTakeTurns(t *testing.T) {
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)
 	t.Setenv("HOME", cache)
+	t.Setenv("USERPROFILE", os.Getenv("HOME")) // its name on Windows
 	done, err := Turn(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)

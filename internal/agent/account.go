@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Account says whether an agent on this computer is ready to use. Mascut has
@@ -24,7 +26,7 @@ func Accounts(ctx context.Context) []Account {
 	defer cancel()
 	claude := Account{Engine: "claude", Installed: installed("claude")}
 	if claude.Installed {
-		out, _ := exec.CommandContext(ctx, "claude", "auth", "status").Output()
+		out, _ := proc.CommandContext(ctx, "claude", "auth", "status").Output()
 		var s struct {
 			LoggedIn bool   `json:"loggedIn"`
 			Plan     string `json:"subscriptionType"`
@@ -35,7 +37,7 @@ func Accounts(ctx context.Context) []Account {
 	}
 	codex := Account{Engine: "codex", Installed: installed("codex")}
 	if codex.Installed {
-		out, err := exec.CommandContext(ctx, "codex", "login", "status").CombinedOutput()
+		out, err := proc.CommandContext(ctx, "codex", "login", "status").CombinedOutput()
 		codex.SignedIn = err == nil && strings.Contains(string(out), "Logged in")
 	}
 	return []Account{claude, codex}
@@ -49,7 +51,7 @@ func SignIn(ctx context.Context, engine string) error {
 	if args == nil {
 		return fmt.Errorf("choose Claude or Codex")
 	}
-	if err := exec.CommandContext(ctx, args[0], args[1:]...).Run(); err != nil {
+	if err := proc.CommandContext(ctx, args[0], args[1:]...).Run(); err != nil {
 		return fmt.Errorf("sign-in did not finish. You can also run `%s` in a terminal", strings.Join(args, " "))
 	}
 	return nil

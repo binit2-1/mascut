@@ -7,9 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Options for Process. Zero values mean "off" except Target/Peak.
@@ -66,7 +67,7 @@ func Process(in, out string, o Options) error {
 	pre := strings.Join(Filters(o), ",")
 	// Pass 1: measure.
 	measure := fmt.Sprintf("%s,loudnorm=I=%g:TP=%g:LRA=11:print_format=json", pre, o.Target, o.Peak)
-	res, err := exec.Command("ffmpeg", "-hide_banner", "-nostats", "-i", in, "-af", measure, "-f", "null", "-").CombinedOutput()
+	res, err := proc.Command("ffmpeg", "-hide_banner", "-nostats", "-i", in, "-af", measure, "-f", "null", "-").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ffmpeg measure: %v: %s", err, tail(res))
 	}
@@ -89,7 +90,7 @@ func Process(in, out string, o Options) error {
 }
 
 func encode(in, filter, out string) error {
-	res, err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", in, "-af", filter,
+	res, err := proc.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", in, "-af", filter,
 		"-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", out).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ffmpeg: %v: %s", err, tail(res))

@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -48,12 +49,16 @@ func python() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".local", "share", "mascut", "voice", "bin", "python")
+	venv := filepath.Join(home, ".local", "share", "mascut", "voice")
+	if runtime.GOOS == "windows" {
+		return filepath.Join(venv, "Scripts", "python.exe")
+	}
+	return filepath.Join(venv, "bin", "python")
 }
 
 func localReady() error {
 	p := python()
-	if exec.Command(p, "-c", "import importlib.util as u,sys;sys.exit(not(u.find_spec('kokoro_onnx') and u.find_spec('soundfile')))").Run() == nil {
+	if proc.Command(p, "-c", "import importlib.util as u,sys;sys.exit(not(u.find_spec('kokoro_onnx') and u.find_spec('soundfile')))").Run() == nil {
 		return nil
 	}
 	dir := filepath.Dir(filepath.Dir(p))
@@ -80,7 +85,7 @@ func sayLocal(ctx context.Context, c Choice, script, out, work string, seconds f
 			args = append(args, "--lang", "hi")
 		}
 		ctx, stop := context.WithTimeout(ctx, 10*time.Minute) // the first time it downloads the voice
-		cmd := exec.CommandContext(ctx, "npx", args...)
+		cmd := proc.CommandContext(ctx, "npx", args...)
 		cmd.Env = append(os.Environ(), "HYPERFRAMES_PYTHON="+python(), "HYPERFRAMES_NO_TELEMETRY=1", "DO_NOT_TRACK=1")
 		cmd.WaitDelay = 3 * time.Second
 		msg, err := cmd.CombinedOutput()
@@ -112,7 +117,7 @@ func sayEspeak(ctx context.Context, c Choice, script, out, work string) error {
 		lang = "hi"
 	}
 	raw := filepath.Join(work, "voice.wav")
-	cmd := exec.CommandContext(ctx, "espeak-ng", "-v", lang, "-s", "165", "-w", raw, "--stdin")
+	cmd := proc.CommandContext(ctx, "espeak-ng", "-v", lang, "-s", "165", "-w", raw, "--stdin")
 	cmd.Stdin = strings.NewReader(script)
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("espeak-ng: %v: %s (install espeak-ng)", err, b)

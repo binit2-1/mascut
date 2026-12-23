@@ -5,5 +5,12 @@
   "frontend:install": "pnpm install",
   "frontend:build": "pnpm run build",
   "frontend:dev:watcher": "pnpm run dev",
-  "frontend:dev:serverUrl": "auto"
+  "frontend:dev:serverUrl": "auto",
+  "info": {
+    "companyName": "Mascut",
+    "productName": "Mascut",
+    "productVersion": "0.1.0",
+    "copyright": "",
+    "comments": "Make explainer videos with a drawn narrator"
+  }
 }

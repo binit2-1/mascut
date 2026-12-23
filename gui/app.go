@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -15,6 +16,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/gui"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/theme"
@@ -375,7 +377,11 @@ func (a *App) ExportVideo(dir, quality string) (string, error) {
 
 // RevealFile opens the folder containing path in the file manager.
 func (a *App) RevealFile(path string) {
-	runtime.BrowserOpenURL(a.ctx, "file://"+filepath.Dir(path))
+	if goruntime.GOOS == "windows" { // Wails opens only web addresses there
+		_ = proc.Command("explorer", filepath.Dir(path)).Start()
+		return
+	}
+	runtime.BrowserOpenURL(a.ctx, proc.FileURL(filepath.Dir(path)))
 }
 
 func (a *App) Setup(dir string) (gui.Setup, error) { return a.svc.Setup(dir) }

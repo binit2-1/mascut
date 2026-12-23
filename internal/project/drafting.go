@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"syscall"
+
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Drafting says that a video is still being made, and by which process.
@@ -45,7 +46,7 @@ func DraftingOf(dir string) *Drafting {
 	if json.Unmarshal(data, &d) != nil || d.PID <= 0 {
 		return nil
 	}
-	if err := syscall.Kill(d.PID, 0); err != nil && err != syscall.EPERM {
+	if !proc.Alive(d.PID) {
 		return nil
 	}
 	return &d

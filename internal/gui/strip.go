@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/compile/studio"
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Frame strips and small photos make scrubbing cheap: while the playhead is
@@ -209,13 +210,13 @@ func (s *Service) previewWorker() {
 // so it only uses time the editor does not need.
 func quietly(ctx context.Context, name string, args ...string) *exec.Cmd {
 	if nice, err := exec.LookPath("nice"); err == nil {
-		return exec.CommandContext(ctx, nice, append([]string{"-n", "19", name}, args...)...)
+		return proc.CommandContext(ctx, nice, append([]string{"-n", "19", name}, args...)...)
 	}
-	return exec.CommandContext(ctx, name, args...)
+	return proc.CommandContext(ctx, name, args...)
 }
 
 func makeStrip(source, file string) error {
-	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+	out, err := proc.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
 		"-show_entries", "stream=width,height:format=duration", "-of", "json", source).Output()
 	if err != nil {
 		return err

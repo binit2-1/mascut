@@ -6,12 +6,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/pipeline"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/project"
 )
 
@@ -67,7 +67,7 @@ func (s *Service) ProjectPoster(ctx context.Context, dir string) (string, error)
 	}
 	target := filepath.Join(work, "poster.jpg")
 	args = append(args, "-frames:v", "1", "-vf", "scale=520:320:force_original_aspect_ratio=decrease", "-q:v", "4", target)
-	if err := exec.CommandContext(ctx, "ffmpeg", args...).Run(); err != nil {
+	if err := proc.CommandContext(ctx, "ffmpeg", args...).Run(); err != nil {
 		return "", err
 	}
 	data, err := os.ReadFile(target)

@@ -17,7 +17,6 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -29,6 +28,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/compile"
 	"github.com/wrenlyte/mascut/internal/lipsync"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
@@ -431,7 +431,7 @@ func safeID(s string) string {
 // transparent reports whether a WebM carries an alpha channel.
 func transparent(file string) bool {
 	return remember("alpha", file, func() (bool, bool) {
-		out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+		out, err := proc.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
 			"-show_entries", "stream_tags=alpha_mode", "-of", "csv=p=0", file).Output()
 		return strings.TrimSpace(string(out)) == "1", err == nil
 	})
@@ -440,7 +440,7 @@ func transparent(file string) bool {
 // luma is the average brightness of a picture, or of a video's first frame.
 func luma(file string) float64 {
 	return remember("luma", file, func() (float64, bool) {
-		out, err := exec.Command("ffmpeg", "-v", "error", "-i", file, "-frames:v", "1", "-vf",
+		out, err := proc.Command("ffmpeg", "-v", "error", "-i", file, "-frames:v", "1", "-vf",
 			"scale=32:32,format=gray,scale=1:1:flags=area", "-f", "rawvideo", "-").Output()
 		if err != nil || len(out) == 0 {
 			return 0, false
@@ -527,7 +527,7 @@ func loudness(file string) []float64 {
 	}
 	const rate = 8000
 	return remember("loudness", file, func() ([]float64, bool) {
-		raw, err := exec.Command("ffmpeg", "-v", "error", "-i", file, "-f", "s16le", "-ac", "1", "-ar", fmt.Sprint(rate), "-").Output()
+		raw, err := proc.Command("ffmpeg", "-v", "error", "-i", file, "-f", "s16le", "-ac", "1", "-ar", fmt.Sprint(rate), "-").Output()
 		if err != nil {
 			return nil, false
 		}

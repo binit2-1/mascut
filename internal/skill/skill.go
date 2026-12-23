@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut"
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Rel is where the skill lives inside a workspace (Claude Code reads it there;
@@ -215,7 +216,7 @@ func Commit(workspace, msg string) (bool, error) {
 		return false, nil
 	}
 	git := func(args ...string) (string, error) {
-		cmd := exec.Command("git", args...)
+		cmd := proc.Command("git", args...)
 		cmd.Dir = workspace
 		out, err := cmd.CombinedOutput()
 		return string(out), err

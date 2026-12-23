@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mascut
+Comment=Make explainer videos with a drawn narrator
+Exec=mascut-gui
+Icon=mascut
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+StartupWMClass=mascut-gui

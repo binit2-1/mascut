@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
@@ -68,7 +68,7 @@ func (s *Service) Voice(dir string) (Voice, error) {
 // 1/PeaksPerSecond slice, scaled so the loudest slice is 1.
 func peaks(audio string) ([]float64, error) {
 	const rate = 8000
-	raw, err := exec.Command("ffmpeg", "-v", "error", "-i", audio, "-ac", "1", "-ar", fmt.Sprint(rate), "-f", "s16le", "-").Output()
+	raw, err := proc.Command("ffmpeg", "-v", "error", "-i", audio, "-ac", "1", "-ar", fmt.Sprint(rate), "-f", "s16le", "-").Output()
 	if err != nil {
 		return nil, fmt.Errorf("reading the narration for its waveform: %v", err)
 	}

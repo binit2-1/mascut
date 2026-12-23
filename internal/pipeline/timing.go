@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
@@ -30,19 +30,11 @@ type dtwFile struct {
 
 // transcribeExact writes the words of narr with times from whisper's DTW mode.
 // Its usual times drift by up to half a second, which shows as text that comes
-// before the voice. It needs the whisper.cpp HyperFrames installs on first use.
+// before the voice.
 func transcribeExact(narr, out, model, language string) error {
-	home, err := os.UserHomeDir()
+	bin, weights, err := whisper(model)
 	if err != nil {
 		return err
-	}
-	base := filepath.Join(home, ".cache", "hyperframes", "whisper")
-	bin := filepath.Join(base, "whisper.cpp", "build", "bin", "whisper-cli")
-	weights := filepath.Join(base, "models", "ggml-"+model+".bin")
-	for _, f := range []string{bin, weights} {
-		if !fileExists(f) {
-			return errors.New("whisper.cpp is not installed yet")
-		}
 	}
 	tmp, err := os.MkdirTemp("", "mascut-words-")
 	if err != nil {
@@ -53,7 +45,7 @@ func transcribeExact(narr, out, model, language string) error {
 	if err := run.FFmpeg("-i", narr, "-ar", "16000", "-ac", "1", wav); err != nil {
 		return err
 	}
-	msg, err := exec.Command(bin, "-m", weights, "-f", wav, "-l", language, "--dtw", model, "-nfa", "-ojf", "-of", res, "-np").CombinedOutput()
+	msg, err := proc.Command(bin, "-m", weights, "-f", wav, "-l", language, "--dtw", model, "-nfa", "-ojf", "-of", res, "-np").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("whisper: %v: %.300s", err, msg)
 	}

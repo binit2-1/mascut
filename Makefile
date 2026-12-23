@@ -1,5 +1,5 @@
 # Mascut developer tasks. `make check` is what CI (or you) should run.
-.PHONY: build test fmt check golden-update install gui gui-dev renderer
+.PHONY: build test fmt check golden-update install gui gui-dev renderer dist
 
 build:
 	go build -o bin/mascut ./cmd/mascut
@@ -39,3 +39,8 @@ gui:
 
 gui-dev:
 	cd gui && wails dev -tags webkit2_41
+
+# What people install: a Windows installer, a .deb and an Arch package in
+# dist/ (needs podman; see scripts/dist/build.sh).
+dist:
+	scripts/dist/build.sh

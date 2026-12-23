@@ -2,21 +2,35 @@
 
 A terminal-first toolkit that lets a coding agent (Claude Code or Codex) make Fireship-style explainer videos:
 voiceover-first beats, word-timed captions, keyword/emoji/code/media scenes, licensed media with provenance, and
-a skill pack that learns from your corrections. Mascut Studio previews and renders the same animated scenes. Export uses Chrome and FFmpeg. Transcription uses local whisper.cpp via [HyperFrames](https://github.com/heygen-com/hyperframes) (pinned 0.10.57), which is also available as a legacy renderer.
+a skill pack that learns from your corrections. Mascut Studio previews and renders the same animated scenes. Export uses Chrome and FFmpeg. Transcription uses local whisper.cpp. [HyperFrames](https://github.com/heygen-com/hyperframes) (pinned 0.10.57) is also available as a legacy renderer.
 
 ## Install
 
-You need Go 1.26+, Node.js 22.19+ (for HyperFrames via `npx`) and ffmpeg. Optional: `espeak-ng` (free draft
-voice), `yt-dlp` (only for URLs you paste yourself).
+| System | File | How |
+|---|---|---|
+| Windows 10/11 | `Mascut-<version>-windows-setup.exe` | Open it. No administrator needed. FFmpeg and speech recognition are included, and it uses Chrome or the Edge that comes with Windows. The file is not signed, so Windows may warn first: **More info, Run anyway**. |
+| Ubuntu 22.04 or newer | `mascut_<version>_amd64.deb` | `sudo apt install ./mascut_<version>_amd64.deb`, and [Google Chrome](https://www.google.com/chrome) (Ubuntu's own Chromium is a snap and may not read Mascut's files) |
+| Arch | `mascut-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U mascut-<version>-1-x86_64.pkg.tar.zst`, and `sudo pacman -S chromium` or Google Chrome |
+
+This installs the app and the `mascut` command (open a new terminal on Windows). The first recording downloads a listening model once (141 MB for English, 465 MB for other languages).
+
+Optional:
+- **Claude Code or Codex**, signed in, for everything the AI writes. `mascut skill install --global` teaches them to make videos with Mascut.
+- **yt-dlp** for footage from YouTube (`winget install yt-dlp.yt-dlp`, `apt`, `pacman`).
+- **Node.js and [uv](https://docs.astral.sh/uv/)** only for the free local voice. Cloud voices and your own recording need neither.
+
+### Build it yourself
+
+You need Go 1.26+, Node.js 22.19+, pnpm and ffmpeg; for the app also [Wails](https://wails.io) and the GTK 3 and WebKitGTK 4.1 headers.
 
 ```bash
-make build            # → bin/mascut   (or: make install → $GOPATH/bin/mascut)
-export PATH=$PWD/bin:$PATH
-mascut help
+make build            # → bin/mascut   (make install also copies it to ~/.local/bin, with the skill)
+make gui              # → gui/build/bin/mascut-gui
+make dist             # → dist/: all three files above (needs podman; the version is in gui/wails.json)
 ```
 
-The first transcription builds whisper.cpp and downloads the `base.en` model (~150 MB) into
-`~/.cache/hyperframes`. The default renderer uses an installed Chrome or Chromium (`MASCUT_CHROME` can set its path).
+Without the packages, the first transcription builds whisper.cpp through HyperFrames (needs Node.js and a C++ compiler).
+`MASCUT_CHROME` can set the browser's path.
 
 API keys (all optional) go in the app under **Preferences, Connections**, or in env vars or a gitignored `.env`;
 see `.env.example`. Never paste them into chat.

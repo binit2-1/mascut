@@ -89,6 +89,7 @@ func TestUpgradeRefreshesSkillUnlessItWasChanged(t *testing.T) {
 func TestGlobalReachesCodexAndLeavesTheHomeAlone(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME")) // its name on Windows
 	os.Mkdir(filepath.Join(home, ".codex"), 0o755)
 	if err := Refresh(); err != nil {
 		t.Fatal(err)

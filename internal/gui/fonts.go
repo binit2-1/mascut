@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 type FontImport struct {
@@ -45,7 +46,7 @@ func (s *Service) ImportFont(dir, revision, file string, target plan.Ref) (FontI
 	}
 	family := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 	if scan, err := exec.LookPath("fc-scan"); err == nil {
-		b, err := exec.Command(scan, "--format", "%{family[0]}\t%{style[0]}\n", file).Output()
+		b, err := proc.Command(scan, "--format", "%{family[0]}\t%{style[0]}\n", file).Output()
 		if err != nil {
 			return FontImport{}, fmt.Errorf("could not read the selected font")
 		}

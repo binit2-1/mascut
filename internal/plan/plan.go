@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
 
@@ -428,7 +429,7 @@ func Save(path string, p *Plan) error {
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return proc.Rename(tmp, path)
 }
 
 var sentenceEnd = regexp.MustCompile(`([.!?।])\s+`)

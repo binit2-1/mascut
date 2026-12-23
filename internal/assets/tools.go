@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -154,7 +154,7 @@ type ClipOptions struct {
 // Clip downloads part of an online video (a URL, or "ytsearch:<query>" for the
 // first YouTube result) with yt-dlp, re-encoded to at most 1080p with exact cuts.
 func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
-	if err := run.Need("yt-dlp", "install yt-dlp (dnf install yt-dlp, or pipx install yt-dlp)"); err != nil {
+	if err := run.Need("yt-dlp"); err != nil {
 		return Entry{}, err
 	}
 	if o.Dur <= 0 {
@@ -175,7 +175,7 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 	seek := 0.0 // where the clip starts inside the downloaded file
 	var out []byte
 	for range 2 { // YouTube section downloads fail now and then; a retry usually works
-		if out, err = exec.Command("yt-dlp", section...).CombinedOutput(); err == nil {
+		if out, err = proc.Command("yt-dlp", section...).CombinedOutput(); err == nil {
 			break
 		}
 		cleanGlob(filepath.Join(l.Dir, "files", id+".src.*"))
@@ -185,7 +185,7 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 			return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
 		}
 		// Fall back to the whole video, cut locally.
-		if out, err = exec.Command("yt-dlp", append(base, info.URL)...).CombinedOutput(); err != nil {
+		if out, err = proc.Command("yt-dlp", append(base, info.URL)...).CombinedOutput(); err != nil {
 			return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
 		}
 		seek = o.At
@@ -214,7 +214,7 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 // With dur > 0 only [at, at+dur] is fetched and sampled twice a second, to
 // find the exact moment after a first look at the whole video.
 func ClipSheet(ref, out string, every, at, dur float64) (string, error) {
-	if err := run.Need("yt-dlp", "install yt-dlp"); err != nil {
+	if err := run.Need("yt-dlp"); err != nil {
 		return "", err
 	}
 	info, err := ytInfo(ytRef(ref))
@@ -229,7 +229,7 @@ func ClipSheet(ref, out string, every, at, dur float64) (string, error) {
 	low := filepath.Join(cache, "mascut", "sheets", fmt.Sprintf("%x.mp4", sha1.Sum([]byte(info.URL))))
 	if _, err := os.Stat(low); err != nil {
 		_ = os.MkdirAll(filepath.Dir(low), 0o755)
-		cmd := exec.Command("yt-dlp", "--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=360]/b[height<=360]/worst", "-o", low+".part.mp4", info.URL)
+		cmd := proc.Command("yt-dlp", "--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=360]/b[height<=360]/worst", "-o", low+".part.mp4", info.URL)
 		if o, err := cmd.CombinedOutput(); err != nil {
 			return "", fmt.Errorf("yt-dlp: %v: %s", err, lastLines(o))
 		}
@@ -272,10 +272,10 @@ type Video struct {
 
 // SearchVideos lists the first n YouTube results for a query.
 func SearchVideos(ctx context.Context, q string, n int) ([]Video, error) {
-	if err := run.Need("yt-dlp", "install yt-dlp"); err != nil {
+	if err := run.Need("yt-dlp"); err != nil {
 		return nil, err
 	}
-	out, err := exec.CommandContext(ctx, "yt-dlp", "--flat-playlist", "--no-warnings", "--print",
+	out, err := proc.CommandContext(ctx, "yt-dlp", "--flat-playlist", "--no-warnings", "--print",
 		"%(id)s\t%(title)s\t%(uploader)s\t%(duration)s", fmt.Sprintf("ytsearch%d:%s", n, q)).Output()
 	if err != nil {
 		return nil, fmt.Errorf("video search for %q: %v", q, err)
@@ -324,7 +324,7 @@ func ytRef(ref string) string {
 }
 
 func ytInfo(ref string) (ytMeta, error) {
-	out, err := exec.Command("yt-dlp", "--no-playlist", "--no-warnings", "--skip-download", "--print",
+	out, err := proc.Command("yt-dlp", "--no-playlist", "--no-warnings", "--skip-download", "--print",
 		"%(title)s\t%(webpage_url)s\t%(uploader)s\t%(extractor_key)s\t%(duration)s", ref).Output()
 	if err != nil {
 		return ytMeta{}, fmt.Errorf("yt-dlp could not read %s: %v", ref, err)
@@ -431,7 +431,7 @@ func KeyFilter(hex string) string {
 // flatBackdrop reports whether the four corners of an image share one colour
 // (within a small tolerance), and which.
 func flatBackdrop(in string) (string, bool) {
-	out, err := exec.Command("ffmpeg", "-v", "error", "-i", in, "-frames:v", "1",
+	out, err := proc.Command("ffmpeg", "-v", "error", "-i", in, "-frames:v", "1",
 		"-vf", "scale=64:64,format=rgb24", "-f", "rawvideo", "-").Output()
 	if err != nil || len(out) < 64*64*3 {
 		return "", false
@@ -459,7 +459,7 @@ func keyColor(in, color string) (string, error) {
 		return "0x0000FF", nil
 	case "", "auto":
 		// Average of the top-left 24x24 pixels of the first frame.
-		out, err := exec.Command("ffmpeg", "-v", "error", "-i", in, "-frames:v", "1",
+		out, err := proc.Command("ffmpeg", "-v", "error", "-i", in, "-frames:v", "1",
 			"-vf", "crop=24:24:0:0,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-").Output()
 		if err != nil || len(out) < 3 {
 			return "", fmt.Errorf("could not sample the backdrop colour of %s: %v", in, err)
