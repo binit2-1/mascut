@@ -3,9 +3,11 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"github.com/wrenlyte/mascut/internal/envfile"
+	"github.com/wrenlyte/mascut/internal/run"
 	"os"
 	"sort"
 	"strings"
@@ -25,6 +27,7 @@ func register(name, usage string, run func([]string) error) {
 
 func main() {
 	envfile.LoadDefaults() // API keys from ./.env and ~/.config/mascut/.env
+	run.Scratch()
 	if len(os.Args) < 2 || os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help" {
 		help()
 		return
@@ -36,7 +39,7 @@ func main() {
 		help()
 		os.Exit(2)
 	}
-	if err := cmd.run(os.Args[2:]); err != nil {
+	if err := cmd.run(os.Args[2:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "mascut "+name+": "+err.Error())
 		os.Exit(1)
 	}

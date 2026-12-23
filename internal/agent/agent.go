@@ -77,6 +77,8 @@ func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
 		return "", err
 	}
 	cmd.Dir = work
+	said := &tail{}
+	cmd.Stderr = said
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return "", err
@@ -130,7 +132,7 @@ func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
 		return "", fmt.Errorf("%s: %s", name(r.Engine), problem)
 	}
 	if runErr != nil || problem != "" {
-		return "", fmt.Errorf("%s could not answer. Check that it is installed and signed in", name(r.Engine))
+		return "", fmt.Errorf("%s could not answer. %s", name(r.Engine), why(said.String()))
 	}
 	if strings.TrimSpace(answer) == "" {
 		return "", errors.New("the AI sent an empty answer. Try again")
@@ -241,4 +243,28 @@ func command(ctx context.Context, r Request) (*exec.Cmd, error) {
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.WaitDelay = 3 * time.Second // do not wait for its helpers when stopped
 	return cmd, nil
+}
+
+// tail keeps the end of what a program prints.
+type tail struct{ b []byte }
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.b = append(t.b, p...)
+	if n := len(t.b) - 4096; n > 0 {
+		t.b = t.b[n:]
+	}
+	return len(p), nil
+}
+
+func (t *tail) String() string { return string(t.b) }
+
+// why turns the last words of a failed AI command into something to act on.
+func why(said string) string {
+	low := strings.ToLower(said)
+	for _, sign := range []string{"read-only file system", "permission denied", "operation not permitted"} {
+		if strings.Contains(low, sign) {
+			return "It may not write its own files here, which happens inside another agent's sandbox: run this command outside of the sandbox"
+		}
+	}
+	return "Check that it is installed and signed in"
 }

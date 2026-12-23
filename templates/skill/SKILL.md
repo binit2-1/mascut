@@ -26,16 +26,21 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
    - `--background black` (or `#rrggbb`, or a picture or video file) instead of the faint grid.
    - `--format vertical` for Shorts and Reels. `--lang hi` for Hindi. `--source URL` for a page it must be built on.
    - `--with codex` when you are Codex, so that the planning runs on the same account.
-3. **Plan first:** add `--plan-only`. It stops before anything is downloaded. Read `<dir>/storyboard.md` next to the
+3. **Plan first:** add `--plan-only`. It takes 2 to 5 minutes and stops before anything is downloaded. Read `<dir>/storyboard.md` next to the
    narration: does every picture show what is said, and does the character's mood fit what the speaker is *doing*
    (`character.md`)? Fix with `mascut create --resume <dir> --change "what should be different"`. If the human wants to
    approve it, show it to them now.
-4. **Make it:** `mascut create --resume <dir> --yes`. This takes 5 to 15 minutes for a minute of video. Run it in the background and
-   do not start it twice.
+4. **Make it:** `mascut create --resume <dir> --yes`. This takes 5 to 15 minutes for a minute of video.
+   Wait for it: run it in the background only if you are told when it ends, and otherwise with the longest timeout you have.
+   One video at a time on one computer: two at once can use up its memory. If it was cut off, the same `--resume` command carries on where it stopped.
 5. **Look:** `mascut frame <dir> --every 2`, open the picture, and fix single things with `mascut edit` (`editing.md`).
 6. **Export:** `mascut render <dir> --quality final -o <dir>/<name>.mp4`. If it refuses because of pictures nobody has cleared, tell the human
    which ones and let them decide about `--allow-unverified`.
 7. **Report** the path of the MP4, what is unverified in the credits, and anything that still looks wrong. Never publish it.
+
+**In a sandbox** (Codex, or Claude Code with one): `mascut create`, `render` and `frame` start an AI, Chrome and FFmpeg and use the network, so
+ask to run them outside of the sandbox. "Could not answer" or a Chrome that does not start means you are still inside. Do not write a
+storyboard yourself instead: say what is blocked.
 
 Free by default: the voice runs on this computer. Ask before `--engine elevenlabs` or `sarvam`, because they cost money.
 

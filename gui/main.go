@@ -5,6 +5,7 @@ package main
 import (
 	"embed"
 	"github.com/wrenlyte/mascut/internal/envfile"
+	"github.com/wrenlyte/mascut/internal/run"
 	"log"
 	"net/http"
 	"strings"
@@ -19,6 +20,7 @@ var assets embed.FS
 
 func main() {
 	envfile.LoadDefaults() // API keys from ./.env and ~/.config/mascut/.env
+	run.Scratch()
 	app := NewApp()
 	r, g, b := app.svc.Background()
 	err := wails.Run(&options.App{

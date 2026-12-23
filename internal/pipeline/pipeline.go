@@ -168,6 +168,13 @@ func RenderWith(pr *project.Project, pl *plan.Plan, quality, outPath string, for
 }
 
 func RenderContext(ctx context.Context, pr *project.Project, pl *plan.Plan, quality, outPath string, force bool, progress func(done, total int)) (string, error) {
+	done, err := run.Turn(ctx, func() {
+		fmt.Fprintln(os.Stderr, "waiting for another export on this computer to finish")
+	})
+	if err != nil {
+		return "", err
+	}
+	defer done()
 	if Engine == "hyperframes" {
 		if err := Build(pr, pl, force); err != nil {
 			return "", err
