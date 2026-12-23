@@ -17,8 +17,8 @@ contents:
   - { src: dist/work/linux/THIRD-PARTY.txt, dst: /usr/share/doc/mascut/THIRD-PARTY.txt }
 overrides:
   deb:
-    depends: [libgtk-3-0, libwebkit2gtk-4.1-0, libgomp1, ffmpeg]
+    depends: [libgtk-3-0, libwebkit2gtk-4.1-0, libgomp1, ffmpeg, gstreamer1.0-plugins-good]
     # Not Chromium (a snap there) and not yt-dlp (years old there): see INSTALL.md.
     recommends: [git, fontconfig]
   archlinux:
-    depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig]
+    depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig, gst-plugins-good]
