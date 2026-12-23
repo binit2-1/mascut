@@ -9,6 +9,30 @@
 - **The robot voice** (`--engine espeak`) is for checking timing only.
 
 ## Music
-Mascut has no sound effects: only voice and music.
+Only when the human wants music. Then:
 
-`audio.music` is an optional asset id. It is mixed about 17 dB under the voice and ducked further while the voice speaks (a sidechain compressor). The final mix is normalised to -14 LUFS. Use only music the human owns or a royalty-free track.
+1. `mascut music search fun` (moods: fun, upbeat, groovy, chill, warm, adventure, tense, sad). Without a wish from the human, fun or chill
+   fits most explainers. Prefer songs marked "steady": they have no quiet holes and also cover a little room noise.
+2. `mascut music add <id> <dir>`. It downloads the song, sets its level about 30 dB under the voice and writes the credit. Do not turn it up
+   to be noticed: people have to follow the words. `mascut music none <dir>` takes it out.
+3. An audio file of the human works the same way: `mascut music add song.mp3 <dir>`.
+
+Every song in the list may be used in any video, also a monetised one. `--web` searches further, only among licences that allow the same.
+Never use a song from anywhere else unless the human gives you the file. In a video with `ownOnly` only their files are allowed.
+
+## Sound effects
+Only when the human asks for them. **A few well-placed sounds, never a wall of sound**: the voice and the pictures carry the video.
+
+1. Read the sentences and mark the two or three strongest moments: a punchline, a fail, a reveal, a list being ticked off. About one in
+   20 seconds, never more than 4 a minute. Most jokes get none.
+2. `mascut sound search "wrong answer"` (or `mascut sound list`) for a sound that says the same as the picture at that moment.
+3. `mascut sound add buzzer <dir> --word "exactly one mouth"` puts it right after these words. Use the last words of the sentence, so it
+   lands in the pause. `--at 12.4` takes a time instead. A name, a file of the human, or a result of `--web` all work.
+4. Read the warnings it prints and fix them: `--dur 0.6` shortens it, `--gain 0.18` makes it quiet enough to run under speech.
+5. `--hush 1.5` stops the music from that moment: once per video, for the strongest joke.
+
+No whooshes or swooshes. Not the same sound twice, except the items of one list. A sound never replaces a missing picture. The numbers
+behind this are in `sound-study.md`. The human hears it in the end: name the sounds and their times in your report.
+
+A file the human sends without saying what it is: `mascut sound add`, `mascut music add` and `mascut voice --from` are three different
+things, so ask when the message does not make it clear.

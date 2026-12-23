@@ -49,6 +49,13 @@ func (s *Service) ApplyEdits(dir string, edits []plan.Edit) (EditResult, error) 
 // ApplyAtRevision rejects edits prepared against an older project revision.
 func (s *Service) ApplyAtRevision(dir, revision string, edits []plan.Edit) (EditResult, error) {
 	return s.changePlan(dir, revision, func(pl *plan.Plan) (plan.Ref, error) {
+		pr, err := project.Open(dir)
+		if err != nil {
+			return plan.Ref{}, err
+		}
+		if edits, err = pipeline.PlaceSounds(pr, pl, edits); err != nil {
+			return plan.Ref{}, err
+		}
 		refs, err := pl.ApplyAll(edits)
 		if len(refs) == 0 {
 			return plan.Ref{}, err
@@ -125,7 +132,7 @@ func (s *Service) result(pr *project.Project, pl *plan.Plan, ref plan.Ref) (Edit
 	if err != nil {
 		return EditResult{}, err
 	}
-	res := EditResult{Revision: planRevision(raw), Plan: string(raw), Ref: ref, Issues: validate.Check(pl, validate.Defaults())}
+	res := EditResult{Revision: planRevision(raw), Plan: string(raw), Ref: ref, Issues: append(validate.Check(pl, validate.Defaults()), pipeline.SoundIssues(pr, pl)...)}
 	if res.Issues == nil {
 		res.Issues = []validate.Issue{}
 	}

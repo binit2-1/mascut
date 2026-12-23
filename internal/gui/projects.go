@@ -156,6 +156,9 @@ func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string
 			}
 			continue
 		}
+		if media.Kind == "audio" {
+			continue
+		}
 		if st, file := s.strip(pr.Dir, source); st != nil {
 			media.Strip = st
 			out.Copies[st.URL] = file
@@ -266,7 +269,7 @@ func (s *Service) ExportContext(ctx context.Context, dir, out, quality string, p
 		return "", fmt.Errorf("this video is still being made (%s). Export it when it is done, or pictures will be missing", d.Step)
 	}
 	var errs []string
-	for _, is := range pipeline.Validate(pl, false, true) {
+	for _, is := range pipeline.Validate(pr, pl, false, true) {
 		if is.Level == validate.Error {
 			errs = append(errs, is.String())
 		}

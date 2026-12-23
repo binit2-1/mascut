@@ -91,6 +91,20 @@ export namespace draft {
 
 export namespace gui {
 	
+	export class OwnVoice {
+	    file: number;
+	    line?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OwnVoice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.line = source["line"];
+	    }
+	}
 	export class Sentence {
 	    beat: string;
 	    text: string;
@@ -112,6 +126,8 @@ export namespace gui {
 	    media?: draft.need[];
 	    cost?: string;
 	    found?: Record<string, plan.Asset>;
+	    voice?: OwnVoice;
+	    voiceOf?: string;
 	    revision: string;
 	
 	    static createFrom(source: any = {}) {
@@ -126,6 +142,8 @@ export namespace gui {
 	        this.media = this.convertValues(source["media"], draft.need);
 	        this.cost = source["cost"];
 	        this.found = this.convertValues(source["found"], plan.Asset, true);
+	        this.voice = this.convertValues(source["voice"], OwnVoice);
+	        this.voiceOf = source["voiceOf"];
 	        this.revision = source["revision"];
 	    }
 	
@@ -169,6 +187,7 @@ export namespace gui {
 	    only: boolean;
 	    frame: boolean;
 	    history: AgentTurn[];
+	    files?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new AgentRequest(source);
@@ -183,6 +202,7 @@ export namespace gui {
 	        this.only = source["only"];
 	        this.frame = source["frame"];
 	        this.history = this.convertValues(source["history"], AgentTurn);
+	        this.files = source["files"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -204,6 +224,24 @@ export namespace gui {
 		}
 	}
 	
+	export class AudioGuess {
+	    audio: boolean;
+	    name: string;
+	    seconds: number;
+	    as: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AudioGuess(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.audio = source["audio"];
+	        this.name = source["name"];
+	        this.seconds = source["seconds"];
+	        this.as = source["as"];
+	    }
+	}
 	export class CharacterInfo {
 	    id: string;
 	    name: string;
@@ -323,6 +361,7 @@ export namespace gui {
 	    source: string;
 	    license: string;
 	    unknown: boolean;
+	    seconds?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new FoundItem(source);
@@ -338,6 +377,7 @@ export namespace gui {
 	        this.source = source["source"];
 	        this.license = source["license"];
 	        this.unknown = source["unknown"];
+	        this.seconds = source["seconds"];
 	    }
 	}
 	export class FoundMedia {
@@ -400,6 +440,8 @@ export namespace gui {
 	    backgroundFile: string;
 	    character: string;
 	    ownOnly: boolean;
+	    sounds: boolean;
+	    music: string;
 	    approve: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -419,6 +461,8 @@ export namespace gui {
 	        this.backgroundFile = source["backgroundFile"];
 	        this.character = source["character"];
 	        this.ownOnly = source["ownOnly"];
+	        this.sounds = source["sounds"];
+	        this.music = source["music"];
 	        this.approve = source["approve"];
 	    }
 	
@@ -440,6 +484,7 @@ export namespace gui {
 		    return a;
 		}
 	}
+	
 	export class ProjectInfo {
 	    dir: string;
 	    title: string;
@@ -549,6 +594,76 @@ export namespace gui {
 		    return a;
 		}
 	}
+	export class SongList {
+	    mood: string;
+	    moods: string[];
+	    songs: sound.Song[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SongList(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mood = source["mood"];
+	        this.moods = source["moods"];
+	        this.songs = this.convertValues(source["songs"], sound.Song);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SoundGroup {
+	    id: string;
+	    name: string;
+	    when: string;
+	    sounds: sound.Entry[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SoundGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.when = source["when"];
+	        this.sounds = this.convertValues(source["sounds"], sound.Entry);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ThemeInfo {
 	    id: string;
 	    name: string;
@@ -570,6 +685,38 @@ export namespace gui {
 	        this.colors = source["colors"];
 	        this.aaFailures = source["aaFailures"];
 	    }
+	}
+	export class UsedAudio {
+	    edit: EditResult;
+	    note: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UsedAudio(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.edit = this.convertValues(source["edit"], EditResult);
+	        this.note = source["note"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Voice {
 	    peaks: number[];
@@ -969,6 +1116,7 @@ export namespace plan {
 	    visual?: Visual;
 	    overlay?: Overlay;
 	    sound?: Sound;
+	    word?: string;
 	    field?: string;
 	    value?: number[];
 	
@@ -986,6 +1134,7 @@ export namespace plan {
 	        this.visual = this.convertValues(source["visual"], Visual);
 	        this.overlay = this.convertValues(source["overlay"], Overlay);
 	        this.sound = this.convertValues(source["sound"], Sound);
+	        this.word = source["word"];
 	        this.field = source["field"];
 	        this.value = source["value"];
 	    }
@@ -1053,6 +1202,73 @@ export namespace project {
 	        this.step = source["step"];
 	        this.have = source["have"];
 	        this.need = source["need"];
+	    }
+	}
+
+}
+
+export namespace sound {
+	
+	export class Entry {
+	    id: string;
+	    name: string;
+	    use: string;
+	    words?: string[];
+	    len: number;
+	    author?: string;
+	    license: string;
+	    source?: string;
+	    own?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Entry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.use = source["use"];
+	        this.words = source["words"];
+	        this.len = source["len"];
+	        this.author = source["author"];
+	        this.license = source["license"];
+	        this.source = source["source"];
+	        this.own = source["own"];
+	    }
+	}
+	export class Song {
+	    id: string;
+	    title: string;
+	    artist: string;
+	    album?: string;
+	    license: string;
+	    page: string;
+	    url: string;
+	    moods: string[];
+	    len: number;
+	    bpm: number;
+	    lufs: number;
+	    steady: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Song(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.artist = source["artist"];
+	        this.album = source["album"];
+	        this.license = source["license"];
+	        this.page = source["page"];
+	        this.url = source["url"];
+	        this.moods = source["moods"];
+	        this.len = source["len"];
+	        this.bpm = source["bpm"];
+	        this.lufs = source["lufs"];
+	        this.steady = source["steady"];
 	    }
 	}
 

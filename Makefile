@@ -1,5 +1,5 @@
 # Mascut developer tasks. `make check` is what CI (or you) should run.
-.PHONY: build test fmt check golden-update install gui gui-dev renderer dist
+.PHONY: build test fmt check golden-update install gui gui-dev renderer dist check-version
 
 build:
 	go build -o bin/mascut ./cmd/mascut
@@ -42,5 +42,11 @@ gui-dev:
 
 # What people install: a Windows installer, a .deb and an Arch package in
 # dist/ (needs podman; see scripts/dist/build.sh).
-dist:
+dist: check-version
 	scripts/dist/build.sh
+
+# A published version is never built again: see RELEASING.md.
+check-version:
+	@v=v$$(sed -n 's/.*"productVersion": "\(.*\)".*/\1/p' gui/wails.json); \
+	if git rev-parse -q --verify "refs/tags/$$v" >/dev/null; then echo "$$v is published already. Raise productVersion in gui/wails.json."; exit 1; fi; \
+	echo "building $$v"

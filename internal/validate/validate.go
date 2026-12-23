@@ -449,6 +449,11 @@ func Credits(p *plan.Plan) string {
 				used[o.Asset] += max(end-o.At, 0)
 			}
 		}
+		for _, x := range b.Sounds {
+			if x.Asset != "" {
+				used[x.Asset] += p.SoundLen(x)
+			}
+		}
 		for _, id := range b.Assets() {
 			if _, ok := used[id]; !ok {
 				used[id] = 0

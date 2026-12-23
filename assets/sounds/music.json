@@ -1,0 +1,1797 @@
+[
+ {
+  "id": "don-t-flinch",
+  "title": "Don't flinch",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-1",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-1/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.1%20-%2011%20Don%27t%20flinch.mp3",
+  "moods": [
+   "adventure"
+  ],
+  "len": 221,
+  "bpm": 92,
+  "lufs": -11.2,
+  "steady": true
+ },
+ {
+  "id": "la-montagne",
+  "title": "La montagne",
+  "artist": "Komiku",
+  "album": "Komiku - it's time for adventure",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komikuitstimeforadventure",
+  "url": "https://archive.org/download/Komikuitstimeforadventure/Komiku_-_07_-_La_montagne.mp3",
+  "moods": [
+   "adventure",
+   "upbeat"
+  ],
+  "len": 218,
+  "bpm": 129,
+  "lufs": -12.6,
+  "steady": true
+ },
+ {
+  "id": "level-2-coming-to-the-city",
+  "title": "Level 2 : Coming to the city",
+  "artist": "Komiku",
+  "album": "Ultra Person Vol 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ultra_person_vol1",
+  "url": "https://archive.org/download/Komiku-ultra_person_vol1/Komiku%20-%20ULTRA%20PERSON%20VOL1%20-%2005%20Level%202%20-%20Coming%20to%20the%20city.mp3",
+  "moods": [
+   "adventure",
+   "upbeat"
+  ],
+  "len": 243,
+  "bpm": 85,
+  "lufs": -11.7,
+  "steady": true
+ },
+ {
+  "id": "the-mini-game",
+  "title": "The mini game",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-2",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-2/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.2%20-%2004%20The%20mini%20game.mp3",
+  "moods": [
+   "adventure",
+   "upbeat"
+  ],
+  "len": 162,
+  "bpm": 161,
+  "lufs": -13.8,
+  "steady": true
+ },
+ {
+  "id": "the-upside-down-world",
+  "title": "The Upside Down World",
+  "artist": "Komiku",
+  "album": "Its Time For Adventure! Vol 4",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Its_Time_For_Adventure_Vol4",
+  "url": "https://archive.org/download/Komiku-Its_Time_For_Adventure_Vol4/Komiku_-_12_-_The_Upside_Down_World.mp3",
+  "moods": [
+   "adventure"
+  ],
+  "len": 193,
+  "bpm": 81,
+  "lufs": -15.9,
+  "steady": true
+ },
+ {
+  "id": "this-one-is-tough",
+  "title": "This one is tough",
+  "artist": "Komiku",
+  "album": "It's Time For Adventure! Vol 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ItsTimeForAdventureVol2",
+  "url": "https://archive.org/download/Komiku-ItsTimeForAdventureVol2/Komiku_-_09_-_This_one_is_tough.mp3",
+  "moods": [
+   "adventure",
+   "upbeat"
+  ],
+  "len": 179,
+  "bpm": 99,
+  "lufs": -11.3,
+  "steady": true
+ },
+ {
+  "id": "coexistenz",
+  "title": "Coexistenz",
+  "artist": "Loyalty Freak Music",
+  "album": "TO CHILL AND STAY AWAKE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+  "url": "https://archive.org/download/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469/Loyalty_Freak_Music_-_01_-_Coexistenz.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 156,
+  "bpm": 99,
+  "lufs": -12.0,
+  "steady": true
+ },
+ {
+  "id": "everyone",
+  "title": "Everyone",
+  "artist": "Loyalty Freak Music",
+  "album": "TO CHILL AND STAY AWAKE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+  "url": "https://archive.org/download/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469/Loyalty_Freak_Music_-_02_-_Everyone.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 289,
+  "bpm": 80,
+  "lufs": -12.9,
+  "steady": true
+ },
+ {
+  "id": "lack-of-color-dancing-in-the-street",
+  "title": "Lack of Color - Dancing in the street",
+  "artist": "Loyalty Freak Music",
+  "album": "LOFI AMBIENT SONGS !",
+  "license": "CC0",
+  "page": "https://archive.org/details/loyalty-freak-music-lofi-ambient-songs",
+  "url": "https://archive.org/download/loyalty-freak-music-lofi-ambient-songs/Loyalty%20Freak%20Music%20-%20LOFI%20AMBIENT%20SONGS%20%21%20-%2002%20Lack%20of%20Color%20-%20Dancing%20in%20the%20street.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 159,
+  "bpm": 99,
+  "lufs": -12.7,
+  "steady": true
+ },
+ {
+  "id": "monarch-of-the-street",
+  "title": "Monarch of the street",
+  "artist": "Loyalty Freak Music",
+  "album": "TO CHILL AND STAY AWAKE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+  "url": "https://archive.org/download/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469/Loyalty_Freak_Music_-_07_-_Monarch_of_the_street.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 224,
+  "bpm": 99,
+  "lufs": -13.0,
+  "steady": true
+ },
+ {
+  "id": "people-are-spinning",
+  "title": "People are spinning",
+  "artist": "Loyalty Freak Music",
+  "album": "TO CHILL AND STAY AWAKE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+  "url": "https://archive.org/download/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469/Loyalty_Freak_Music_-_06_-_People_are_spinning.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 237,
+  "bpm": 110,
+  "lufs": -11.2,
+  "steady": true
+ },
+ {
+  "id": "quiet-saturday",
+  "title": "Quiet Saturday",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_57_-_Quiet_Saturday.mp3",
+  "moods": [
+   "chill",
+   "fun",
+   "adventure"
+  ],
+  "len": 113,
+  "bpm": 140,
+  "lufs": -23.8,
+  "steady": true
+ },
+ {
+  "id": "resting-time",
+  "title": "Resting time",
+  "artist": "Loyalty Freak Music",
+  "album": "GAME JAM VOL 1 !!!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-GAMEJAMVOL1",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-GAMEJAMVOL1/Loyalty%20Freak%20Music%20-%20GAME%20JAM%20VOL1%20%21%21%21%20-%2001%20Resting%20time.mp3",
+  "moods": [
+   "chill",
+   "adventure",
+   "fun"
+  ],
+  "len": 210,
+  "bpm": 120,
+  "lufs": -15.7,
+  "steady": true
+ },
+ {
+  "id": "road-1-chill",
+  "title": "Road 1 Chill",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2012%20Road%201%20Chill.mp3",
+  "moods": [
+   "chill",
+   "upbeat",
+   "fun"
+  ],
+  "len": 107,
+  "bpm": 126,
+  "lufs": -16.2,
+  "steady": true
+ },
+ {
+  "id": "road-3-chill",
+  "title": "Road 3 Chill",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2019%20Road%203%20Chill.mp3",
+  "moods": [
+   "chill",
+   "upbeat",
+   "fun"
+  ],
+  "len": 106,
+  "bpm": 136,
+  "lufs": -12.7,
+  "steady": true
+ },
+ {
+  "id": "road-4-chill",
+  "title": "Road 4 Chill",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2025%20Road%204%20Chill.mp3",
+  "moods": [
+   "chill",
+   "upbeat",
+   "fun"
+  ],
+  "len": 88,
+  "bpm": 120,
+  "lufs": -12.4,
+  "steady": true
+ },
+ {
+  "id": "softly",
+  "title": "Softly",
+  "artist": "Loyalty Freak Music",
+  "album": "MELODIES WITH A BEAT",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicMELODIESWITHABEAT2018030251947223",
+  "url": "https://archive.org/download/LoyaltyFreakMusicMELODIESWITHABEAT2018030251947223/Loyalty_Freak_Music_-_06_-_Softly.mp3",
+  "moods": [
+   "chill",
+   "groovy"
+  ],
+  "len": 262,
+  "bpm": 140,
+  "lufs": -15.6,
+  "steady": true
+ },
+ {
+  "id": "static-shoes",
+  "title": "Static Shoes",
+  "artist": "Loyalty Freak Music",
+  "album": "MINIMAL AMBIENT BOUNCE",
+  "license": "CC0",
+  "page": "https://archive.org/details/MINIMALAMBIENTBOUNCE",
+  "url": "https://archive.org/download/MINIMALAMBIENTBOUNCE/Loyalty%20Freak%20Music%20-%20MINIMAL%20AMBIENT%20BOUNCE%20-%2004%20Static%20Shoes.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 233,
+  "bpm": 80,
+  "lufs": -15.9,
+  "steady": true
+ },
+ {
+  "id": "the-space-is-big",
+  "title": "The space is big",
+  "artist": "Komiku",
+  "album": "Little Cat In The Big Wide Space",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep",
+  "url": "https://archive.org/download/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep/Komiku%20-%20Little%20Cat%20in%20the%20Big%20Wide%20Space%20-%2001%20The%20space%20is%20big.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 230,
+  "bpm": 167,
+  "lufs": -17.9,
+  "steady": true
+ },
+ {
+  "id": "you-know-why",
+  "title": "You know why",
+  "artist": "Loyalty Freak Music",
+  "album": "TO CHILL AND STAY AWAKE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+  "url": "https://archive.org/download/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469/Loyalty_Freak_Music_-_04_-_You_know_why.mp3",
+  "moods": [
+   "chill"
+  ],
+  "len": 268,
+  "bpm": 91,
+  "lufs": -12.5,
+  "steady": true
+ },
+ {
+  "id": "anarchobliss",
+  "title": "Anarchobliss",
+  "artist": "Loyalty Freak Music",
+  "album": "POSITIVE ATTITUDE !",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839",
+  "url": "https://archive.org/download/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839/Loyalty_Freak_Music_-_07_-_Anarchobliss.mp3",
+  "moods": [
+   "fun",
+   "upbeat"
+  ],
+  "len": 136,
+  "bpm": 161,
+  "lufs": -10.7,
+  "steady": true
+ },
+ {
+  "id": "cat-race-challenge",
+  "title": "Cat Race Challenge",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_19_-_Cat_Race_Challenge.mp3",
+  "moods": [
+   "fun",
+   "upbeat",
+   "adventure"
+  ],
+  "len": 64,
+  "bpm": 99,
+  "lufs": -13.5,
+  "steady": true
+ },
+ {
+  "id": "escaping-like-indiana-jones",
+  "title": "Escaping like Indiana Jones",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-54EscapingLikeIndianaJones.mp3",
+  "moods": [
+   "fun",
+   "adventure"
+  ],
+  "len": 96,
+  "bpm": 167,
+  "lufs": -15.9,
+  "steady": true
+ },
+ {
+  "id": "happy-sadie",
+  "title": "Happy Sadie",
+  "artist": "Loyalty Freak Music",
+  "album": "CHILL FOR REAL !",
+  "license": "CC0",
+  "page": "https://archive.org/details/loyalty-freak-music-chill-for-real",
+  "url": "https://archive.org/download/loyalty-freak-music-chill-for-real/Loyalty%20Freak%20Music%20-%20CHILL%20FOR%20REAL%20%21%20-%2002%20Happy%20Sadie.mp3",
+  "moods": [
+   "fun",
+   "chill"
+  ],
+  "len": 147,
+  "bpm": 80,
+  "lufs": -12.9,
+  "steady": true
+ },
+ {
+  "id": "intensive-puzzle-resolution",
+  "title": "Intensive puzzle resolution",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_36_-_Intensive_puzzle_resolution.mp3",
+  "moods": [
+   "fun",
+   "adventure",
+   "upbeat"
+  ],
+  "len": 94,
+  "bpm": 92,
+  "lufs": -18.0,
+  "steady": true
+ },
+ {
+  "id": "party-time",
+  "title": "Party time",
+  "artist": "Loyalty Freak Music",
+  "album": "GAME JAM VOL 1 !!!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-GAMEJAMVOL1",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-GAMEJAMVOL1/Loyalty%20Freak%20Music%20-%20GAME%20JAM%20VOL1%20%21%21%21%20-%2011%20Party%20time.mp3",
+  "moods": [
+   "fun",
+   "adventure"
+  ],
+  "len": 140,
+  "bpm": 99,
+  "lufs": -10.7,
+  "steady": true
+ },
+ {
+  "id": "spleen-music",
+  "title": "Spleen music!",
+  "artist": "Komiku",
+  "album": "Komiku Animal Summer Music Camp",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-animal-summer-music-camp",
+  "url": "https://archive.org/download/komiku-animal-summer-music-camp/Komiku%20-%20Animal%20Summer%20Music%20Camp%20-%2031%20Spleen%20music%20%21.mp3",
+  "moods": [
+   "fun",
+   "warm"
+  ],
+  "len": 100,
+  "bpm": 126,
+  "lufs": -17.5,
+  "steady": true
+ },
+ {
+  "id": "still-so-much-to-live",
+  "title": "Still so much to live!",
+  "artist": "Komiku",
+  "album": "Komiku Animal Summer Music Camp",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-animal-summer-music-camp",
+  "url": "https://archive.org/download/komiku-animal-summer-music-camp/Komiku%20-%20Animal%20Summer%20Music%20Camp%20-%2033%20Still%20so%20much%20to%20live%20%21.mp3",
+  "moods": [
+   "fun",
+   "warm"
+  ],
+  "len": 70,
+  "bpm": 161,
+  "lufs": -14.7,
+  "steady": true
+ },
+ {
+  "id": "the-moment-of-truth",
+  "title": "The Moment of Truth",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-67TheMomentOfTruth.mp3",
+  "moods": [
+   "fun",
+   "adventure",
+   "upbeat"
+  ],
+  "len": 186,
+  "bpm": 91,
+  "lufs": -19.8,
+  "steady": true
+ },
+ {
+  "id": "yippee",
+  "title": "Yippee!",
+  "artist": "Loyalty Freak Music",
+  "album": "POSITIVE ATTITUDE !",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839",
+  "url": "https://archive.org/download/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839/Loyalty_Freak_Music_-_08_-_Yippee_.mp3",
+  "moods": [
+   "fun",
+   "upbeat"
+  ],
+  "len": 130,
+  "bpm": 89,
+  "lufs": -13.2,
+  "steady": false
+ },
+ {
+  "id": "a-story-that-s-never-been-told",
+  "title": "A story that's never been told",
+  "artist": "Loyalty Freak Music",
+  "album": "YOU HEARD IT SOMEWHERE!",
+  "license": "CC0",
+  "page": "https://archive.org/details/loyalty-freak-music-you-heard-it-somewhere",
+  "url": "https://archive.org/download/loyalty-freak-music-you-heard-it-somewhere/Loyalty%20Freak%20Music%20-%20YOU%20HEARD%20IT%20SOMEWHERE%20%21%20-%2001%20A%20story%20that%27s%20never%20been%20told.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 187,
+  "bpm": 167,
+  "lufs": -13.8,
+  "steady": true
+ },
+ {
+  "id": "action-epic",
+  "title": "Action Epic",
+  "artist": "Komiku",
+  "album": "The Binge Watchers",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the_binge_watchers",
+  "url": "https://archive.org/download/Komiku-the_binge_watchers/Komiku-TheBingeWatchers-Score1-11ActionEpic.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 149,
+  "bpm": 115,
+  "lufs": -11.5,
+  "steady": true
+ },
+ {
+  "id": "action-time-attack-research",
+  "title": "Action Time Attack Research",
+  "artist": "Komiku",
+  "album": "The Binge Watchers",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the_binge_watchers",
+  "url": "https://archive.org/download/Komiku-the_binge_watchers/Komiku_-_02_-_Action_Time_Attack_Research.mp3",
+  "moods": [
+   "groovy",
+   "upbeat"
+  ],
+  "len": 128,
+  "bpm": 120,
+  "lufs": -20.2,
+  "steady": true
+ },
+ {
+  "id": "ambiant-inconvenient-truth",
+  "title": "Ambiant Inconvenient Truth",
+  "artist": "Komiku",
+  "album": "The Binge Watchers",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the_binge_watchers",
+  "url": "https://archive.org/download/Komiku-the_binge_watchers/Komiku_-_15_-_Ambiant_Inconvenient_Truth.mp3",
+  "moods": [
+   "groovy",
+   "upbeat"
+  ],
+  "len": 172,
+  "bpm": 77,
+  "lufs": -16.9,
+  "steady": true
+ },
+ {
+  "id": "ambiant-nervous-breakdown",
+  "title": "Ambiant Nervous Breakdown",
+  "artist": "Komiku",
+  "album": "The Binge Watchers",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the_binge_watchers",
+  "url": "https://archive.org/download/Komiku-the_binge_watchers/Komiku_-_13_-_Ambiant_Nervous_Breakdown.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 142,
+  "bpm": 144,
+  "lufs": -16.3,
+  "steady": true
+ },
+ {
+  "id": "ambiant-shock",
+  "title": "Ambiant Shock",
+  "artist": "Komiku",
+  "album": "The Binge Watchers",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the_binge_watchers",
+  "url": "https://archive.org/download/Komiku-the_binge_watchers/Komiku-TheBingeWatchers-Score1-05AmbiantShock.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 164,
+  "bpm": 129,
+  "lufs": -16.4,
+  "steady": true
+ },
+ {
+  "id": "baseball-music-while-waiting-for-online-partners",
+  "title": "Baseball music while waiting for online partners",
+  "artist": "Komiku",
+  "album": "Komiku Incredible Kart Game",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-incredible-kart-game",
+  "url": "https://archive.org/download/komiku-incredible-kart-game/Baseball%20music%20while%20waiting%20for%20online%20partners.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 62,
+  "bpm": 77,
+  "lufs": -15.1,
+  "steady": true
+ },
+ {
+  "id": "country-circuit",
+  "title": "Country Circuit",
+  "artist": "Komiku",
+  "album": "Komiku Incredible Kart Game",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-incredible-kart-game",
+  "url": "https://archive.org/download/komiku-incredible-kart-game/Country%20Circuit.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 102,
+  "bpm": 120,
+  "lufs": -14.8,
+  "steady": true
+ },
+ {
+  "id": "dancing-fool",
+  "title": "Dancing Fool",
+  "artist": "Loyalty Freak Music",
+  "album": "INSTRUMENTAL R&B BEATS TO SING OR RAP ON",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON/Loyalty%20Freak%20Music%20-%20INSTRUMENTAL%20R%26B%20BEATS%20TO%20SING%20OR%20RAP%20ON%20-%2009%20Dancing%20Fool.mp3",
+  "moods": [
+   "groovy",
+   "chill"
+  ],
+  "len": 256,
+  "bpm": 136,
+  "lufs": -13.3,
+  "steady": true
+ },
+ {
+  "id": "dirty-shoes-blues",
+  "title": "Dirty shoes blues",
+  "artist": "Loyalty Freak Music",
+  "album": "INSTRUMENTAL R&B BEATS TO SING OR RAP ON",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON/Loyalty%20Freak%20Music%20-%20INSTRUMENTAL%20R%26B%20BEATS%20TO%20SING%20OR%20RAP%20ON%20-%2004%20Dirty%20shoes%20blues.mp3",
+  "moods": [
+   "groovy",
+   "chill"
+  ],
+  "len": 183,
+  "bpm": 126,
+  "lufs": -13.3,
+  "steady": true
+ },
+ {
+  "id": "i-m-on-fire",
+  "title": "I'M ON FIRE",
+  "artist": "Loyalty Freak Music",
+  "album": "ROLLER DISCO DANCE DANCE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE/Loyalty%20Freak%20Music%20-%20ROLLER%20DISCO%20DANCE%20DANCE%20-%2003%20I%27M%20ON%20FIRE.mp3",
+  "moods": [
+   "groovy",
+   "upbeat"
+  ],
+  "len": 184,
+  "bpm": 96,
+  "lufs": -12.4,
+  "steady": true
+ },
+ {
+  "id": "komiku-the-girl-with-the-baseball-bat-06-kicking-bullies",
+  "title": "Komiku - THE GIRL WITH THE BASEBALL BAT - 06 Kicking bullies",
+  "artist": "Komiku",
+  "album": "the girl with the baseball bat",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the-girl-with-the-baseball-bat",
+  "url": "https://archive.org/download/Komiku-the-girl-with-the-baseball-bat/Komiku-TheGirlWithTheBaseballBat-06KickingBullies.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 129,
+  "bpm": 120,
+  "lufs": -9.7,
+  "steady": true
+ },
+ {
+  "id": "metal-circuit",
+  "title": "Metal Circuit",
+  "artist": "Komiku",
+  "album": "Komiku Incredible Kart Game",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-incredible-kart-game",
+  "url": "https://archive.org/download/komiku-incredible-kart-game/Metal%20Circuit.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 133,
+  "bpm": 129,
+  "lufs": -12.1,
+  "steady": true
+ },
+ {
+  "id": "periodic-pool",
+  "title": "Periodic Pool",
+  "artist": "Loyalty Freak Music",
+  "album": "YOU HEARD IT SOMEWHERE!",
+  "license": "CC0",
+  "page": "https://archive.org/details/loyalty-freak-music-you-heard-it-somewhere",
+  "url": "https://archive.org/download/loyalty-freak-music-you-heard-it-somewhere/Loyalty%20Freak%20Music%20-%20YOU%20HEARD%20IT%20SOMEWHERE%20%21%20-%2014%20Periodic%20Pool.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 132,
+  "bpm": 133,
+  "lufs": -14.0,
+  "steady": true
+ },
+ {
+  "id": "pogo-spot-of-the-pride",
+  "title": "Pogo Spot of the Pride",
+  "artist": "Loyalty Freak Music",
+  "album": "YOU HEARD IT SOMEWHERE!",
+  "license": "CC0",
+  "page": "https://archive.org/details/loyalty-freak-music-you-heard-it-somewhere",
+  "url": "https://archive.org/download/loyalty-freak-music-you-heard-it-somewhere/Loyalty%20Freak%20Music%20-%20YOU%20HEARD%20IT%20SOMEWHERE%20%21%20-%2012%20Pogo%20Spot%20of%20the%20Pride.mp3",
+  "moods": [
+   "groovy"
+  ],
+  "len": 70,
+  "bpm": 88,
+  "lufs": -14.0,
+  "steady": true
+ },
+ {
+  "id": "roller-fever",
+  "title": "Roller Fever",
+  "artist": "Loyalty Freak Music",
+  "album": "ROLLER DISCO DANCE DANCE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE/Loyalty%20Freak%20Music%20-%20ROLLER%20DISCO%20DANCE%20DANCE%20-%2001%20Roller%20Fever.mp3",
+  "moods": [
+   "groovy",
+   "upbeat"
+  ],
+  "len": 145,
+  "bpm": 86,
+  "lufs": -13.0,
+  "steady": true
+ },
+ {
+  "id": "summer-pride",
+  "title": "Summer Pride",
+  "artist": "Loyalty Freak Music",
+  "album": "INSTRUMENTAL R&B BEATS TO SING OR RAP ON",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON/Loyalty%20Freak%20Music%20-%20INSTRUMENTAL%20R%26B%20BEATS%20TO%20SING%20OR%20RAP%20ON%20-%2017%20Summer%20Pride.mp3",
+  "moods": [
+   "groovy",
+   "chill"
+  ],
+  "len": 173,
+  "bpm": 167,
+  "lufs": -13.1,
+  "steady": true
+ },
+ {
+  "id": "take-a-break",
+  "title": "Take A Break",
+  "artist": "Loyalty Freak Music",
+  "album": "ROLLER DISCO DANCE DANCE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE/Loyalty%20Freak%20Music%20-%20ROLLER%20DISCO%20DANCE%20DANCE%20-%2006%20Take%20A%20Break.mp3",
+  "moods": [
+   "groovy",
+   "upbeat"
+  ],
+  "len": 125,
+  "bpm": 152,
+  "lufs": -11.2,
+  "steady": true
+ },
+ {
+  "id": "walking-shoes",
+  "title": "Walking Shoes",
+  "artist": "Loyalty Freak Music",
+  "album": "INSTRUMENTAL R&B BEATS TO SING OR RAP ON",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON/Loyalty%20Freak%20Music%20-%20INSTRUMENTAL%20R%26B%20BEATS%20TO%20SING%20OR%20RAP%20ON%20-%2015%20Walking%20Shoes.mp3",
+  "moods": [
+   "groovy",
+   "chill"
+  ],
+  "len": 167,
+  "bpm": 86,
+  "lufs": -14.2,
+  "steady": true
+ },
+ {
+  "id": "a-tale-about-somewhere-where-the-end-of-the-story-already-occurs",
+  "title": "A tale about somewhere, where the end of the story already occurs",
+  "artist": "Komiku",
+  "album": "Ultra Person Vol 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ultra_person_vol1",
+  "url": "https://archive.org/download/Komiku-ultra_person_vol1/Komiku%20-%20ULTRA%20PERSON%20VOL1%20-%2008%20A%20tale%20about%20somewhere%2C%20where%20the%20end%20of%20the%20story%20already%20occurs.mp3",
+  "moods": [
+   "sad",
+   "adventure"
+  ],
+  "len": 131,
+  "bpm": 126,
+  "lufs": -15.8,
+  "steady": false
+ },
+ {
+  "id": "crying-those-tears-i-ve-kept-so-long",
+  "title": "Crying those tears I've kept so long",
+  "artist": "Loyalty Freak Music",
+  "album": "LOFI AMBIENT SONGS !",
+  "license": "CC0",
+  "page": "https://archive.org/details/loyalty-freak-music-lofi-ambient-songs",
+  "url": "https://archive.org/download/loyalty-freak-music-lofi-ambient-songs/Loyalty%20Freak%20Music%20-%20LOFI%20AMBIENT%20SONGS%20%21%20-%2005%20Crying%20those%20tears%20I%27ve%20kept%20so%20long.mp3",
+  "moods": [
+   "sad"
+  ],
+  "len": 117,
+  "bpm": 140,
+  "lufs": -15.4,
+  "steady": true
+ },
+ {
+  "id": "end-of-the-trip",
+  "title": "End of the trip",
+  "artist": "Komiku",
+  "album": "Tale On The Late",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-TaleOnTheLate",
+  "url": "https://archive.org/download/Komiku-TaleOnTheLate/Komiku%20-%20Tale%20on%20the%20Late%20-%2016%20End%20of%20the%20trip.mp3",
+  "moods": [
+   "sad"
+  ],
+  "len": 194,
+  "bpm": 167,
+  "lufs": -11.1,
+  "steady": true
+ },
+ {
+  "id": "is-it-sand-or-is-it-snow-i-m-lost-into",
+  "title": "Is it sand or is it snow I'm lost into?",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-1",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-1/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.1%20-%2008%20Is%20it%20sand%20or%20is%20it%20snow%20I%27m%20lost%20into%20-.mp3",
+  "moods": [
+   "sad",
+   "adventure"
+  ],
+  "len": 240,
+  "bpm": 167,
+  "lufs": -19.2,
+  "steady": false
+ },
+ {
+  "id": "sad-walk-with-sad-melodica",
+  "title": "Sad walk with sad melodica",
+  "artist": "Komiku",
+  "album": "It's Time For Adventure! Vol 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ItsTimeForAdventureVol2",
+  "url": "https://archive.org/download/Komiku-ItsTimeForAdventureVol2/Komiku_-_14_-_Sad_walk_with_sad_melodica.mp3",
+  "moods": [
+   "sad",
+   "adventure"
+  ],
+  "len": 191,
+  "bpm": 140,
+  "lufs": -12.5,
+  "steady": false
+ },
+ {
+  "id": "sensual-melancholia",
+  "title": "Sensual Melancholia",
+  "artist": "Loyalty Freak Music",
+  "album": "INSTRUMENTAL R&B BEATS TO SING OR RAP ON",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON/Loyalty%20Freak%20Music%20-%20INSTRUMENTAL%20R%26B%20BEATS%20TO%20SING%20OR%20RAP%20ON%20-%2003%20Sensual%20Melancholia.mp3",
+  "moods": [
+   "sad",
+   "groovy"
+  ],
+  "len": 275,
+  "bpm": 105,
+  "lufs": -13.9,
+  "steady": false
+ },
+ {
+  "id": "should-we-be-afraid-or-sad",
+  "title": "Should we be afraid or sad?",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-2",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-2/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.2%20-%2006%20Should%20we%20be%20afraid%20or%20sad%20-.mp3",
+  "moods": [
+   "sad",
+   "adventure"
+  ],
+  "len": 150,
+  "bpm": 91,
+  "lufs": -15.0,
+  "steady": false
+ },
+ {
+  "id": "someday-i-ll-like-you-but-before-let-me-rest-in-my-solitude-lonely-character-s-theme",
+  "title": "Someday I'll like you but before let me rest in my solitude (Lonely character's theme)",
+  "artist": "Komiku",
+  "album": "Its Time For Adventure! Vol 4",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Its_Time_For_Adventure_Vol4",
+  "url": "https://archive.org/download/Komiku-Its_Time_For_Adventure_Vol4/Komiku_-_06_-_Someday_Ill_like_you_but_before_let_me_rest_in_my_solitude_Lonely_characters_theme.mp3",
+  "moods": [
+   "sad",
+   "chill",
+   "adventure"
+  ],
+  "len": 169,
+  "bpm": 120,
+  "lufs": -15.3,
+  "steady": false
+ },
+ {
+  "id": "that-weird-feeling-when-you-understand-that-you-are-alone-and-the-only-hope",
+  "title": "That weird feeling when you understand that you are alone and the only hope",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2010%20That%20weird%20feeling%20when%20you%20understand%20that%20you%20are%20alone%20and%20the%20only%20hope.mp3",
+  "moods": [
+   "sad",
+   "warm"
+  ],
+  "len": 96,
+  "bpm": 99,
+  "lufs": -12.8,
+  "steady": false
+ },
+ {
+  "id": "the-main-reason-we-cry-so-much",
+  "title": "The main reason we cry so much",
+  "artist": "Komiku",
+  "album": "A Tale Is Never Forgotten",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-a-tale-is-never-forgotten",
+  "url": "https://archive.org/download/komiku-a-tale-is-never-forgotten/Komiku%20-%20A%20Tale%20is%20never%20forgotten%20-%2014%20The%20main%20reason%20we%20cry%20so%20much.mp3",
+  "moods": [
+   "sad",
+   "adventure"
+  ],
+  "len": 187,
+  "bpm": 120,
+  "lufs": -14.7,
+  "steady": false
+ },
+ {
+  "id": "a-big-boss-fight-for-the-road",
+  "title": "A big boss fight for the road",
+  "artist": "Komiku",
+  "album": "A Tale Is Never Forgotten",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-a-tale-is-never-forgotten",
+  "url": "https://archive.org/download/komiku-a-tale-is-never-forgotten/Komiku%20-%20A%20Tale%20is%20never%20forgotten%20-%2013%20A%20big%20boss%20fight%20for%20the%20road.mp3",
+  "moods": [
+   "tense",
+   "adventure"
+  ],
+  "len": 268,
+  "bpm": 140,
+  "lufs": -13.3,
+  "steady": true
+ },
+ {
+  "id": "a-little-boss-fight-for-the-road",
+  "title": "A little boss fight for the road",
+  "artist": "Komiku",
+  "album": "A Tale Is Never Forgotten",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-a-tale-is-never-forgotten",
+  "url": "https://archive.org/download/komiku-a-tale-is-never-forgotten/Komiku%20-%20A%20Tale%20is%20never%20forgotten%20-%2009%20A%20little%20boss%20fight%20for%20the%20road.mp3",
+  "moods": [
+   "tense",
+   "adventure"
+  ],
+  "len": 141,
+  "bpm": 129,
+  "lufs": -12.7,
+  "steady": true
+ },
+ {
+  "id": "battle-theme",
+  "title": "Battle Theme",
+  "artist": "Komiku",
+  "album": "It's Time For Adventure! Vol 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ItsTimeForAdventureVol2",
+  "url": "https://archive.org/download/Komiku-ItsTimeForAdventureVol2/Komiku_-_03_-_Battle_Theme.mp3",
+  "moods": [
+   "tense",
+   "adventure"
+  ],
+  "len": 165,
+  "bpm": 82,
+  "lufs": -12.0,
+  "steady": true
+ },
+ {
+  "id": "boss-1-the-first-challenge",
+  "title": "Boss 1 : The first challenge",
+  "artist": "Komiku",
+  "album": "Ultra Person Vol 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ultra_person_vol1",
+  "url": "https://archive.org/download/Komiku-ultra_person_vol1/Komiku%20-%20ULTRA%20PERSON%20VOL1%20-%2007%20Boss%201%20-%20The%20first%20challenge.mp3",
+  "moods": [
+   "tense",
+   "adventure"
+  ],
+  "len": 152,
+  "bpm": 91,
+  "lufs": -9.3,
+  "steady": true
+ },
+ {
+  "id": "boss-fight-circuit",
+  "title": "Boss Fight Circuit",
+  "artist": "Komiku",
+  "album": "Komiku Incredible Kart Game",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-incredible-kart-game",
+  "url": "https://archive.org/download/komiku-incredible-kart-game/Boss%20Fight%20Circuit.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 208,
+  "bpm": 92,
+  "lufs": -12.4,
+  "steady": true
+ },
+ {
+  "id": "decisive-battle-with-the-childhood-friend",
+  "title": "Decisive battle with the childhood friend",
+  "artist": "Komiku",
+  "album": "Komiku it's time for adventure volume 3",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku01ChildhoodScene",
+  "url": "https://archive.org/download/Komiku01ChildhoodScene/Komiku_-_08_-_Decisive_battle_with_the_childhood_friend.mp3",
+  "moods": [
+   "tense",
+   "warm",
+   "adventure"
+  ],
+  "len": 213,
+  "bpm": 88,
+  "lufs": -12.9,
+  "steady": true
+ },
+ {
+  "id": "fight-for-your-life",
+  "title": "Fight for your life",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-1",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-1/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.1%20-%2009%20Fight%20for%20your%20life.mp3",
+  "moods": [
+   "tense",
+   "adventure"
+  ],
+  "len": 190,
+  "bpm": 96,
+  "lufs": -12.1,
+  "steady": true
+ },
+ {
+  "id": "fight-run-breath-deeply",
+  "title": "Fight, run, breath deeply",
+  "artist": "Komiku",
+  "album": "It's Time For Adventure! Vol 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ItsTimeForAdventureVol2",
+  "url": "https://archive.org/download/Komiku-ItsTimeForAdventureVol2/Komiku_-_13_-_Fight_run_breath_deeply.mp3",
+  "moods": [
+   "tense",
+   "chill",
+   "upbeat"
+  ],
+  "len": 188,
+  "bpm": 161,
+  "lufs": -10.0,
+  "steady": true
+ },
+ {
+  "id": "fighting-the-sellers-s-machine",
+  "title": "Fighting the Sellers's machine",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2017%20Fighting%20the%20Sellers%27s%20machine.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 82,
+  "bpm": 140,
+  "lufs": -13.2,
+  "steady": true
+ },
+ {
+  "id": "ghost-surf-rock",
+  "title": "Ghost Surf Rock",
+  "artist": "Loyalty Freak Music",
+  "album": "Witchy, Batty, Spooky, Halloween In September !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2013%20Ghost%20Surf%20Rock.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 246,
+  "bpm": 120,
+  "lufs": -10.5,
+  "steady": true
+ },
+ {
+  "id": "halloween-ghost-party",
+  "title": "Halloween Ghost Party",
+  "artist": "Loyalty Freak Music",
+  "album": "Witchy, Batty, Spooky, Halloween In September !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2012%20Halloween%20Ghost%20Party.mp3",
+  "moods": [
+   "tense",
+   "fun"
+  ],
+  "len": 166,
+  "bpm": 86,
+  "lufs": -10.7,
+  "steady": true
+ },
+ {
+  "id": "i-miss-you-but-i-need-to-move-forward",
+  "title": "I miss you but I need to move forward",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-2",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-2/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.2%20-%2008%20I%20miss%20you%20but%20I%20need%20to%20move%20forward.mp3",
+  "moods": [
+   "tense",
+   "sad",
+   "adventure"
+  ],
+  "len": 222,
+  "bpm": 144,
+  "lufs": -18.3,
+  "steady": false
+ },
+ {
+  "id": "intense-fight",
+  "title": "Intense fight",
+  "artist": "Komiku",
+  "album": "The Adventure Goes On, Vol. 2",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-the-adventure-goes-on-vol.-2",
+  "url": "https://archive.org/download/komiku-the-adventure-goes-on-vol.-2/Komiku%20-%20The%20adventure%20goes%20on%2C%20vol.2%20-%2007%20Intense%20fight.mp3",
+  "moods": [
+   "tense",
+   "adventure"
+  ],
+  "len": 208,
+  "bpm": 91,
+  "lufs": -14.0,
+  "steady": true
+ },
+ {
+  "id": "monster-parade",
+  "title": "Monster Parade",
+  "artist": "Loyalty Freak Music",
+  "album": "Witchy, Batty, Spooky, Halloween In September !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2001%20Monster%20Parade.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 109,
+  "bpm": 140,
+  "lufs": -11.5,
+  "steady": true
+ },
+ {
+  "id": "road-2-fight",
+  "title": "Road 2 Fight",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2016%20Road%202%20Fight.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 68,
+  "bpm": 120,
+  "lufs": -15.6,
+  "steady": true
+ },
+ {
+  "id": "road-3-fight",
+  "title": "Road 3 Fight",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2020%20Road%203%20Fight.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 106,
+  "bpm": 136,
+  "lufs": -12.4,
+  "steady": true
+ },
+ {
+  "id": "road-4-fight",
+  "title": "Road 4 Fight",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2026%20Road%204%20Fight.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 88,
+  "bpm": 120,
+  "lufs": -15.2,
+  "steady": true
+ },
+ {
+  "id": "run-that-boss-was-a-bearing-wall",
+  "title": "Run! That boss was a bearing wall!",
+  "artist": "Komiku",
+  "album": "Its Time For Adventure! Vol 4",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Its_Time_For_Adventure_Vol4",
+  "url": "https://archive.org/download/Komiku-Its_Time_For_Adventure_Vol4/Komiku_-_09_-_Run__That_boss_was_a_bearing_wall_.mp3",
+  "moods": [
+   "tense",
+   "upbeat",
+   "adventure"
+  ],
+  "len": 189,
+  "bpm": 91,
+  "lufs": -12.2,
+  "steady": true
+ },
+ {
+  "id": "the-graveyard",
+  "title": "The graveyard",
+  "artist": "Loyalty Freak Music",
+  "album": "Witchy, Batty, Spooky, Halloween In September !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2006%20The%20graveyard.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 220,
+  "bpm": 167,
+  "lufs": -12.9,
+  "steady": true
+ },
+ {
+  "id": "the-old-witch-place",
+  "title": "The Old Witch Place",
+  "artist": "Loyalty Freak Music",
+  "album": "Witchy, Batty, Spooky, Halloween In September !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2011%20The%20Old%20Witch%20Place.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 96,
+  "bpm": 126,
+  "lufs": -12.6,
+  "steady": true
+ },
+ {
+  "id": "the-witch-are-going-magical",
+  "title": "The Witch Are Going Magical",
+  "artist": "Loyalty Freak Music",
+  "album": "Witchy, Batty, Spooky, Halloween In September !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-WitchyBattySpookyHalloweenInSeptember/Loyalty%20Freak%20Music%20-%20Witchy%2C%20Batty%2C%20Spooky%2C%20Halloween%20in%20September%20%21%21%20-%2010%20The%20Witch%20Are%20Going%20Magical.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 129,
+  "bpm": 120,
+  "lufs": -12.4,
+  "steady": true
+ },
+ {
+  "id": "to-be-a-penguin-and-be-chased-by-a-penguin-eater",
+  "title": "To be a penguin and be chased by a penguin eater",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2027%20To%20be%20a%20penguin%20and%20be%20chased%20by%20a%20penguin%20eater.mp3",
+  "moods": [
+   "tense"
+  ],
+  "len": 85,
+  "bpm": 140,
+  "lufs": -11.8,
+  "steady": true
+ },
+ {
+  "id": "dance-contest-to-the-meowsic",
+  "title": "Dance contest to the meowsic",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-18DanceContestToTheMeowsic.mp3",
+  "moods": [
+   "upbeat",
+   "fun",
+   "adventure"
+  ],
+  "len": 96,
+  "bpm": 94,
+  "lufs": -18.0,
+  "steady": true
+ },
+ {
+  "id": "disco-challenge",
+  "title": "Disco Challenge",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2023%20Disco%20Challenge.mp3",
+  "moods": [
+   "upbeat",
+   "fun"
+  ],
+  "len": 68,
+  "bpm": 140,
+  "lufs": -15.3,
+  "steady": true
+ },
+ {
+  "id": "first-dance",
+  "title": "First Dance",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-64FirstDance.mp3",
+  "moods": [
+   "upbeat",
+   "fun",
+   "adventure"
+  ],
+  "len": 80,
+  "bpm": 96,
+  "lufs": -15.4,
+  "steady": true
+ },
+ {
+  "id": "last-energy-for-the-day",
+  "title": "Last Energy For The Day",
+  "artist": "Loyalty Freak Music",
+  "album": "ROLLER DISCO DANCE DANCE",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE",
+  "url": "https://archive.org/download/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE/Loyalty%20Freak%20Music%20-%20ROLLER%20DISCO%20DANCE%20DANCE%20-%2008%20Last%20Energy%20For%20The%20Day.mp3",
+  "moods": [
+   "upbeat",
+   "groovy"
+  ],
+  "len": 145,
+  "bpm": 83,
+  "lufs": -12.7,
+  "steady": true
+ },
+ {
+  "id": "level-1-jump-and-shoot-stuff-101",
+  "title": "Level 1 : Jump and shoot stuff 101",
+  "artist": "Komiku",
+  "album": "Ultra Person Vol 1",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-ultra_person_vol1",
+  "url": "https://archive.org/download/Komiku-ultra_person_vol1/Komiku%20-%20ULTRA%20PERSON%20VOL1%20-%2002%20Level%201%20-%20Jump%20and%20shoot%20stuff%20101.mp3",
+  "moods": [
+   "upbeat",
+   "adventure"
+  ],
+  "len": 154,
+  "bpm": 161,
+  "lufs": -10.8,
+  "steady": true
+ },
+ {
+  "id": "punk-rock-circuit",
+  "title": "Punk Rock Circuit",
+  "artist": "Komiku",
+  "album": "Komiku Incredible Kart Game",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-incredible-kart-game",
+  "url": "https://archive.org/download/komiku-incredible-kart-game/Punk%20Rock%20Circuit.mp3",
+  "moods": [
+   "upbeat"
+  ],
+  "len": 154,
+  "bpm": 99,
+  "lufs": -11.8,
+  "steady": true
+ },
+ {
+  "id": "the-ruins",
+  "title": "The Ruins",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2033%20The%20Ruins.mp3",
+  "moods": [
+   "upbeat",
+   "fun"
+  ],
+  "len": 86,
+  "bpm": 99,
+  "lufs": -12.5,
+  "steady": true
+ },
+ {
+  "id": "the-test",
+  "title": "The Test",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2035%20The%20Test.mp3",
+  "moods": [
+   "upbeat",
+   "fun"
+  ],
+  "len": 106,
+  "bpm": 91,
+  "lufs": -11.3,
+  "steady": true
+ },
+ {
+  "id": "you-need-to-dodge-that-spell",
+  "title": "You need to dodge that spell",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2009%20You%20need%20to%20dodge%20that%20spell.mp3",
+  "moods": [
+   "upbeat",
+   "fun"
+  ],
+  "len": 63,
+  "bpm": 140,
+  "lufs": -11.6,
+  "steady": true
+ },
+ {
+  "id": "everything-is-love",
+  "title": "Everything is love",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2042%20Everything%20is%20love.mp3",
+  "moods": [
+   "warm",
+   "fun"
+  ],
+  "len": 250,
+  "bpm": 91,
+  "lufs": -15.0,
+  "steady": true
+ },
+ {
+  "id": "free-to-use-9",
+  "title": "Free To Use 9",
+  "artist": "Monplaisir",
+  "album": "Free To Use",
+  "license": "CC0",
+  "page": "https://archive.org/details/Monplaisir-FreeToUse",
+  "url": "https://archive.org/download/Monplaisir-FreeToUse/Monplaisir%20-%20Free%20To%20Use%20-%2009%20Free%20To%20Use%209.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 181,
+  "bpm": 148,
+  "lufs": -15.1,
+  "steady": true
+ },
+ {
+  "id": "friends-2018",
+  "title": "Friends, 2018",
+  "artist": "Komiku",
+  "album": "Tale On The Late",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-TaleOnTheLate",
+  "url": "https://archive.org/download/Komiku-TaleOnTheLate/Komiku%20-%20Tale%20on%20the%20Late%20-%2004%20Friends%2C%202018.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 64,
+  "bpm": 91,
+  "lufs": -17.9,
+  "steady": true
+ },
+ {
+  "id": "komiku-the-girl-with-the-baseball-bat-04-car-chasing-pew-pew",
+  "title": "Komiku - THE GIRL WITH THE BASEBALL BAT - 04 Car chasing pew pew",
+  "artist": "Komiku",
+  "album": "the girl with the baseball bat",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-the-girl-with-the-baseball-bat",
+  "url": "https://archive.org/download/Komiku-the-girl-with-the-baseball-bat/Komiku-TheGirlWithTheBaseballBat-04CarChasingPewPew.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 124,
+  "bpm": 140,
+  "lufs": -9.6,
+  "steady": true
+ },
+ {
+  "id": "love-her",
+  "title": "Love Her",
+  "artist": "Loyalty Freak Music",
+  "album": "MELODIES WITH A BEAT",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicMELODIESWITHABEAT2018030251947223",
+  "url": "https://archive.org/download/LoyaltyFreakMusicMELODIESWITHABEAT2018030251947223/Loyalty_Freak_Music_-_04_-_Love_Her.mp3",
+  "moods": [
+   "warm",
+   "groovy",
+   "chill"
+  ],
+  "len": 145,
+  "bpm": 120,
+  "lufs": -17.9,
+  "steady": true
+ },
+ {
+  "id": "love-music",
+  "title": "Love music!",
+  "artist": "Komiku",
+  "album": "Komiku Animal Summer Music Camp",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-animal-summer-music-camp",
+  "url": "https://archive.org/download/komiku-animal-summer-music-camp/Komiku%20-%20Animal%20Summer%20Music%20Camp%20-%2030%20Love%20music%20%21.mp3",
+  "moods": [
+   "warm",
+   "fun"
+  ],
+  "len": 66,
+  "bpm": 148,
+  "lufs": -15.2,
+  "steady": true
+ },
+ {
+  "id": "rupture",
+  "title": "Rupture",
+  "artist": "Komiku",
+  "album": "Tale On The Late",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-TaleOnTheLate",
+  "url": "https://archive.org/download/Komiku-TaleOnTheLate/Komiku%20-%20Tale%20on%20the%20Late%20-%2008%20Rupture.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 107,
+  "bpm": 120,
+  "lufs": -12.4,
+  "steady": true
+ },
+ {
+  "id": "street-of-love",
+  "title": "Street of love",
+  "artist": "Loyalty Freak Music",
+  "album": "POSITIVE ATTITUDE !",
+  "license": "CC0",
+  "page": "https://archive.org/details/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839",
+  "url": "https://archive.org/download/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839/Loyalty_Freak_Music_-_06_-_Street_of_love.mp3",
+  "moods": [
+   "warm",
+   "fun",
+   "upbeat"
+  ],
+  "len": 165,
+  "bpm": 120,
+  "lufs": -11.6,
+  "steady": true
+ },
+ {
+  "id": "tale-on-the-late-main-theme",
+  "title": "Tale on the Late (Main Theme)",
+  "artist": "Komiku",
+  "album": "Tale On The Late",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-TaleOnTheLate",
+  "url": "https://archive.org/download/Komiku-TaleOnTheLate/Komiku%20-%20Tale%20on%20the%20Late%20-%2001%20Tale%20on%20the%20Late%20%28Main%20Theme%29.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 76,
+  "bpm": 140,
+  "lufs": -11.4,
+  "steady": true
+ },
+ {
+  "id": "tender-lover-poupi",
+  "title": "Tender Lover Poupi",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku_-_23_-_Tender_Lover_Poupi.mp3",
+  "moods": [
+   "warm",
+   "fun",
+   "adventure"
+  ],
+  "len": 64,
+  "bpm": 120,
+  "lufs": -15.8,
+  "steady": true
+ },
+ {
+  "id": "the-space-is-deep",
+  "title": "The space is deep",
+  "artist": "Komiku",
+  "album": "Little Cat In The Big Wide Space",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep",
+  "url": "https://archive.org/download/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep/Komiku%20-%20Little%20Cat%20in%20the%20Big%20Wide%20Space%20-%2003%20The%20space%20is%20deep.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 230,
+  "bpm": 133,
+  "lufs": -18.8,
+  "steady": true
+ },
+ {
+  "id": "the-space-is-home",
+  "title": "The space is home",
+  "artist": "Komiku",
+  "album": "Little Cat In The Big Wide Space",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep",
+  "url": "https://archive.org/download/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep/Komiku%20-%20Little%20Cat%20in%20the%20Big%20Wide%20Space%20-%2005%20The%20space%20is%20home.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 154,
+  "bpm": 167,
+  "lufs": -19.3,
+  "steady": true
+ },
+ {
+  "id": "the-space-is-mysterious",
+  "title": "The space is mysterious",
+  "artist": "Komiku",
+  "album": "Little Cat In The Big Wide Space",
+  "license": "CC0",
+  "page": "https://archive.org/details/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep",
+  "url": "https://archive.org/download/komiku-little-cat-in-the-big-wide-space-03-the-space-is-deep/Komiku%20-%20Little%20Cat%20in%20the%20Big%20Wide%20Space%20-%2002%20The%20space%20is%20mysterious.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 173,
+  "bpm": 99,
+  "lufs": -19.5,
+  "steady": true
+ },
+ {
+  "id": "together-we-are-stronger",
+  "title": "Together we are stronger",
+  "artist": "Komiku",
+  "album": "Poupi's incredible adventures !",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-Poupis_incredible_adventures",
+  "url": "https://archive.org/download/Komiku-Poupis_incredible_adventures/Komiku-PoupisIncredibleAdventures-59TogetherWeAreStronger.mp3",
+  "moods": [
+   "warm",
+   "fun",
+   "adventure"
+  ],
+  "len": 192,
+  "bpm": 91,
+  "lufs": -17.8,
+  "steady": true
+ },
+ {
+  "id": "we-have-to-dance-together",
+  "title": "We have to dance TOGETHER",
+  "artist": "Komiku",
+  "album": "Helice Awesome Dance Adventure !!",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-HeliceAwesomeDanceAdventure",
+  "url": "https://archive.org/download/Komiku-HeliceAwesomeDanceAdventure/Komiku%20-%20Helice%20Awesome%20Dance%20Adventure%20%21%21%20-%2041%20We%20have%20to%20dance%20TOGETHER.mp3",
+  "moods": [
+   "warm",
+   "upbeat",
+   "fun"
+  ],
+  "len": 138,
+  "bpm": 152,
+  "lufs": -13.2,
+  "steady": true
+ },
+ {
+  "id": "welcome-to-the-machine",
+  "title": "Welcome to the machine",
+  "artist": "Komiku",
+  "album": "Tale On The Late",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-TaleOnTheLate",
+  "url": "https://archive.org/download/Komiku-TaleOnTheLate/Komiku%20-%20Tale%20on%20the%20Late%20-%2007%20Welcome%20to%20the%20machine.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 76,
+  "bpm": 167,
+  "lufs": -13.3,
+  "steady": true
+ },
+ {
+  "id": "you-can-t-beat-the-machine",
+  "title": "You can't beat the machine",
+  "artist": "Komiku",
+  "album": "Tale On The Late",
+  "license": "CC0",
+  "page": "https://archive.org/details/Komiku-TaleOnTheLate",
+  "url": "https://archive.org/download/Komiku-TaleOnTheLate/Komiku%20-%20Tale%20on%20the%20Late%20-%2015%20You%20can%27t%20beat%20the%20machine.mp3",
+  "moods": [
+   "warm"
+  ],
+  "len": 208,
+  "bpm": 152,
+  "lufs": -12.1,
+  "steady": true
+ }
+]

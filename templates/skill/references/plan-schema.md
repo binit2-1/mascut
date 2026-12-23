@@ -36,6 +36,9 @@ headlines and posts. Draw the idea instead, or ask the person for a file of thei
     { "type": "nametag", "text": "KEN THOMPSON", "at": 0.2 },
     { "type": "sticker", "text": "1971", "style": "pixel", "x": 82, "y": 18, "at": 0.6 }
   ],
+  "sounds": [                     // optional, few: see audio.md
+    { "at": 2.4, "asset": "sfx-buzzer", "gain": 0.35, "dur": 0.6, "hush": 0 }
+  ],
   "commentary": false,            // true when the narration talks over a third-party clip
   "notes": "free text"
 }
@@ -132,6 +135,9 @@ brings the grid back there. On a light background the words on it turn dark by t
 
 - `captions.words` is an optional array of `{text, start, end}` entries in video seconds. It overrides
   automatic caption words in preview and export. Omit it to use aligned narration captions.
+- `sounds` of a beat are sound effects: `at` in seconds from the start of the beat, an audio `asset`, `gain` 0 to 1 (0.35 when left
+  out), `dur` to cut it short, `hush` for how long the music stops from there (also without an asset). Add them with
+  `mascut sound add`, which copies the file into the project and finds the time of a word.
 - `audio.narrationGain` and `audio.musicGain` are optional linear gains from
   0 (mute) to 1. Omit them to use the default mix.
 

@@ -169,10 +169,10 @@ func ResolveAssets(pr *project.Project, pl *plan.Plan) error {
 }
 
 // Validate runs the validator with default rules.
-func Validate(pl *plan.Plan, final, allowUnverified bool) []validate.Issue {
+func Validate(pr *project.Project, pl *plan.Plan, final, allowUnverified bool) []validate.Issue {
 	r := validate.Defaults()
 	r.Final, r.AllowUnverified = final, allowUnverified
-	return validate.Check(pl, r)
+	return append(validate.Check(pl, r), SoundIssues(pr, pl)...)
 }
 
 // Render builds and renders to renders/<name>.mp4 and writes credits.

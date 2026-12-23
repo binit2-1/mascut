@@ -10,6 +10,10 @@ export function AddFound(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['AddFound'](arg1, arg2, arg3, arg4);
 }
 
+export function AddSound(arg1, arg2, arg3) {
+  return window['go']['main']['App']['AddSound'](arg1, arg2, arg3);
+}
+
 export function AgentAccounts() {
   return window['go']['main']['App']['AgentAccounts']();
 }
@@ -102,12 +106,20 @@ export function ExportVideo(arg1, arg2) {
   return window['go']['main']['App']['ExportVideo'](arg1, arg2);
 }
 
+export function FindAudio(arg1, arg2) {
+  return window['go']['main']['App']['FindAudio'](arg1, arg2);
+}
+
 export function FindMedia(arg1, arg2, arg3) {
   return window['go']['main']['App']['FindMedia'](arg1, arg2, arg3);
 }
 
 export function ForgetProject(arg1) {
   return window['go']['main']['App']['ForgetProject'](arg1);
+}
+
+export function ForgetSound(arg1) {
+  return window['go']['main']['App']['ForgetSound'](arg1);
 }
 
 export function Formats() {
@@ -118,12 +130,20 @@ export function GenerateVoice(arg1, arg2) {
   return window['go']['main']['App']['GenerateVoice'](arg1, arg2);
 }
 
+export function GuessAudio(arg1) {
+  return window['go']['main']['App']['GuessAudio'](arg1);
+}
+
 export function ImportMedia(arg1, arg2, arg3) {
   return window['go']['main']['App']['ImportMedia'](arg1, arg2, arg3);
 }
 
 export function ImportNarration(arg1, arg2, arg3) {
   return window['go']['main']['App']['ImportNarration'](arg1, arg2, arg3);
+}
+
+export function KeepSound(arg1, arg2, arg3) {
+  return window['go']['main']['App']['KeepSound'](arg1, arg2, arg3);
 }
 
 export function LoadEditor(arg1) {
@@ -254,6 +274,10 @@ export function SetFormat(arg1, arg2) {
   return window['go']['main']['App']['SetFormat'](arg1, arg2);
 }
 
+export function SetMusic(arg1, arg2) {
+  return window['go']['main']['App']['SetMusic'](arg1, arg2);
+}
+
 export function SetVoice(arg1) {
   return window['go']['main']['App']['SetVoice'](arg1);
 }
@@ -270,6 +294,18 @@ export function SignInAgent(arg1) {
   return window['go']['main']['App']['SignInAgent'](arg1);
 }
 
+export function Songs(arg1, arg2) {
+  return window['go']['main']['App']['Songs'](arg1, arg2);
+}
+
+export function SoundData(arg1) {
+  return window['go']['main']['App']['SoundData'](arg1);
+}
+
+export function SoundLibrary(arg1) {
+  return window['go']['main']['App']['SoundLibrary'](arg1);
+}
+
 export function StopAgent() {
   return window['go']['main']['App']['StopAgent']();
 }
@@ -280,6 +316,10 @@ export function SyncToNarration(arg1) {
 
 export function Themes() {
   return window['go']['main']['App']['Themes']();
+}
+
+export function UseAudio(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['UseAudio'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function UseBackground(arg1, arg2, arg3, arg4) {

@@ -15,14 +15,15 @@ import (
 
 // FoundItem is one search result as the page shows it.
 type FoundItem struct {
-	Ref     string `json:"ref"`
-	Title   string `json:"title"`
-	Kind    string `json:"kind"`
-	Preview string `json:"preview"`
-	Author  string `json:"author"`
-	Source  string `json:"source"`
-	License string `json:"license"`
-	Unknown bool   `json:"unknown"` // nobody checked who owns it
+	Ref     string  `json:"ref"`
+	Title   string  `json:"title"`
+	Kind    string  `json:"kind"`
+	Preview string  `json:"preview"`
+	Author  string  `json:"author"`
+	Source  string  `json:"source"`
+	License string  `json:"license"`
+	Unknown bool    `json:"unknown"`           // nobody checked who owns it
+	Seconds float64 `json:"seconds,omitempty"` // of a sound or song
 }
 
 // FoundMedia is the answer to a search.
@@ -160,6 +161,8 @@ func sourceName(id string) string {
 		return "Wikimedia"
 	case "openverse":
 		return "Openverse"
+	case "archive.org":
+		return "Internet Archive"
 	case "web":
 		return "The web"
 	}

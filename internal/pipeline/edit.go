@@ -33,6 +33,9 @@ func Edit(pr *project.Project, edits []plan.Edit) ([]plan.Ref, *plan.Plan, error
 		if err != nil {
 			return err
 		}
+		if edits, err = PlaceSounds(pr, pl, edits); err != nil {
+			return err
+		}
 		refs, err = pl.ApplyAll(edits)
 		if err != nil {
 			return err

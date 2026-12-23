@@ -41,6 +41,8 @@ Add `--dir <dir>` (default: the current folder).
 | Add a cut | `mascut edit split --at 3.3`, then `set` the new shot |
 | Remove items | `mascut edit delete b02:overlay:1` |
 | Add a sticker | `mascut edit insert overlay --at 3.2 type=sticker text="one owner" style=red` |
+| Add a sound effect after a word | `mascut sound add buzzer --word "one mouth"` (then `move`, `trim`, `set`, `delete b03:sound:0` like an overlay) |
+| Change the music | `mascut music add yippee`, `mascut music none` |
 | Add a shot (it overwrites what was there) | `mascut edit insert shot --at 5 --end 6.4 type=image asset=ferris` |
 | Change fields | `mascut edit set b01:shot:2 type=kinetic text="it fights you" transition=glitch` |
 | Remove a field | `mascut edit set b01:shot:2 zoom=null` |

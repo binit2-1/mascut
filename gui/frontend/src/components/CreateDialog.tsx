@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
 import { showCharacters, useCharacters } from "../lib/characters";
 import { startCreation } from "../lib/creation";
+import { fileName, isRecording, useFileDrop } from "../lib/drop";
 import type { Background } from "../renderer/types";
 import BackgroundPicker from "./BackgroundPicker";
 import Figure from "./Figure";
@@ -24,12 +25,15 @@ const shapes: Record<string, string> = {
 export default function CreateDialog({
   open,
   idea: asked,
+  recording,
   formats,
   onClose,
   onCreated,
 }: {
   open: boolean;
   idea: string;
+  /** A recording that was dropped on the window. */
+  recording: string;
   formats: plan.FormatSpec[];
   onClose: () => void;
   onCreated: (p: gui.ProjectInfo) => void;
@@ -45,6 +49,8 @@ export default function CreateDialog({
   const characters = useCharacters();
   const [character, setCharacter] = useState("");
   const [ownOnly, setOwnOnly] = useState(false);
+  const [sounds, setSounds] = useState(false);
+  const [music, setMusic] = useState("");
   const [approve, setApprove] = useState(() => localStorage.getItem("approve") !== "no");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
@@ -60,13 +66,19 @@ export default function CreateDialog({
         setSeconds(0);
         setFile("");
       }
+      if (recording) setFile(recording);
       d.showModal();
       Api.AgentAccounts()
         .then((a) => setAccounts(a ?? []))
         .catch(() => {});
     }
     if (!open && d.open) d.close();
-  }, [open, asked]);
+  }, [open, asked, recording]);
+  useFileDrop(open && !running, (paths) => {
+    const voice = paths.find(isRecording);
+    setError(voice ? "" : "Drop a recording here: an audio or video file with your voice.");
+    if (voice) setFile(voice);
+  });
 
   const account = accounts.find((a) => a.engine === engine);
   const pick = async () => {
@@ -84,7 +96,7 @@ export default function CreateDialog({
     const text = idea.trim();
     try {
       await startCreation(
-        file ? `Make a video from ${file.split("/").at(-1)}` : text,
+        file ? `Make a video from ${fileName(file)}` : text,
         () =>
           Api.CreateVideo({
             audio: file,
@@ -98,6 +110,8 @@ export default function CreateDialog({
             backgroundFile,
             character: characters.some((c) => c.id === character) ? character : "",
             ownOnly,
+            sounds,
+            music: ownOnly ? "" : music,
             approve,
           } as unknown as gui.NewVideo),
         onCreated,
@@ -156,8 +170,8 @@ export default function CreateDialog({
           )}
           <button type="button" className="create-file" data-chosen={!!file || undefined} onClick={pick}>
             <FileAudio size={22} weight="light" />
-            <strong>{file ? file.split("/").at(-1) : "Or use your own recording"}</strong>
-            <small>{file ? "Click to choose another" : "Any audio or video file with the voice"}</small>
+            <strong>{file ? fileName(file) : "Or use your own recording"}</strong>
+            <small>{file ? "Click to choose another" : "Choose it, or drop it here"}</small>
           </button>
           {file && (
             <div className="create-ai">
@@ -183,6 +197,33 @@ export default function CreateDialog({
               <NativeSelectOption value="own">Nothing from the internet</NativeSelectOption>
             </NativeSelect>
             {ownOnly && <small>Only text, code, diagrams, numbers and your character.</small>}
+          </div>
+          <div className="create-ai">
+            <span>Sound</span>
+            <NativeSelect
+              size="sm"
+              value={sounds ? "few" : "none"}
+              aria-label="Sound effects"
+              onChange={(e) => setSounds(e.target.value === "few")}
+            >
+              <NativeSelectOption value="none">No sound effects</NativeSelectOption>
+              <NativeSelectOption value="few">A few sound effects</NativeSelectOption>
+            </NativeSelect>
+            {!ownOnly && (
+              <NativeSelect
+                size="sm"
+                value={music}
+                aria-label="Music"
+                onChange={(e) => setMusic(e.target.value)}
+              >
+                <NativeSelectOption value="">No music</NativeSelectOption>
+                {["fun", "upbeat", "groovy", "chill", "warm", "adventure", "tense", "sad"].map((m) => (
+                  <NativeSelectOption key={m} value={m}>
+                    Quiet {m} music
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            )}
           </div>
           <fieldset className="create-shapes">
             <legend>Shape</legend>

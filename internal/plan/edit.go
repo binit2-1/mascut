@@ -45,6 +45,7 @@ type Edit struct {
 	Visual  *Visual         `json:"visual,omitempty"`
 	Overlay *Overlay        `json:"overlay,omitempty"`
 	Sound   *Sound          `json:"sound,omitempty"`
+	Word    string          `json:"word,omitempty"` // for a sound: right after these spoken words, instead of Start
 	Field   string          `json:"field,omitempty"`
 	Value   json.RawMessage `json:"value,omitempty"`
 }

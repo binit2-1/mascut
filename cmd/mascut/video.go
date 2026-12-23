@@ -106,7 +106,7 @@ func cmdMake(args []string) error {
 	if err := pipeline.Sync(pr, pl); err != nil {
 		return err
 	}
-	if err := report(pipeline.Validate(pl, *quality == "final", false)); err != nil {
+	if err := report(pipeline.Validate(pr, pl, *quality == "final", false)); err != nil {
 		return err
 	}
 	step("rendering")
@@ -183,7 +183,7 @@ func cmdPlan(args []string) error {
 		if err := pipeline.ResolveAssets(pr, pl); err != nil {
 			return err
 		}
-		return report(pipeline.Validate(pl, *final, *allow))
+		return report(pipeline.Validate(pr, pl, *final, *allow))
 	case "credits":
 		fmt.Print(validate.Credits(pl))
 	default:
@@ -206,7 +206,7 @@ func cmdBuild(args []string) error {
 	if err := pipeline.ResolveAssets(pr, pl); err != nil {
 		return err
 	}
-	if err := report(pipeline.Validate(pl, false, false)); err != nil {
+	if err := report(pipeline.Validate(pr, pl, false, false)); err != nil {
 		return err
 	}
 	if err := pipeline.Build(pr, pl, *force); err != nil {
@@ -247,7 +247,7 @@ func cmdRender(args []string) error {
 	if err := pipeline.ResolveAssets(pr, pl); err != nil {
 		return err
 	}
-	if err := report(pipeline.Validate(pl, *quality == "final", *allow)); err != nil {
+	if err := report(pipeline.Validate(pr, pl, *quality == "final", *allow)); err != nil {
 		return err
 	}
 	video, err := pipeline.Render(pr, pl, *quality, *out, *force)

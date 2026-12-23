@@ -20,9 +20,11 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EventsOn, OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { StickerPanel, TextPanel } from "../components/AddPanels";
 import AgentPanel, { rememberCreation } from "../components/AgentPanel";
+import AudioDrop from "../components/AudioDrop";
+import AudioPanel from "../components/AudioPanel";
 import BuildPanel from "../components/BuildPanel";
 import { CaptionsPanel } from "../components/CaptionsPanel";
 import Inspector from "../components/Inspector";
@@ -33,6 +35,7 @@ import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan, type project as projectModels } from "../lib/api";
 import { useCreation } from "../lib/creation";
+import { isAudio, useFileDrop } from "../lib/drop";
 import {
   copyOf,
   deletesFor,
@@ -64,7 +67,7 @@ const PANELS = [
 
 type Props = {
   onBack: () => void;
-  onCreateVideo: (idea?: string) => void;
+  onCreateVideo: (idea?: string, recording?: string) => void;
   project: gui.ProjectInfo | null;
   formats: plan.FormatSpec[];
   onChanged: () => void;
@@ -99,6 +102,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
   const [importing, setImporting] = useState(false);
   const importingRef = useRef(false);
   const [result, setResult] = useState("");
+  const [note, setNote] = useState("");
   const [showSetup, setShowSetup] = useState(false);
   const [side, setSide] = useState<Panel>(creation ? "chat" : "media");
   // When it is done the chat takes over, with the making of it as its start.
@@ -169,12 +173,22 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     },
     [dir, revision, locked, accept, setError],
   );
-  useEffect(() => {
-    OnFileDrop((_x, _y, paths) => {
-      if (paths.length) void importMedia(paths);
-    }, true);
-    return OnFileDropOff;
-  }, [importMedia]);
+
+  // Pictures and clips go into the project. A recording, song or sound could
+  // be many things: over the chat it joins the message, elsewhere we ask.
+  const [audio, setAudio] = useState<{ file: string; as?: string }[]>([]);
+  const [attached, setAttached] = useState<string[]>([]);
+  useFileDrop(!!dir, (paths, x, y) => {
+    if (locked) return;
+    const sounds = paths.filter(isAudio);
+    const rest = paths.filter((p) => !isAudio(p));
+    if (rest.length) void importMedia(rest);
+    if (!sounds.length) return;
+    if (!ed.doc) onCreateVideo("", sounds[0]);
+    else if (document.elementFromPoint(x, y)?.closest(".chat"))
+      setAttached((list) => [...new Set([...list, ...sounds])]);
+    else setAudio(sounds.map((file) => ({ file })));
+  });
 
   const { apply, applyMany, undo, redo, selection, selected } = ed;
   const duration = ed.doc?.duration ?? 0;
@@ -450,6 +464,14 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           </Button>
         </p>
       )}
+      {note && (
+        <p className="notice ok" role="status">
+          {note}{" "}
+          <Button type="button" variant="link" className="px-0" onClick={() => setNote("")}>
+            OK
+          </Button>
+        </p>
+      )}
       {empty && making && creation && (
         <div className="studio studio-build" style={{ gridTemplateColumns: `${libW}px minmax(0, 1fr)` }}>
           <div className="lib">
@@ -475,6 +497,22 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
             onChanged();
             void ed.load();
           }}
+        />
+      )}
+      {audio[0] && ed.plan && (
+        <AudioDrop
+          key={audio[0].file}
+          dir={dir}
+          file={audio[0].file}
+          as={audio[0].as}
+          plan={ed.plan}
+          time={playhead.time}
+          onUsed={(edit, note) => {
+            accept(edit);
+            setNote(note);
+            setAudio((list) => list.slice(1));
+          }}
+          onClose={() => setAudio((list) => list.slice(1))}
         />
       )}
       {ed.plan && ed.doc && !showSetup && (
@@ -531,61 +569,16 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                 />
               </TabsContent>
               <TabsContent value="audio" className="lib-panel">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="add-main"
-                  onClick={() => setShowSetup(true)}
-                >
-                  <Notepad size={16} /> Script & voice
-                </Button>
-                <div className="insp mixer">
-                  <Label htmlFor="mixer-music">
-                    Music
-                    <NativeSelect
-                      id="mixer-music"
-                      value={ed.plan.audio?.music ?? ""}
-                      onChange={(e) => void apply({ op: "mix", field: "music", value: e.target.value })}
-                    >
-                      <NativeSelectOption value="">No music</NativeSelectOption>
-                      {Object.entries(ed.plan.assets ?? {})
-                        .filter(([, a]) => a.kind === "audio")
-                        .map(([id]) => (
-                          <NativeSelectOption key={id} value={id}>
-                            {id}
-                          </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
-                  </Label>
-                  {(
-                    [
-                      ["Narration", "narrationGain", 1],
-                      ["Music", "musicGain", 0.14],
-                    ] as const
-                  ).map(([label, field, fallback]) => (
-                    <Label key={field} htmlFor={`mixer-${field}`}>
-                      {label} level (%)
-                      <Input
-                        id={`mixer-${field}`}
-                        key={ed.plan?.audio?.[field] ?? fallback}
-                        type="number"
-                        min={0}
-                        max={100}
-                        defaultValue={Math.round((ed.plan?.audio?.[field] ?? fallback) * 100)}
-                        onBlur={(e) => {
-                          const value = e.target.valueAsNumber / 100;
-                          if (
-                            Number.isFinite(value) &&
-                            value >= 0 &&
-                            value <= 1 &&
-                            value !== Math.round((ed.plan?.audio?.[field] ?? fallback) * 100) / 100
-                          )
-                            void apply({ op: "mix", field, value });
-                        }}
-                      />
-                    </Label>
-                  ))}
-                </div>
+                <AudioPanel
+                  dir={dir}
+                  plan={ed.plan}
+                  playhead={playhead}
+                  playing={playing}
+                  onEdit={(e) => void apply(e)}
+                  onSaved={accept}
+                  onSetup={() => setShowSetup(true)}
+                  onFile={(file, as) => setAudio([{ file, as }])}
+                />
               </TabsContent>
               <TabsContent value="chat" className="lib-panel agent-host" keepMounted>
                 {shownBuild ? (
@@ -602,6 +595,8 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                     onSaved={accept}
                     onSeek={seek}
                     onCreateVideo={onCreateVideo}
+                    files={attached}
+                    onFiles={setAttached}
                   />
                 )}
               </TabsContent>

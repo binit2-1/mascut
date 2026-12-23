@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -29,6 +30,7 @@ type AgentRequest struct {
 	Only     bool        `json:"only"`  // change nothing but what is selected
 	Frame    bool        `json:"frame"` // show it the picture at the playhead
 	History  []AgentTurn `json:"history"`
+	Files    []string    `json:"files,omitempty"` // audio the person attached to the message
 }
 
 // AgentProposal is what the AI wants to change. Nothing is changed before
@@ -40,6 +42,8 @@ type AgentProposal struct {
 	Media    []*draft.Need         `json:"media,omitempty"` // new pictures; found before it is shown
 	Cost     string                `json:"cost,omitempty"`  // of reading, for a paid voice
 	Found    map[string]plan.Asset `json:"found,omitempty"`
+	Voice    *OwnVoice             `json:"voice,omitempty"`   // use an attached recording as the voice
+	VoiceOf  string                `json:"voiceOf,omitempty"` // that recording; set by Mascut
 	Revision string                `json:"revision"`
 }
 
@@ -170,6 +174,20 @@ func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, 
 	if err := sayable(p, q, r); err != nil {
 		return err
 	}
+	r.VoiceOf = ""
+	if r.Voice != nil {
+		if r.Voice.File < 1 || r.Voice.File > len(q.Files) {
+			return fmt.Errorf("voice needs the number of an attached file")
+		}
+		if len(r.Edits)+len(r.Say) > 0 {
+			return fmt.Errorf("a new recording moves everything, so it must be the only change. Leave edits and say empty and tell the person to ask for the rest afterwards")
+		}
+		if l := r.Voice.Line; l != "" && !slices.ContainsFunc(p.Beats, func(b plan.Beat) bool { return b.ID == l }) {
+			return fmt.Errorf("there is no sentence %q", l)
+		}
+		r.VoiceOf = q.Files[r.Voice.File-1]
+		return nil
+	}
 	if err := s.find(ctx, pr, p, q.Engine, r, found, on); err != nil {
 		return err
 	}
@@ -181,6 +199,17 @@ func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, 
 		return err
 	}
 	keepFound(after, r)
+	if r.Edits, err = attached(pr.Dir, after, q.Files, r.Edits); err != nil {
+		return err
+	}
+	if r.Edits, err = pipeline.PlaceSounds(pr, after, r.Edits); err != nil {
+		return err
+	}
+	for id, a := range after.Assets { // sounds and songs that are new
+		if _, known := p.Assets[id]; !known {
+			r.Found[id] = a
+		}
+	}
 	if _, err := after.ApplyAll(r.Edits); err != nil {
 		return fmt.Errorf("the proposed batch could not be applied: %w", err)
 	}
@@ -188,6 +217,9 @@ func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, 
 		if err := p.Within(after, q.Selected); err != nil {
 			return outside{err}
 		}
+	}
+	if before, now := pipeline.SoundIssues(pr, p), pipeline.SoundIssues(pr, after); len(now) > len(before) && !loudWish.MatchString(q.Text) {
+		return fmt.Errorf("the sound effects do not fit: %s", now[len(now)-1].Msg)
 	}
 	if p.Duration() > 0 {
 		if _, _, err := pipeline.PreviewBundle(pr, after); err != nil {
@@ -197,6 +229,9 @@ func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, 
 	on(agent.Event{Kind: "step", Text: "Checked that the changes fit the video"})
 	return nil
 }
+
+// loudWish is a person who wants more sound than is usual.
+var loudWish = regexp.MustCompile(`(?i)\b(more|lots|many|every|all|louder|loud|spam|chaos)\b`)
 
 // sayable checks the sentences to be read again and adds up their cost.
 func sayable(p *plan.Plan, q AgentRequest, r *AgentProposal) error {
@@ -316,6 +351,10 @@ func (s *Service) ApplyProposal(ctx context.Context, dir string, r AgentProposal
 	if planRevision(raw) != r.Revision {
 		return EditResult{}, errChanged
 	}
+	if r.Voice != nil {
+		used, err := s.UseAudio(ctx, dir, r.VoiceOf, "voice", 0, "natural", r.Voice.Line)
+		return used.Edit, err
+	}
 	keepFound(p, &r)
 	refs, err := p.ApplyAll(r.Edits)
 	if err != nil {
@@ -407,21 +446,20 @@ Supported examples:
 {"op":"move","ref":{"beat":"b01","kind":"overlay","index":0},"start":2}
 {"op":"trim","ref":{"beat":"b01","kind":"shot","index":1},"start":2,"end":3}
 {"op":"background","value":{"color":"#000000"}} (the whole video's background: a colour, or {"asset":"id","dim":0.3}; null is the usual grid. For one shot, set its "backdrop" field to the same kind of value)
-{"op":"mix","field":"musicGain","value":0.1} (loudness of the music, 0 to 1, usually 0.14; "narrationGain" is the voice; "music" is the id of an audio file from the list below, or "" for none)
+{"op":"mix","field":"musicGain","value":0.1} (loudness of the music, 0 to 1, usually about 0.07; "narrationGain" is the voice; "music" is the id of an audio file from the list below, or "" for none)
 {"op":"mark","t":1,"value":"Review this shot"}
 "set" keeps the fields you do not name; set a field to null to remove it. A different picture usually needs no old "trim", "zoomAt" or "mark".
 Every change must fit the style above, also when the request is vague ("make it better"): then find what breaks the style and fix that.
 Use media from the list below by its id, or ask for new media. Mascut looks for new media on the web itself; you do not need to.
 %s
-Mascut cannot find or make music. For other music, tell them to import a file under Media.
-%s
+%s%s
 %sPlayhead: %.3fs (an attached image is the frame at that time). Selected items: %s. ("music" is the background music, "beat" is a whole sentence.)
 Media in the project: %s
 Earlier chat (oldest first): %s
 User request: %s
 Project plan%s:
 %s
-`, skill.Guide(dir, "shots", "collage", "plan-schema"), help, say, scope, q.At, refs, strings.Join(media, ", "), chat, q.Text,
+`, skill.Guide(dir, "shots", "collage", "plan-schema"), help, soundHelp(p, q), say, scope, q.At, refs, strings.Join(media, ", "), chat, q.Text,
 		map[bool]string{true: ", only the sentences around the selection"}[q.Only], data), nil
 }
 

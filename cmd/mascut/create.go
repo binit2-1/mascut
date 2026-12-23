@@ -18,7 +18,7 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--own-media] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--own-media] [--sounds] [--music fun|song.mp3] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // keyboard reads the lines typed by the person at the terminal, or is nil when
@@ -124,6 +124,8 @@ func cmdCreate(args []string) error {
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
 	words := fs.String("script", "", "a text file with your finished script; Mascut reads it aloud as it is")
 	own := fs.Bool("own-media", false, "nothing from the internet: no memes, GIFs, photos, logos or clips, only text, code, diagrams and your character")
+	sounds := fs.Bool("sounds", false, "add a few sound effects at the strongest jokes and reveals")
+	music := fs.String("music", "", "quiet background music: a mood (fun, upbeat, groovy, chill, warm, adventure, tense, sad) or an audio file")
 	planOnly := fs.Bool("plan-only", false, "stop when the plan of shots is ready: read storyboard.md, then --resume to make it")
 	change := fs.String("change", "", "with --resume: change the plan first, in plain words, and stop again")
 	var sources []string
@@ -188,7 +190,7 @@ func cmdCreate(args []string) error {
 		}
 		*figure = c.ID
 	}
-	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, OwnOnly: *own, Sources: sources,
+	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, OwnOnly: *own, Sounds: *sounds, Music: *music, Sources: sources,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":

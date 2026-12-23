@@ -1249,8 +1249,8 @@ textarea:not([data-slot]) {
   outline: 2px solid var(--accent2);
   outline-offset: -2px;
 }
-.file-drop-target,
-.file-drop-target * {
+.shell,
+.np-dialog {
   --wails-drop-target: drop;
 }
 .bin-search {

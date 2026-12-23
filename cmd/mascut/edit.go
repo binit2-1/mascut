@@ -37,10 +37,12 @@ Get them from ` + "`mascut timeline`" + `. Times are seconds from the start of t
   trim   <ref> [--start T] [--end T]  change where an item starts or ends
   split  --at T                       cut the shot under T in two
   delete <ref> [ref ...]              remove items (a beat's only shot stays)
-  insert shot|overlay --at T [--end T] key=value ...
+  insert shot|overlay|sound --at T [--end T] key=value ...
                                       add an item, e.g.
                                       insert overlay --at 3.2 type=sticker text="one owner" style=red
                                       insert shot --at 5 --end 6.4 type=image asset=ferris
+                                      insert sound --word "panic" asset=sfx:buzzer gain=0.3
+                                      insert sound --at 12 hush=1.5    (only a pause in the music)
   set    <ref> key=value ...          change fields; values are JSON when they parse
                                       (y=20, highlight=[2,3], muted=false), text otherwise;
                                       key=null removes the field
@@ -60,6 +62,7 @@ func cmdEdit(args []string) error {
 	at := fs.Float64("at", -1, "time in seconds")
 	start := fs.Float64("start", -1, "new start (trim)")
 	end := fs.Float64("end", -1, "new end (trim, insert)")
+	word := fs.String("word", "", "insert sound: right after these spoken words")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -154,17 +157,19 @@ func cmdEdit(args []string) error {
 		}
 	case "insert":
 		if len(rest) == 0 {
-			return errors.New("insert needs shot or overlay")
+			return errors.New("insert needs shot, overlay or sound")
 		}
-		t, err := need(*at, "at")
-		if err != nil {
-			return err
+		t := *at
+		if rest[0] != "sound" || *word == "" {
+			if t, err = need(*at, "at"); err != nil {
+				return err
+			}
 		}
 		obj, err := keyValues(rest[1:])
 		if err != nil {
 			return err
 		}
-		e := plan.Edit{Op: "insert", Start: t, End: max(*end, 0)}
+		e := plan.Edit{Op: "insert", Start: max(t, 0), End: max(*end, 0), Word: *word}
 		raw, _ := json.Marshal(obj)
 		switch rest[0] {
 		case "shot":
@@ -173,8 +178,11 @@ func cmdEdit(args []string) error {
 		case "overlay":
 			e.Overlay = &plan.Overlay{}
 			err = strictJSON(raw, e.Overlay)
+		case "sound":
+			e.Sound = &plan.Sound{}
+			err = strictJSON(raw, e.Sound)
 		default:
-			return errors.New("insert needs shot or overlay")
+			return errors.New("insert needs shot, overlay or sound")
 		}
 		if err != nil {
 			return fmt.Errorf("insert %s: %w", rest[0], err)
@@ -263,7 +271,7 @@ func cmdEdit(args []string) error {
 	if !printed {
 		fmt.Println("ok")
 	}
-	issues := validate.Check(pl, validate.Defaults())
+	issues := append(validate.Check(pl, validate.Defaults()), pipeline.SoundIssues(pr, pl)...)
 	others := 0
 	for _, i := range issues {
 		if touched[i.Beat] || i.Beat == "" || i.Level == validate.Error {

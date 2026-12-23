@@ -25,10 +25,11 @@ type Result struct {
 	Title       string
 	Kind        string // image | gif | video
 	DownloadURL string
-	Size        int64  // bytes, when the provider says
-	Clear       bool   // moving picture with a transparent background
-	ThumbURL    string // a smaller copy for choosing between results
-	PreviewURL  string // for showing it in a list; ThumbURL is what drafts judge
+	Size        int64   // bytes, when the provider says
+	Clear       bool    // moving picture with a transparent background
+	Seconds     float64 // length of audio, when the provider says
+	ThumbURL    string  // a smaller copy for choosing between results
+	PreviewURL  string  // for showing it in a list; ThumbURL is what drafts judge
 	PageURL     string
 	Author      string
 	License     string
@@ -164,6 +165,9 @@ func (o ovImage) result() Result {
 }
 
 func openverseSearch(c *client, q, kind string, n int) ([]Result, error) {
+	if kind == "sound" || kind == "music" {
+		return openverseAudio(c, q, kind, n)
+	}
 	var r struct{ Results []ovImage }
 	// Only licenses that allow commercial use and modification (videos are edits).
 	err := c.getJSON("/v1/images/", url.Values{"q": {q}, "page_size": {fmt.Sprint(n)},
@@ -176,6 +180,11 @@ func openverseSearch(c *client, q, kind string, n int) ([]Result, error) {
 }
 
 func openverseGet(c *client, id string) (Result, error) {
+	if of, ok := strings.CutPrefix(id, "audio/"); ok {
+		var o ovAudio
+		err := c.getJSON("/v1/audio/"+url.PathEscape(of)+"/", nil, nil, &o)
+		return o.audio(), err
+	}
 	var o ovImage
 	err := c.getJSON("/v1/images/"+url.PathEscape(id)+"/", nil, nil, &o)
 	return o.result(), err
@@ -188,11 +197,12 @@ type wmResponse struct {
 		Pages map[string]struct {
 			Title     string
 			ImageInfo []struct {
-				URL            string `json:"url"`
-				ThumbURL       string `json:"thumburl"`
-				DescriptionURL string `json:"descriptionurl"`
-				Mime           string `json:"mime"`
-				Size           int64  `json:"size"`
+				URL            string  `json:"url"`
+				ThumbURL       string  `json:"thumburl"`
+				DescriptionURL string  `json:"descriptionurl"`
+				Mime           string  `json:"mime"`
+				Size           int64   `json:"size"`
+				Duration       float64 `json:"duration"`
 				ExtMetadata    map[string]struct {
 					Value string `json:"value"`
 				} `json:"extmetadata"`
@@ -214,8 +224,9 @@ func (w wmResponse) results() ([]Result, error) {
 			continue
 		}
 		ii := p.ImageInfo[0]
-		if !strings.HasPrefix(ii.Mime, "image/") && !strings.HasPrefix(ii.Mime, "video/") {
-			continue // PDFs, audio, office files: not usable as visuals
+		sound := strings.HasPrefix(ii.Mime, "audio/") || ii.Mime == "application/ogg"
+		if !strings.HasPrefix(ii.Mime, "image/") && !strings.HasPrefix(ii.Mime, "video/") && !sound {
+			continue // PDFs and office files
 		}
 		kind, thumb := "image", ""
 		if ii.ThumbURL != "" && ii.Mime != "image/gif" && strings.HasPrefix(ii.Mime, "image/") {
@@ -226,8 +237,10 @@ func (w wmResponse) results() ([]Result, error) {
 			kind = "gif"
 		case strings.HasPrefix(ii.Mime, "video/"):
 			kind = "video"
+		case sound:
+			kind, ii.ThumbURL = "audio", ii.URL // to listen to
 		}
-		out = append(out, Result{Provider: "wikimedia", Size: ii.Size, ID: p.Title, Title: strings.TrimPrefix(p.Title, "File:"),
+		out = append(out, Result{Provider: "wikimedia", Seconds: ii.Duration, Size: ii.Size, ID: p.Title, Title: strings.TrimPrefix(p.Title, "File:"),
 			Kind: kind, DownloadURL: ii.URL, ThumbURL: thumb, PreviewURL: ii.ThumbURL, PageURL: ii.DescriptionURL,
 			Author:  strings.TrimSpace(tags.ReplaceAllString(ii.ExtMetadata["Artist"].Value, "")),
 			License: ii.ExtMetadata["LicenseShortName"].Value})
@@ -248,8 +261,13 @@ func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
 	v.Set("gsrsearch", q)
 	v.Set("gsrnamespace", "6")
 	v.Set("gsrlimit", fmt.Sprint(n))
-	if kind == "video" {
+	switch kind {
+	case "video":
 		v.Set("gsrsearch", q+" filetype:video")
+	case "sound":
+		v.Set("gsrsearch", q+" filetype:audio -intitle:LL -intitle:\"en us\"")
+	case "music":
+		v.Set("gsrsearch", q+" music filetype:audio")
 	}
 	if until := busyUntil.Load(); until != nil && time.Now().Before(*until) {
 		return nil, &Busy{"the search of Wikimedia Commons", *until}
@@ -264,7 +282,9 @@ func wikimediaSearch(c *client, q, kind string, n int) ([]Result, error) {
 		busyUntil.Store(&t)
 		return nil, &Busy{"the search of Wikimedia Commons", t}
 	}
-	return r.results()
+	rs, err := r.results()
+	heard := kind == "sound" || kind == "music"
+	return slices.DeleteFunc(rs, func(r Result) bool { return (r.Kind == "audio") != heard }), err
 }
 
 // busyUntil is when Wikimedia's search is worth another try.
@@ -345,7 +365,7 @@ func wikimediaGet(c *client, id string) (Result, error) {
 	if err != nil || len(res) == 0 {
 		return Result{}, fmt.Errorf("wikimedia: %q not found (%v)", id, err)
 	}
-	if res[0].ThumbURL != "" {
+	if res[0].ThumbURL != "" && res[0].Kind != "audio" {
 		res[0].DownloadURL = res[0].ThumbURL
 	}
 	return res[0], nil

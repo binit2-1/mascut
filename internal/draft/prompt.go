@@ -45,7 +45,7 @@ const boardRules = `Rules for the first draft. A program checks them and rejects
 - "at" of every overlay is the start of the word it belongs to, copied from the word list. Never earlier than the word.
 - The words that matter are on screen, big: names, numbers, the punchline. Two to four words, never the whole sentence.
 - Stickers: 1 to 4 words, funny or a hard fact from the narration, never a repeat of the sentence and never on top of words a GIF or card already has. Keep them off faces, off other pieces, and inside x 12-88, y 10-85. Name tags sit bottom left, so keep that corner free.
-- No sound effects. No captions. Never use Fireship's name, logo or title card. Nothing sexual or degrading about a real person, even if the narration jokes about it: illustrate another part of the sentence.`
+- Leave out sounds and music: they are added at the end. No captions. Never use Fireship's name, logo or title card. Nothing sexual or degrading about a real person, even if the narration jokes about it: illustrate another part of the sentence.`
 
 // words lists a beat's words with their time inside the beat.
 func wordTimes(beats []plan.Beat, words []transcript.Word) string {

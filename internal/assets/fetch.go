@@ -257,6 +257,8 @@ func extFromURL(raw, kind string) string {
 		return ".mp4"
 	case "gif":
 		return ".gif"
+	case "audio":
+		return ".mp3"
 	}
 	return ".jpg"
 }

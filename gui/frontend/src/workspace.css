@@ -1723,3 +1723,170 @@
   background: #2f7d6b;
   color: #fff;
 }
+
+/* ---- Audio: sound effects, music and dropped files ------------------------ */
+.shell.wails-drop-target-active,
+.np-dialog.wails-drop-target-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
+.audio-panel {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.audio-panel .mixer {
+  display: grid;
+  grid-template-columns: 1fr 72px 64px;
+  gap: 8px;
+  padding: 0;
+}
+.audio-panel .mixer label {
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+.audio-panel h4 {
+  margin: 6px 0 2px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.audio-list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.audio-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 4px;
+  border-radius: 8px;
+}
+.audio-list li:hover,
+.audio-list li[data-used] {
+  background: var(--surface);
+}
+.audio-list li[data-used] strong {
+  color: var(--accent);
+}
+.audio-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.audio-name strong,
+.audio-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audio-name strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.audio-name small,
+.audio-uses small,
+.audio-drop-more small {
+  color: var(--fg-muted);
+  font-size: 11.5px;
+}
+.audio-play,
+.audio-add,
+.audio-more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.audio-play {
+  background: var(--surface);
+  color: var(--fg);
+}
+.audio-list li:hover .audio-play {
+  background: var(--bg-elevated);
+}
+.audio-add:hover:not(:disabled),
+.audio-more:hover {
+  color: var(--accent);
+}
+.audio-moods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.audio-moods button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.audio-moods button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.audio-drop[open] {
+  width: min(520px, calc(100vw - 48px));
+}
+.audio-drop-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+.audio-drop-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.audio-uses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.audio-uses button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 14px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.audio-uses button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.audio-uses svg {
+  color: var(--accent);
+}
+.audio-drop-more {
+  display: grid;
+  gap: 8px;
+}
+.chat-file {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  opacity: 0.8;
+}

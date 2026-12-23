@@ -12,6 +12,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  FileAudio,
+  FilmSlate,
   FrameCorners,
   NotePencil,
   Paperclip,
@@ -29,6 +31,7 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { Api, type agent, errorText } from "../lib/api";
 import type { Creation } from "../lib/creation";
 import { describeEdit, describeSelection } from "../lib/describe";
+import { fileName } from "../lib/drop";
 import type { PPlan, Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import { addStep, ChainOfThought, type Step } from "./ChainOfThought";
@@ -42,7 +45,10 @@ type Props = {
   revision: string;
   onSaved: (res: gui.EditResult) => void;
   onSeek: (time: number) => void;
-  onCreateVideo: (idea?: string) => void;
+  onCreateVideo: (idea?: string, recording?: string) => void;
+  /** Audio attached to the next message. */
+  files: string[];
+  onFiles: (files: string[]) => void;
 };
 
 type Message = {
@@ -57,6 +63,7 @@ type Message = {
   proposal?: gui.AgentProposal;
   changes?: { text: string; at?: number }[];
   applied?: boolean;
+  files?: string[];
 };
 
 const ideas = [
@@ -105,8 +112,15 @@ const useChat = () => {
 };
 
 function UserMessage() {
+  const id = useAuiState((s) => s.message.id);
+  const files = useChat().messages.find((m) => m.id === id)?.files ?? [];
   return (
     <MessagePrimitive.Root className="chat-user">
+      {files.map((f) => (
+        <span key={f} className="chat-file">
+          <FileAudio size={14} /> {fileName(f)}
+        </span>
+      ))}
       <MessagePrimitive.Parts />
     </MessagePrimitive.Root>
   );
@@ -167,11 +181,13 @@ function AssistantMessage() {
             <p className="chat-applied">The video changed since. Ask again to get a fresh suggestion.</p>
           ) : (
             <Button type="button" size="sm" disabled={applying} onClick={() => apply(m)}>
-              {applying && m.proposal?.say?.length
-                ? "Reading it aloud…"
-                : m.changes.length === 1
-                  ? "Apply change"
-                  : `Apply ${m.changes.length} changes`}
+              {applying && m.proposal?.voice
+                ? "Listening to it…"
+                : applying && m.proposal?.say?.length
+                  ? "Reading it aloud…"
+                  : m.changes.length === 1
+                    ? "Apply change"
+                    : `Apply ${m.changes.length} changes`}
             </Button>
           )}
         </div>
@@ -190,6 +206,8 @@ export default function AgentPanel({
   onSaved,
   onSeek,
   onCreateVideo,
+  files,
+  onFiles,
 }: Props) {
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [attachFrame, setAttachFrame] = useState(false);
@@ -248,11 +266,14 @@ export default function AgentPanel({
           id: crypto.randomUUID(),
           role: "assistant",
           text: recording
-            ? "Choose the recording and I'll make the whole first draft as a new project."
+            ? files.length
+              ? "I'll make the whole first draft from it, as a new project. Check the shape, then press Create video."
+              : "Choose the recording and I'll make the whole first draft as a new project."
             : "I'll make that as a new project. Check the length and shape, then press Create video.",
         },
       ]);
-      onCreateVideo(recording ? "" : text);
+      onCreateVideo(recording ? "" : text, recording ? files[0] : "");
+      if (recording) onFiles([]);
       return;
     }
     active.current = true;
@@ -261,7 +282,7 @@ export default function AgentPanel({
     const startedAt = Date.now();
     setMessages((list) => [
       ...list,
-      { id: crypto.randomUUID(), role: "user", text },
+      { id: crypto.randomUUID(), role: "user", text, files },
       { id, role: "assistant", text: "", running: true, steps: [], startedAt },
     ]);
     setBusy(true);
@@ -286,14 +307,27 @@ export default function AgentPanel({
           only: about.length > 0,
           frame: attachFrame,
           history,
+          files,
         }),
       );
       const edits = proposal.edits ?? [];
       const say = proposal.say ?? [];
+      const voice = proposal.voice;
+      const useful = edits.length > 0 || say.length > 0 || !!voice;
+      // A question back is about the same files, so they stay attached.
+      if (useful) onFiles([]);
       finish({
-        text: proposal.summary || (edits.length ? "Here is what I would change." : "Nothing to change."),
-        proposal: edits.length || say.length ? proposal : undefined,
+        text: proposal.summary || (useful ? "Here is what I would change." : "Nothing to change."),
+        proposal: useful ? proposal : undefined,
         changes: [
+          ...(voice
+            ? [
+                {
+                  text: `Use ${fileName(proposal.voiceOf ?? "")} as the voice${voice.line ? " of this sentence" : ""}`,
+                  at: p?.beats.find((b) => b.id === voice.line)?.start,
+                },
+              ]
+            : []),
           ...say.map((s) => ({
             text: `Say: “${s.text}”`,
             at: p?.beats.find((b) => b.id === s.beat)?.start,
@@ -403,10 +437,31 @@ export default function AgentPanel({
                 </Button>
               </p>
             )}
+            {files.map((f) => (
+              <p key={f} className="chat-context">
+                <FileAudio size={14} />
+                <span>{fileName(f)}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove ${fileName(f)}`}
+                  onClick={() => onFiles(files.filter((x) => x !== f))}
+                >
+                  <X size={12} />
+                </Button>
+              </p>
+            ))}
             <ComposerPrimitive.Input
               rows={1}
               maxRows={8}
-              placeholder={about.length ? "What should change here?" : "Ask for a change…"}
+              placeholder={
+                files.length
+                  ? "What is it for? Your voice, music, a sound…"
+                  : about.length
+                    ? "What should change here?"
+                    : "Ask for a change…"
+              }
               aria-label="Message to the AI"
             />
             <div className="chat-tools">
@@ -438,6 +493,21 @@ export default function AgentPanel({
                 aria-label="Create a new video"
                 title="Create a new video"
                 onClick={() => onCreateVideo()}
+              >
+                <FilmSlate />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={busy}
+                aria-label="Attach audio"
+                title="Attach a recording, a song or a sound. You can also drop it here."
+                onClick={() =>
+                  void Api.PickAudio()
+                    .then((f) => f && !files.includes(f) && onFiles([...files, f]))
+                    .catch(() => {})
+                }
               >
                 <Paperclip />
               </Button>

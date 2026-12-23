@@ -6,6 +6,7 @@ import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { useCreation } from "./lib/creation";
+import { isRecording, useFileDrop } from "./lib/drop";
 import { applyTheme } from "./lib/theme";
 import EditorView from "./views/EditorView";
 import ProjectsView from "./views/ProjectsView";
@@ -87,15 +88,28 @@ export default function App() {
   }, [making, news]);
 
   const [idea, setIdea] = useState("");
-  const create = useCallback((text = "") => {
+  const [recording, setRecording] = useState("");
+  const create = useCallback((text = "", file = "") => {
+    setError("");
     setIdea(text);
+    setRecording(file);
     setCreating(true);
   }, []);
+  // A recording dropped on the start screen becomes a new video.
+  useFileDrop(tab === "projects" && !creating, (paths) => {
+    const voice = paths.find(isRecording);
+    if (voice) create("", voice);
+    else
+      setError(
+        "Drop a recording of your voice here to make a video from it. Pictures go into an open project.",
+      );
+  });
   const dialog = (
     <>
       <CreateDialog
         open={creating}
         idea={idea}
+        recording={recording}
         formats={formats}
         onClose={() => setCreating(false)}
         onCreated={(p) => {

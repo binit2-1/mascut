@@ -7,12 +7,15 @@ import {theme} from '../models';
 import {character} from '../models';
 import {project} from '../models';
 import {voice} from '../models';
+import {sound} from '../models';
 import {draft} from '../models';
 import {transcript} from '../models';
 
 export function AddCharacter(arg1:string,arg2:string,arg3:string,arg4:string,arg5:number):Promise<gui.EditResult>;
 
 export function AddFound(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<gui.EditResult>;
+
+export function AddSound(arg1:string,arg2:string,arg3:number):Promise<gui.EditResult>;
 
 export function AgentAccounts():Promise<Array<agent.Account>>;
 
@@ -60,17 +63,25 @@ export function Export(arg1:string):Promise<string>;
 
 export function ExportVideo(arg1:string,arg2:string):Promise<string>;
 
+export function FindAudio(arg1:string,arg2:string):Promise<gui.FoundMedia>;
+
 export function FindMedia(arg1:string,arg2:string,arg3:string):Promise<gui.FoundMedia>;
 
 export function ForgetProject(arg1:string):Promise<void>;
+
+export function ForgetSound(arg1:string):Promise<void>;
 
 export function Formats():Promise<Array<plan.FormatSpec>>;
 
 export function GenerateVoice(arg1:string,arg2:voice.Choice):Promise<void>;
 
+export function GuessAudio(arg1:string):Promise<gui.AudioGuess>;
+
 export function ImportMedia(arg1:string,arg2:string,arg3:Array<string>):Promise<gui.EditResult>;
 
 export function ImportNarration(arg1:string,arg2:string,arg3:string):Promise<string>;
+
+export function KeepSound(arg1:string,arg2:string,arg3:string):Promise<sound.Entry>;
 
 export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 
@@ -136,6 +147,8 @@ export function SetCaptionStyle(arg1:string,arg2:string):Promise<void>;
 
 export function SetFormat(arg1:string,arg2:string):Promise<void>;
 
+export function SetMusic(arg1:string,arg2:string):Promise<gui.EditResult>;
+
 export function SetVoice(arg1:voice.Choice):Promise<void>;
 
 export function Settings():Promise<gui.Settings>;
@@ -144,11 +157,19 @@ export function Setup(arg1:string):Promise<gui.Setup>;
 
 export function SignInAgent(arg1:string):Promise<Array<agent.Account>>;
 
+export function Songs(arg1:string,arg2:string):Promise<gui.SongList>;
+
+export function SoundData(arg1:string):Promise<string>;
+
+export function SoundLibrary(arg1:string):Promise<Array<gui.SoundGroup>>;
+
 export function StopAgent():Promise<void>;
 
 export function SyncToNarration(arg1:string):Promise<void>;
 
 export function Themes():Promise<Array<gui.ThemeInfo>>;
+
+export function UseAudio(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string,arg6:string):Promise<gui.UsedAudio>;
 
 export function UseBackground(arg1:string,arg2:string,arg3:string,arg4:plan.Ref):Promise<gui.EditResult>;
 

@@ -52,6 +52,8 @@ type Options struct {
 	Background     plan.Background
 	BackgroundFile string
 	Character      string   // id of a saved character that tells the story; empty: none
+	Sounds         bool     // a few sound effects at the strongest moments
+	Music          string   // a mood ("fun") or an audio file; empty: none
 	OwnOnly        bool     // nothing from the internet: no memes, photos, logos or clips
 	Resume         bool     // carry on with a draft that was stopped in Dir
 	Looks          int      // how often to look at the finished frames and improve them
@@ -87,6 +89,8 @@ type board struct {
 
 	Approved bool     `json:"approved,omitempty"` // the person agreed to the shots
 	Wishes   []string `json:"wishes,omitempty"`
+	Sounds   bool     `json:"sounds,omitempty"`
+	Music    string   `json:"music,omitempty"`
 }
 
 type job struct {
@@ -238,7 +242,7 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			return nil, fmt.Errorf("the storyboard failed: %w", err)
 		}
 		d.strip(b)
-		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats}
+		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats, Sounds: o.Sounds, Music: o.Music}
 		d.merge(b)
 		if err := d.approve(ctx, times); err != nil {
 			return nil, err
@@ -310,6 +314,7 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 	if err := d.writeReferences(); err != nil {
 		return nil, err
 	}
+	d.finish(ctx)
 	pace := validate.PaceOf(d.pl)
 	if len(issues) == 0 {
 		d.step("Passed the style check: %d shots, a change every %.1fs", pace.Shots, pace.Change)
@@ -462,7 +467,8 @@ func (d *job) load() bool {
 }
 
 func (d *job) keep() {
-	data, err := json.MarshalIndent(board{d.board.Title, d.board.Names, d.board.Beats, d.needs, d.sources, d.board.Approved, d.board.Wishes}, "", " ")
+	data, err := json.MarshalIndent(board{Title: d.board.Title, Names: d.board.Names, Beats: d.board.Beats, Media: d.needs, Sources: d.sources,
+		Approved: d.board.Approved, Wishes: d.board.Wishes, Sounds: d.board.Sounds, Music: d.board.Music}, "", " ")
 	if err == nil {
 		err = os.WriteFile(d.boardPath(), data, 0o644)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/skill"
+	"github.com/wrenlyte/mascut/internal/sound"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
 	"github.com/wrenlyte/mascut/internal/voice"
@@ -403,6 +404,26 @@ func (a *App) FindMedia(query, kind, source string) (gui.FoundMedia, error) {
 func (a *App) AddFound(dir, ref string, at float64, over bool) (gui.EditResult, error) {
 	return a.svc.AddFound(dir, ref, at, over)
 }
+
+// Sound effects, music and dropped audio files.
+func (a *App) SoundLibrary(query string) []gui.SoundGroup { return a.svc.SoundLibrary(query) }
+func (a *App) SoundData(id string) (string, error)        { return a.svc.SoundData(id) }
+func (a *App) AddSound(dir, what string, at float64) (gui.EditResult, error) {
+	return a.svc.AddSound(dir, what, at)
+}
+func (a *App) SetMusic(dir, what string) (gui.EditResult, error) { return a.svc.SetMusic(dir, what) }
+func (a *App) Songs(dir, query string) gui.SongList              { return a.svc.Songs(dir, query) }
+func (a *App) FindAudio(query, kind string) (gui.FoundMedia, error) {
+	return a.svc.FindAudio(query, kind)
+}
+func (a *App) GuessAudio(file string) (gui.AudioGuess, error) { return a.svc.GuessAudio(file) }
+func (a *App) UseAudio(dir, file, as string, at float64, clean, line string) (gui.UsedAudio, error) {
+	return a.svc.UseAudio(a.ctx, dir, file, as, at, clean, line)
+}
+func (a *App) KeepSound(file, name, use string) (sound.Entry, error) {
+	return a.svc.KeepSound(file, name, use)
+}
+func (a *App) ForgetSound(id string) error { return a.svc.ForgetSound(id) }
 
 // OpenKeyPage and OpenFoundPage open only addresses the Go side knows.
 func (a *App) OpenKeyPage(id string) {

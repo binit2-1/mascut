@@ -75,7 +75,7 @@ function ProjectMedia({ plan, playhead, onEdit, onImport, onMusic, importing, th
     if (edit) onEdit(edit);
   };
   return (
-    <section className="bin file-drop-target" aria-label="Project media">
+    <section className="bin" aria-label="Project media">
       <Button type="button" className="add-main" disabled={importing} onClick={onImport}>
         <Plus size={16} weight="bold" /> {importing ? "Importing…" : "Import media"}
       </Button>

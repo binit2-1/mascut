@@ -486,6 +486,10 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 		characterAgent(bin)
 	}
 
+	if mode == "audio" { // not into the person's own library
+		check(os.Setenv("MASCUT_LIBRARY", filepath.Join(work, "library")))
+	}
+
 	svc := gui.New()
 	_, err = svc.OpenProject(dir)
 	check(err)
@@ -546,6 +550,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	}
 	if mode == "character" {
 		characters(u, dir)
+		u.finish()
+		return
+	}
+	if mode == "audio" {
+		hearing(u, dir, work, srv.URL)
 		u.finish()
 		return
 	}

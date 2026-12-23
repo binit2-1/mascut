@@ -36,9 +36,10 @@ type Plan struct {
 	OwnOnly bool `json:"ownOnly,omitempty"`
 }
 
-// Outside reports whether the file came from the internet.
+// Outside reports whether the file came from the internet. The sound effects
+// of Mascut's own library did not.
 func (a Asset) Outside() bool {
-	return a.Kind != "character" && a.Source != "own" && a.Source != "local-file"
+	return a.Kind != "character" && a.Source != "own" && a.Source != "local-file" && a.Source != "mascut"
 }
 
 // Marker is a note at a time in the video ("make this punchier"). Markers

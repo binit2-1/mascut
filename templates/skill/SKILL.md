@@ -28,6 +28,8 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
    - `--own-media`: nothing from the internet: no memes, GIFs, photos, logos or clips, only text, code, diagrams, numbers and
      the character. For "no memes", "raw video", "no external media". Mascut also understands these words inside `--idea` and
      `--change`. If they only dislike memes but want real photos, do not use it: write that into the idea.
+   - `--sounds`: a few sound effects at the strongest jokes and reveals. `--music fun` (or chill, upbeat, groovy, warm, adventure, tense, sad,
+     or an audio file): quiet music under the voice. Leave both out unless the human wants them (`audio.md`).
    - `--format vertical` for Shorts and Reels. `--lang hi` for Hindi. `--source URL` for a page it must be built on.
    - `--with codex` when you are Codex, so that the planning runs on the same account.
 3. **Plan first:** add `--plan-only`. It takes 2 to 5 minutes and stops before anything is downloaded. Read `<dir>/storyboard.md` next to the
@@ -135,7 +137,8 @@ A project with its own talking character (an asset of kind `character`)? Read `c
 - `references/plan-schema.md`: every field of plan.json.
 - `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.
 - `references/motion.md`: zooms, transitions, pops, and custom GSAP scenes.
-- `references/audio.md`: voice, music bed, loudness.
+- `references/audio.md`: voice, music that any video may use, sound effects, loudness.
+- `references/sound-study.md`: the measurements behind the sound rules: how many, how loud, and when.
 - `references/formats.md`: sizes, safe zones, captions per format.
 - `references/lessons.md`: the human's approved corrections (these win).
 - `examples/`: complete plans for a 16:9 video and a 9:16 short.

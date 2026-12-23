@@ -1,0 +1,503 @@
+[
+  {
+    "id": "boing",
+    "name": "Spring boing",
+    "use": "joke",
+    "words": [
+      "jump",
+      "bounce",
+      "spring",
+      "silly",
+      "cartoon"
+    ],
+    "len": 0.93,
+    "author": "rubberduck",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/100-cc0-sfx"
+  },
+  {
+    "id": "boing-long",
+    "name": "Long wobbling boing",
+    "use": "joke",
+    "words": [
+      "jump",
+      "bounce",
+      "spring",
+      "silly",
+      "cartoon"
+    ],
+    "len": 3.29,
+    "author": "Aeva",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/boing"
+  },
+  {
+    "id": "rubber-chicken",
+    "name": "Rubber chicken",
+    "use": "joke",
+    "words": [
+      "squeak",
+      "toy",
+      "silly",
+      "squeeze"
+    ],
+    "len": 0.675,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "honk",
+    "name": "Bicycle horn",
+    "use": "joke",
+    "words": [
+      "clown",
+      "honk",
+      "horn",
+      "circus"
+    ],
+    "len": 0.692,
+    "author": "AntumDeluge",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/bicycle-horn"
+  },
+  {
+    "id": "crickets",
+    "name": "Crickets, nobody laughs",
+    "use": "joke",
+    "words": [
+      "silence",
+      "awkward",
+      "quiet",
+      "nobody",
+      "empty"
+    ],
+    "len": 2.6,
+    "author": "Wolfgang_",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/crickets-ambient-noise-loopable"
+  },
+  {
+    "id": "burp",
+    "name": "Burp",
+    "use": "joke",
+    "words": [
+      "gross",
+      "eat",
+      "full"
+    ],
+    "len": 3.175,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "meow",
+    "name": "Cat meow",
+    "use": "joke",
+    "words": [
+      "cat",
+      "kitten",
+      "animal",
+      "cute"
+    ],
+    "len": 0.698,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "splat",
+    "name": "Splat",
+    "use": "joke",
+    "words": [
+      "squash",
+      "tomato",
+      "throw"
+    ],
+    "len": 0.305,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "sad-trombone",
+    "name": "Sad trombone",
+    "use": "fail",
+    "words": [
+      "wah",
+      "lose",
+      "loser",
+      "disappointed",
+      "pathetic",
+      "wahwah"
+    ],
+    "len": 3.475,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "buzzer",
+    "name": "Wrong-answer buzzer",
+    "use": "fail",
+    "words": [
+      "wrong",
+      "error",
+      "no",
+      "cross",
+      "false",
+      "quiz"
+    ],
+    "len": 1.556,
+    "author": "David Pride",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Buzzer.wav"
+  },
+  {
+    "id": "sting",
+    "name": "Mystery sting",
+    "use": "surprise",
+    "words": [
+      "suspense",
+      "dramatic",
+      "secret",
+      "dark",
+      "twist"
+    ],
+    "len": 5.11,
+    "author": "railkill",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/mystery-sting"
+  },
+  {
+    "id": "boom",
+    "name": "Deep boom",
+    "use": "surprise",
+    "words": [
+      "impact",
+      "heavy",
+      "dramatic",
+      "worse",
+      "hit"
+    ],
+    "len": 1.835,
+    "author": "Cokabear",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/muffled-distant-explosion"
+  },
+  {
+    "id": "thunder",
+    "name": "Thunder",
+    "use": "surprise",
+    "words": [
+      "storm",
+      "rain",
+      "dark",
+      "bad"
+    ],
+    "len": 4.2,
+    "author": "rubberduck",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/100-cc0-sfx-2"
+  },
+  {
+    "id": "choir",
+    "name": "Angels sing",
+    "use": "reveal",
+    "words": [
+      "heaven",
+      "holy",
+      "perfect",
+      "beautiful",
+      "answer"
+    ],
+    "len": 4.79,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "sparkle",
+    "name": "Sparkle",
+    "use": "reveal",
+    "words": [
+      "magic",
+      "shine",
+      "glitter",
+      "new",
+      "clean",
+      "favourite",
+      "stars"
+    ],
+    "len": 1.89,
+    "author": "MedicineStorm",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications"
+  },
+  {
+    "id": "chimes",
+    "name": "Falling chimes",
+    "use": "reveal",
+    "words": [
+      "dream",
+      "magic",
+      "soft"
+    ],
+    "len": 2.84,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "new-day",
+    "name": "A new day",
+    "use": "reveal",
+    "words": [
+      "morning",
+      "start",
+      "fresh"
+    ],
+    "len": 2.1,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "coin",
+    "name": "Coin",
+    "use": "good",
+    "words": [
+      "money",
+      "point",
+      "score",
+      "cheap"
+    ],
+    "len": 0.267,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "chime",
+    "name": "Two-note chime",
+    "use": "good",
+    "words": [
+      "correct",
+      "yes",
+      "check",
+      "right",
+      "done",
+      "works"
+    ],
+    "len": 0.53,
+    "author": "Kenney",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/interface-sounds"
+  },
+  {
+    "id": "chime-low",
+    "name": "Two-note chime, lower",
+    "use": "good",
+    "words": [
+      "correct",
+      "yes",
+      "check",
+      "right",
+      "done"
+    ],
+    "len": 0.29,
+    "author": "Kenney",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/interface-sounds"
+  },
+  {
+    "id": "ding",
+    "name": "Bell",
+    "use": "good",
+    "words": [
+      "correct",
+      "bell",
+      "ready",
+      "idea",
+      "notification"
+    ],
+    "len": 1.255,
+    "author": "PWL",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/bell-dingschimes"
+  },
+  {
+    "id": "applause",
+    "name": "Applause",
+    "use": "good",
+    "words": [
+      "clap",
+      "bravo",
+      "crowd",
+      "audience",
+      "cheer"
+    ],
+    "len": 3.5,
+    "author": "eXpl0it3r",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/applause-in-a-large-hall-or-church"
+  },
+  {
+    "id": "pop",
+    "name": "Pop",
+    "use": "point",
+    "words": [
+      "appear",
+      "bubble",
+      "label",
+      "small"
+    ],
+    "len": 0.21,
+    "author": "wubitog",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/3-pop-sounds"
+  },
+  {
+    "id": "bloop",
+    "name": "Bloop",
+    "use": "point",
+    "words": [
+      "appear",
+      "bubble",
+      "drop",
+      "water"
+    ],
+    "len": 0.255,
+    "author": "EZduzziteh",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/silly-sound-effects"
+  },
+  {
+    "id": "tick",
+    "name": "Dry click",
+    "use": "point",
+    "words": [
+      "list",
+      "item",
+      "line",
+      "click",
+      "label"
+    ],
+    "len": 0.215,
+    "author": "Kenney",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/interface-sounds"
+  },
+  {
+    "id": "open",
+    "name": "Window opens",
+    "use": "point",
+    "words": [
+      "popup",
+      "card",
+      "chapter",
+      "title",
+      "dialog",
+      "app"
+    ],
+    "len": 0.38,
+    "author": "Kenney",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/interface-sounds"
+  },
+  {
+    "id": "thump",
+    "name": "Thump",
+    "use": "point",
+    "words": [
+      "land",
+      "falls",
+      "drop",
+      "lands",
+      "heavy",
+      "hit",
+      "wall"
+    ],
+    "len": 0.125,
+    "author": "rubberduck",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+    "id": "key",
+    "name": "One key press",
+    "use": "typing",
+    "words": [
+      "keyboard",
+      "press",
+      "enter",
+      "button"
+    ],
+    "len": 0.21,
+    "author": "unicaegames",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes"
+  },
+  {
+    "id": "typing",
+    "name": "Typing on a keyboard",
+    "use": "typing",
+    "words": [
+      "keyboard",
+      "code",
+      "write",
+      "chat",
+      "hacker"
+    ],
+    "len": 2.4,
+    "author": "unicaegames",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes"
+  },
+  {
+    "id": "mouse",
+    "name": "Mouse click",
+    "use": "typing",
+    "words": [
+      "click",
+      "button",
+      "link",
+      "press"
+    ],
+    "len": 0.059,
+    "author": "Kenney",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks"
+  },
+  {
+    "id": "camera",
+    "name": "Camera shutter",
+    "use": "typing",
+    "words": [
+      "photo",
+      "picture",
+      "screenshot",
+      "snap"
+    ],
+    "len": 0.44,
+    "author": "Tiny Speck",
+    "license": "CC0",
+    "source": "https://archive.org/details/glitch-mmo-sfx-tiny-speck"
+  },
+  {
+    "id": "camera-2",
+    "name": "Old camera",
+    "use": "typing",
+    "words": [
+      "photo",
+      "picture",
+      "screenshot",
+      "snap"
+    ],
+    "len": 0.77,
+    "author": "themightyglider",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/camera"
+  }
+]

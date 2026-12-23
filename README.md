@@ -78,6 +78,9 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list`. Voices you cloned at Sarvam are listed first |
 | `mascut create ... --own-media` | Nothing from the internet: no memes, photos, logos or clips. Writing "no memes" in the idea does the same |
 | `mascut voice [dir] --from recording.mp4` | Your own voice: cleans echo, noise and a boxy sound (`--clean natural\|strong\|off`), then moves every picture and face with its word. `--line b08` replaces only one sentence |
+| `mascut sound list\|search\|add` | Sound effects: 32 in the library (all CC0), your own files (`keep`), or free ones online (`--web`). `mascut sound add buzzer --word "one mouth"` puts one right after a spoken word. `mascut validate` warns when there are too many, too loud, or two at once |
+| `mascut music search\|add` | Over 100 songs by mood that any video may use, set about 30 dB under the voice; or your own file |
+| `mascut create ... --sounds --music fun` | A first draft with a few sound effects and quiet music |
 | `mascut audio <in> -o <out>` | Clean narration: -14 LUFS, de-esser, compressor, `--denoise`, `--tighten 0.6` |
 | `mascut transcribe [dir]` | Word timings with local whisper.cpp |
 | `mascut plan init\|sync\|freeze\|validate\|credits` | Work with plan.json |
@@ -100,9 +103,11 @@ make gui                       # → gui/build/bin/mascut-gui
 
 Open a project or create one through **Projects**. In **Editor**, use **Script & voice** to draft the
 narration, choose the voice that reads it, and align the beats. Import local media in **Media**, or use **Find online**
-to search photos, GIFs, stickers and videos and add one at the playhead. Use **Inspector** for the selected element, **Audio** for track gain and background music,
+to search photos, GIFs, stickers and videos and add one at the playhead. Use **Inspector** for the selected element, **Audio** for levels, sound effects and music by mood,
 and **Captions** for style, word corrections, and timing. The export controls offer Draft and Final MP4 quality and let you
-cancel an in-progress render. In **Agent**, choose your installed Codex or Claude Code CLI, then
+cancel an in-progress render. Drop files anywhere: pictures and clips go into **Media**; for an audio file Mascut asks whether it is your voice, music or a
+sound effect. On the start screen a dropped recording starts a new video, and over the AI chat it joins your message
+("play this when I say panic"). In **AI**, choose your installed Codex or Claude Code CLI, then
 request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal
 before applying it as one undoable edit.
 
@@ -110,6 +115,10 @@ Select a title, kinetic text, code shot, or text overlay and use **Inspector →
 **Add font** imports and immediately applies a TTF, OTF, WOFF, or WOFF2 file. Imported fonts are
 available from the same dropdown throughout the project. Use **Captions → Font family** to change
 the caption font. Mascut copies imported files into the project's `fonts/` folder for preview and export.
+
+## Versions
+
+[RELEASING.md](RELEASING.md) says when which number changes and what is checked before a release.
 
 ## Development
 

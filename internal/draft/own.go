@@ -59,7 +59,7 @@ const ownRules = `Rules for the first draft. A program checks them and rejects t
 - "at" of every overlay is the start of the word it belongs to, copied from the word list. Never earlier than the word.
 - The words that matter are on screen, big: names, numbers, the punchline. Two to four words, never the whole sentence.
 - Keep overlays apart from each other and inside x 12-88, y 10-85.
-- No sound effects. No captions. Nothing sexual or degrading about a real person.`
+- Leave out sounds and music: they are added at the end. No captions. Nothing sexual or degrading about a real person.`
 
 func (o Options) rules() string {
 	if o.OwnOnly {
