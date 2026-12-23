@@ -2,9 +2,13 @@ export namespace agent {
 	
 	export class Account {
 	    engine: string;
+	    name: string;
 	    installed: boolean;
 	    signedIn: boolean;
+	    canSignIn: boolean;
 	    plan: string;
+	    note: string;
+	    models: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Account(source);
@@ -13,9 +17,47 @@ export namespace agent {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.engine = source["engine"];
+	        this.name = source["name"];
 	        this.installed = source["installed"];
 	        this.signedIn = source["signedIn"];
+	        this.canSignIn = source["canSignIn"];
 	        this.plan = source["plan"];
+	        this.note = source["note"];
+	        this.models = source["models"];
+	    }
+	}
+	export class Choice {
+	    main?: string;
+	    quick?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Choice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.main = source["main"];
+	        this.quick = source["quick"];
+	    }
+	}
+	export class ModelInfo {
+	    id: string;
+	    name: string;
+	    pictures: boolean;
+	    free: boolean;
+	    efforts?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ModelInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.pictures = source["pictures"];
+	        this.free = source["free"];
+	        this.efforts = source["efforts"];
 	    }
 	}
 
@@ -113,6 +155,24 @@ export namespace draft {
 
 export namespace gui {
 	
+	export class AgentChoice {
+	    main?: string;
+	    quick?: string;
+	    nowMain: string;
+	    nowQuick: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentChoice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.main = source["main"];
+	        this.quick = source["quick"];
+	        this.nowMain = source["nowMain"];
+	        this.nowQuick = source["nowQuick"];
+	    }
+	}
 	export class OwnVoice {
 	    file: number;
 	    line?: string;

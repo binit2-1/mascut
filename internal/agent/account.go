@@ -2,10 +2,10 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/proc"
@@ -15,44 +15,50 @@ import (
 // no sign-in of its own: it uses the one the agent already has.
 type Account struct {
 	Engine    string `json:"engine"`
+	Name      string `json:"name"`
 	Installed bool   `json:"installed"`
 	SignedIn  bool   `json:"signedIn"`
-	Plan      string `json:"plan"` // for example "pro"; empty if not told
+	CanSignIn bool   `json:"canSignIn"` // Mascut can open its sign-in page
+	Plan      string `json:"plan"`      // for example "pro"; empty if not told
+	Note      string `json:"note"`
+	Models    bool   `json:"models"` // it can list its models
 }
 
-// Accounts checks Claude and Codex. Email addresses are never read out.
+// Accounts checks every agent. Email addresses are never read out.
 func Accounts(ctx context.Context) []Account {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	claude := Account{Engine: "claude", Installed: installed("claude")}
-	if claude.Installed {
-		out, _ := proc.CommandContext(ctx, "claude", "auth", "status").Output()
-		var s struct {
-			LoggedIn bool   `json:"loggedIn"`
-			Plan     string `json:"subscriptionType"`
+	all := Engines()
+	out := make([]Account, len(all))
+	var wg sync.WaitGroup
+	for i, e := range all {
+		out[i] = Account{Engine: e.ID, Name: e.Name, Installed: installed(e.Program), CanSignIn: len(e.Login) > 0, Note: e.Note, Models: e.models != nil}
+		if !out[i].Installed {
+			continue
 		}
-		if json.Unmarshal(out, &s) == nil {
-			claude.SignedIn, claude.Plan = s.LoggedIn, s.Plan
+		if e.signed == nil {
+			out[i].SignedIn = true // nobody can tell
+			continue
 		}
+		wg.Go(func() { out[i].SignedIn, out[i].Plan = e.signed(ctx) })
 	}
-	codex := Account{Engine: "codex", Installed: installed("codex")}
-	if codex.Installed {
-		out, err := proc.CommandContext(ctx, "codex", "login", "status").CombinedOutput()
-		codex.SignedIn = err == nil && strings.Contains(string(out), "Logged in")
-	}
-	return []Account{claude, codex}
+	wg.Wait()
+	return out
 }
 
 // SignIn opens the agent's own sign-in page in the browser and waits for it.
 func SignIn(ctx context.Context, engine string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	args := map[string][]string{"claude": {"claude", "auth", "login"}, "codex": {"codex", "login"}}[engine]
-	if args == nil {
-		return fmt.Errorf("choose Claude or Codex")
+	e, err := find(engine)
+	if err != nil {
+		return err
 	}
-	if err := proc.CommandContext(ctx, args[0], args[1:]...).Run(); err != nil {
-		return fmt.Errorf("sign-in did not finish. You can also run `%s` in a terminal", strings.Join(args, " "))
+	if len(e.Login) == 0 {
+		return fmt.Errorf("sign in to %s in a terminal", e.Name)
+	}
+	if err := proc.CommandContext(ctx, e.Login[0], e.Login[1:]...).Run(); err != nil {
+		return fmt.Errorf("sign-in did not finish. You can also run `%s` in a terminal", strings.Join(e.Login, " "))
 	}
 	return nil
 }

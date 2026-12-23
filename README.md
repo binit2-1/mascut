@@ -1,12 +1,12 @@
 # Mascut
 
-A terminal-first toolkit that lets a coding agent (Claude Code or Codex) make Fireship-style explainer videos:
+A terminal-first toolkit that lets a coding agent (Claude Code, Codex, Antigravity, OpenCode or another) make Fireship-style explainer videos:
 voiceover-first beats, word-timed captions, keyword/emoji/code/media scenes, licensed media with provenance, and
 a skill pack that learns from your corrections. Mascut Studio previews and renders the same animated scenes. Export uses Chrome and FFmpeg. Transcription uses local whisper.cpp. [HyperFrames](https://github.com/heygen-com/hyperframes) (pinned 0.10.57) is also available as a legacy renderer.
 
 ## Install
 
-**[Step by step for Windows, Ubuntu and Arch](INSTALL.md)**, including how to connect Claude or Codex. In short:
+**[Step by step for Windows, Ubuntu and Arch](INSTALL.md)**, including how to connect your AI. In short:
 
 - **Windows 10/11:** open `Mascut-<version>-windows-setup.exe`. It is not signed yet: **More info**, **Run anyway**.
 - **Ubuntu 22.04+:** `sudo apt install ./mascut_<version>_amd64.deb`, and Google Chrome.
@@ -58,10 +58,10 @@ mascut golden .
 In the editor, right-click a picture, clip, sticker, sentence or the music and choose **Ask AI**: only that part changes.
 Under **Characters** on the home screen, upload a drawing of your own character and look at its moods; then choose it under **Told by** when you create a video, or add it by hand from **Stickers**.
 
-With an agent, from any folder: run `make install` once. It puts `mascut` in `~/.local/bin` and the skill where Claude Code and
-Codex look for it (`mascut skill install --global`). Then ask for "a 30-second video about Go channels, told by Milo".
+With an agent, from any folder: run `make install` once. It puts `mascut` in `~/.local/bin` and the skill where Claude Code,
+Codex and other agents look for it (`mascut skill install --global`). Then ask for "a 30-second video about Go channels, told by Milo".
 
-Or open the `videos` folder in Claude Code or Codex and ask for a video ("make a 30-second short about
+Or open the `videos` folder in your agent and ask for a video ("make a 30-second short about
 Go channels"). CLAUDE.md / AGENTS.md point it at `.claude/skills/mascut-video/SKILL.md`, which walks it through
 script → narration → plan → assets → validate → freeze → render.
 
@@ -69,7 +69,8 @@ script → narration → plan → assets → validate → freeze → render.
 
 | Command | What it does |
 |---|---|
-| `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude` or `codex`, `--resume <dir>`) |
+| `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude`, `codex`, `antigravity` or `opencode`, `--resume <dir>`) |
+| `mascut agents` | Which AI agents are here and signed in; `models <agent>` and `use <agent> --main M --quick M` choose their models |
 | `mascut create --idea "..." <dir>` | The same from a line of text. It is built on pages Mascut has opened (news articles, official documentation, repositories, papers), listed in `sources.md`; it asks for a link when it finds none (`--source URL` gives one up front). `--background` sets what is behind everything: `black`, `#rrggbb`, or a picture or video file. It stops twice for your approval, at the script and at the plan of shots, before anything is spent or downloaded (`--yes` skips that; `--plan-only` stops at the plan, and `--resume <dir> --change "..."` changes it). `--character NAME` has a saved character tell it |
 | `mascut character new <drawing.svg>` | Your own character: the AI gives one drawing seventeen moods (explaining, idea, worried, proud, crying, …) and its mouth follows the sounds of the voice ([Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync), fetched once). A PNG works too, with less movement (`--redraw` turns it into an SVG first). Also `list`, `sample`, `redo <name> <mood> "arms higher"`, `remove` |
 | `mascut character build <folder>` | A character that acts with its face: several poses without a face, plus one face with separate brows, lids, irises and mouths, all SVG. It raises one brow, squints, looks at the thing beside it, and every mood gets its own pose and look. Change a file and build again; no AI needed. `mascut character use <name> <project>` adds a character to a project |
@@ -110,7 +111,7 @@ to search photos, GIFs, stickers and videos and add one at the playhead. Use **I
 and **Captions** for style, word corrections, and timing. The export controls offer Draft and Final MP4 quality and let you
 cancel an in-progress render. Drop files anywhere: pictures and clips go into **Media**; for an audio file Mascut asks whether it is your voice, music or a
 sound effect. On the start screen a dropped recording starts a new video, and over the AI chat it joins your message
-("play this when I say panic"). In **AI**, choose your installed Codex or Claude Code CLI, then
+("play this when I say panic"). In **AI**, choose one of the agents on your computer, then
 request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal
 before applying it as one undoable edit.
 

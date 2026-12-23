@@ -1,6 +1,7 @@
 import { ArrowLeft, FilmSlate } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { AgentSettings } from "./components/Agents";
 import Characters from "./components/Characters";
 import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
@@ -186,6 +187,7 @@ export default function App() {
           <>
             <Connections />
             <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
+            <AgentSettings />
             <UpdateSwitch />
           </>
         )}

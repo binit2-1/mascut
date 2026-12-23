@@ -105,6 +105,10 @@ func (s *Service) Propose(ctx context.Context, dir string, q AgentRequest, on fu
 		on(agent.Event{Kind: "step", Text: "Did not show it the frame, because one of your private files is in it"})
 		q.Frame = false
 	}
+	if q.Frame && !agent.Sees(q.Engine, "") {
+		on(agent.Event{Kind: "step", Text: agent.Name(q.Engine) + " cannot look at pictures with this model, so it goes without the frame"})
+		q.Frame = false
+	}
 	if q.Frame {
 		work, err := os.MkdirTemp("", "mascut-frame-")
 		if err != nil {
@@ -474,6 +478,26 @@ Project plan%s:
 %s
 `, skill.Guide(dir, "shots", "collage", "plan-schema"), help, soundHelp(p, q), say, scope, q.At, refs, strings.Join(there, ", "), mineHelp(mine, q), chat, q.Text,
 		map[bool]string{true: ", only the sentences around the selection"}[q.Only], data), nil
+}
+
+// AgentChoice is what the person chose for an agent, and what is used now.
+type AgentChoice struct {
+	agent.Choice
+	NowMain  string `json:"nowMain"`
+	NowQuick string `json:"nowQuick"`
+}
+
+// AgentChoice says which models of an agent are used.
+func (s *Service) AgentChoice(engine string) AgentChoice {
+	return AgentChoice{agent.Chosen(engine), agent.Model(engine, ""), agent.Model(engine, agent.Fast)}
+}
+
+// ChooseModels sets the models of an agent. Empty: Mascut's own choice.
+func (s *Service) ChooseModels(engine string, c agent.Choice) error { return agent.Choose(engine, c) }
+
+// AgentModels lists the models an agent offers, if it can tell.
+func (s *Service) AgentModels(ctx context.Context, engine string) ([]agent.ModelInfo, error) {
+	return agent.Models(ctx, engine)
 }
 
 // AgentAccounts says which agents on this computer are signed in.

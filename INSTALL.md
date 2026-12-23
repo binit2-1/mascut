@@ -54,30 +54,49 @@ To use the command, open a **new** terminal and type `mascut version`.
 
 **Remove it:** `sudo pacman -R mascut`
 
-## Connect Claude or Codex
+## Connect your AI
 
-Mascut uses the Claude Code or Codex on your computer, with the plan you already have. It needs no key, and never sees your password.
+Mascut uses an AI agent on your computer, with the account you already have. It needs no key, and never sees your password.
 You need one of them for everything the AI writes: scripts, shot plans, changes in the chat. Editing by hand and exporting work without.
 
 1. Install one:
 
-   | | Windows (PowerShell) | Ubuntu, Arch |
-   |---|---|---|
-   | Claude Code | `irm https://claude.ai/install.ps1 \| iex` | `curl -fsSL https://claude.ai/install.sh \| bash` |
-   | Codex (needs [Node.js](https://nodejs.org)) | `npm install -g @openai/codex` | `npm install -g @openai/codex` |
+   | | Windows (PowerShell) | Ubuntu, Arch | Sign in |
+   |---|---|---|---|
+   | Claude Code | `irm https://claude.ai/install.ps1 \| iex` | `curl -fsSL https://claude.ai/install.sh \| bash` | `claude auth login` |
+   | Codex (needs [Node.js](https://nodejs.org)) | `npm install -g @openai/codex` | `npm install -g @openai/codex` | `codex login` |
+   | Antigravity (Google) | `irm https://antigravity.google/cli/install.ps1 \| iex` | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` | `agy` |
+   | OpenCode (has free models) | `npm install -g opencode-ai` | `curl -fsSL https://opencode.ai/install \| bash` | not needed for free models |
 
-2. Restart Mascut.
+2. Restart Mascut. **Preferences → AI agents** shows what it found, and `mascut agents` says the same in a terminal.
    - **Already signed in** there? Then it is connected, with nothing else to do.
-   - **Not signed in?** Open a project, go to the **AI** tab and click **Sign in**. Your browser opens. Or type `claude auth login` or `codex login` in a terminal.
-3. Choose Claude or Codex where it says **Made with** when you create a video.
+   - **Not signed in?** Click **Sign in** there or in the **AI** tab of a project, or type the command from the table.
+3. Choose it where it says **Made with** when you create a video.
 
-**The other way round**, so that you can ask Claude Code or Codex in a terminal to "make a video about …", run this once:
+**Which model?** Mascut picks a strong one for planning and a small one for quick checks. Change that in Preferences, or with
+`mascut agents models antigravity` and `mascut agents use antigravity --main MODEL --quick MODEL`. A model that cannot look at
+pictures still makes videos, but it chooses them by their titles and cannot check the finished frames.
+
+**OpenCode's free models** have a daily limit, change often, and some makers may use what you send to improve them. Mascut never
+picks a model that costs money by itself.
+
+**Another agent?** Describe it in a small file `~/.config/mascut/agents/<name>.json` (on Windows `%AppData%\mascut\agents`):
+
+```json
+{"name": "My Agent", "command": ["myagent", "run"], "prompt": "stdin", "model": ["--model"], "image": ["--image"], "answer": "result.text"}
+```
+
+`prompt` is `stdin` or `argument`. `image` is the option before a picture, left out if it cannot see. `answer` says where the text
+is in its JSON output, left out if it prints plain text. Mascut keeps the four agents above away from your files and commands
+itself. For your own, put the options that do this into `command`.
+
+**The other way round**, so that you can ask your agent in a terminal to "make a video about …", run this once:
 
 ```bash
 mascut skill install --global
 ```
 
-If you install Codex later, run it again. After that, the app keeps the skill up to date.
+If you install another agent later, run it again. After that, the app keeps the skill up to date.
 
 ## Good to know
 

@@ -124,12 +124,17 @@ func samePath(a, b string) bool {
 	return err1 == nil && err2 == nil && x == y
 }
 
-// Codex looks for its own skills here, below the home folder.
+// Codex, Antigravity and others read this folder below the home folder.
+// OpenCode reads Claude Code's.
+const sharedRel = ".agents/skills/mascut-video"
+
+// Codex has read its own folder longer. A copy Mascut put there would now show
+// up a second time.
 const codexRel = ".codex/skills/mascut-video"
 
 // Global installs the skill for every folder: Claude Code reads it from the
-// home folder, and Codex gets the same files when it is there. It returns the
-// folders it wrote.
+// home folder, and the other agents get one shared copy when one of them is
+// there. It returns the folders it wrote.
 func Global() ([]string, Result, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -140,14 +145,49 @@ func Global() ([]string, Result, error) {
 		return nil, r, err
 	}
 	dirs := []string{filepath.Join(home, Rel)}
-	if _, err := os.Stat(filepath.Join(home, ".codex")); err == nil {
-		to := filepath.Join(home, codexRel)
+	for _, d := range []string{".agents", ".codex", ".gemini"} {
+		if _, err := os.Stat(filepath.Join(home, d)); err != nil {
+			continue
+		}
+		to := filepath.Join(home, sharedRel)
 		if err := mirror(dirs[0], to); err != nil {
 			return dirs, r, err
 		}
 		dirs = append(dirs, to)
+		return dirs, r, unmirror(dirs[0], filepath.Join(home, codexRel))
 	}
 	return dirs, r, nil
+}
+
+// unmirror takes back a copy made earlier. Files somebody changed stay.
+func unmirror(from, copied string) error {
+	var folders []string
+	err := filepath.WalkDir(copied, func(p string, e fs.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if e.IsDir() {
+			folders = append(folders, p)
+			return nil
+		}
+		rel, err := filepath.Rel(copied, p)
+		if err != nil {
+			return err
+		}
+		was, _ := os.ReadFile(p)
+		if ours, err := os.ReadFile(filepath.Join(from, rel)); err == nil && bytes.Equal(ours, was) {
+			return os.Remove(p)
+		}
+		return nil
+	})
+	slices.Reverse(folders)
+	for _, d := range folders {
+		_ = os.Remove(d) // only when it is empty
+	}
+	return err
 }
 
 // Refresh brings an installed global skill up to date, and does nothing when

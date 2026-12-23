@@ -119,7 +119,7 @@ func languageRule(language string) string {
 
 func writeScript(ctx context.Context, o Options, sources string) (title, script string, err error) {
 	web := ""
-	if o.Engine == "claude" {
+	if agent.Searches(o.Engine) {
 		web = "Search the web first, two or three times: get today's facts, names, numbers and dates right.\n"
 	}
 	web = clock() + web + sources

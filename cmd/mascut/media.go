@@ -22,7 +22,7 @@ func cmdMedia(args []string) error {
 	fs := flags("media")
 	dir := fs.String("dir", ".", "the video project")
 	asJSON := fs.Bool("json", false, "list: everything known, as JSON")
-	with := fs.String("with", "claude", "look: the AI that looks at the files")
+	with := fs.String("with", "claude", "look: the AI that looks at the files: "+agent.IDs())
 	shows := fs.String("shows", "", "note: what it shows, in your words")
 	use := fs.String("use", "", "add, note: when it should be seen (\"when I talk about the budget\")")
 	must := fs.Bool("must", false, "add, note: the video has to show it (--must=false: not any more)")

@@ -35,6 +35,7 @@ import { describeEdit, describeSelection } from "../lib/describe";
 import { fileName } from "../lib/drop";
 import type { PPlan, Ref } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
+import { AgentSelect, useAgents } from "./Agents";
 import { addStep, ChainOfThought, type Step } from "./ChainOfThought";
 
 type Props = {
@@ -217,23 +218,15 @@ export default function AgentPanel({
   onOwn,
   onAttach,
 }: Props) {
-  const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
+  const { engine, setEngine, accounts, setAccounts, account, name: engineName } = useAgents();
   const [attachFrame, setAttachFrame] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => chats.get(dir) ?? []);
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
   const active = useRef(false);
-  const [accounts, setAccounts] = useState<agent.Account[]>([]);
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState("");
-  useEffect(() => {
-    Api.AgentAccounts()
-      .then((list) => setAccounts(list ?? []))
-      .catch(() => {});
-  }, []);
   const about = selected.filter((r) => r.kind !== "marker");
-  const account = accounts.find((a) => a.engine === engine);
-  const engineName = engine === "codex" ? "Codex" : "Claude";
   const signIn = async () => {
     setSigningIn(true);
     setSignInError("");
@@ -499,27 +492,13 @@ export default function AgentPanel({
               aria-label="Message to the AI"
             />
             <div className="chat-tools">
-              <NativeSelect
-                size="sm"
-                value={engine}
-                aria-label="Which AI to use"
+              <AgentSelect
+                engine={engine}
+                accounts={accounts}
+                onEngine={setEngine}
                 title={account?.signedIn ? `Uses the ${engineName} account on this computer` : undefined}
                 disabled={busy}
-                onChange={(e) => {
-                  setEngine(e.target.value);
-                  localStorage.setItem("agent-engine", e.target.value);
-                }}
-              >
-                {(["claude", "codex"] as const).map((id) => {
-                  const a = accounts.find((x) => x.engine === id);
-                  const plan = a?.plan ? ` ${a.plan[0].toUpperCase()}${a.plan.slice(1)}` : "";
-                  return (
-                    <NativeSelectOption key={id} value={id}>
-                      {id === "codex" ? "Codex" : `Claude${plan}`}
-                    </NativeSelectOption>
-                  );
-                })}
-              </NativeSelect>
+              />
               <Button
                 type="button"
                 variant="ghost"

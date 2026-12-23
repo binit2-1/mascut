@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
+import { Api, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
 import { showCharacters, useCharacters } from "../lib/characters";
 import { startCreation } from "../lib/creation";
 import { fileName, isAudio, isRecording, useFileDrop } from "../lib/drop";
 import type { Background } from "../renderer/types";
+import { AgentSelect, useAgents } from "./Agents";
 import BackgroundPicker from "./BackgroundPicker";
 import Figure from "./Figure";
 import { type Mine, OwnMediaPicker, takeIn } from "./OwnMedia";
@@ -67,8 +68,7 @@ export default function CreateDialog({
   const [sounds, setSounds] = useState(false);
   const [music, setMusic] = useState("");
   const [approve, setApprove] = useState(() => localStorage.getItem("approve") !== "no");
-  const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
-  const [accounts, setAccounts] = useState<agent.Account[]>([]);
+  const { engine, setEngine, accounts, account, name: engineName } = useAgents(open);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
 
@@ -84,9 +84,6 @@ export default function CreateDialog({
       if (recording) setFile(recording);
       if (pictures.length) addMine(pictures);
       d.showModal();
-      Api.AgentAccounts()
-        .then((a) => setAccounts(a ?? []))
-        .catch(() => {});
     }
     if (!open && d.open) d.close();
   }, [open, asked, recording, pictures, addMine]);
@@ -98,7 +95,6 @@ export default function CreateDialog({
     else setError("");
   });
 
-  const account = accounts.find((a) => a.engine === engine);
   const pick = async () => {
     try {
       const chosen = await Api.PickAudio();
@@ -210,7 +206,7 @@ export default function CreateDialog({
             onAdd={addMine}
             onList={setMine}
             format={format}
-            engineName={engine === "codex" ? "Codex" : "Claude"}
+            engineName={engineName}
           />
           <div className="create-ai">
             <span>{mine.length ? "Other pictures" : "Pictures"}</span>
@@ -317,24 +313,14 @@ export default function CreateDialog({
           </fieldset>
           <div className="create-ai">
             <span>Made with</span>
-            <NativeSelect
-              size="sm"
-              value={engine}
-              aria-label="Which AI to use"
-              onChange={(e) => {
-                setEngine(e.target.value);
-                localStorage.setItem("agent-engine", e.target.value);
-              }}
-            >
-              <NativeSelectOption value="claude">Claude</NativeSelectOption>
-              <NativeSelectOption value="codex">Codex</NativeSelectOption>
-            </NativeSelect>
+            <AgentSelect engine={engine} accounts={accounts} onEngine={setEngine} />
             <small>
               {account && !account.signedIn
                 ? "Not signed in yet. Sign in from the AI tab of any project."
                 : ownOnly
                   ? "Your words go to it."
                   : "Your words go to it. Pictures are searched for online."}
+              {account?.note && ` ${account.note}`}
             </small>
           </div>
         </>

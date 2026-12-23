@@ -279,7 +279,12 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i := range o.Looks {
+	looks := o.Looks
+	if looks > 0 && !agent.Sees(o.Engine, "") {
+		d.step("%s cannot look at pictures with this model, so only the style check goes over the draft", agent.Name(o.Engine))
+		looks = 0
+	}
+	for i := range looks {
 		d.step("Watching the draft, round %d", i+1)
 		images, err := d.frames(ctx)
 		if err != nil {

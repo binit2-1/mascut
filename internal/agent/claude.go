@@ -1,0 +1,117 @@
+package agent
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/wrenlyte/mascut/internal/proc"
+)
+
+// system replaces Claude Code's own system prompt, which is written for coding
+// and adds about 2,400 tokens to every call. The prompts carry all instructions.
+const system = "You help make short explainer videos. You have no files or commands. Answer with exactly what the request asks for, in the format it asks for."
+
+// Claude's quick tier is Sonnet.
+var claude = Engine{ID: "claude", Name: "Claude", Program: "claude", Web: true, Quick: "sonnet",
+	Login: []string{"claude", "auth", "login"},
+	sees:  always, call: askClaude, read: readClaude, signed: claudeAccount}
+
+func askClaude(r Request, model, _ string) (call, error) {
+	tools := ""
+	if r.Web {
+		tools = "WebSearch"
+	}
+	c := call{stdin: r.Prompt, args: []string{"-p", "--restricted", "--tools", tools, "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
+		"--system-prompt", system,
+		"--settings", `{"showThinkingSummaries":true}`, "--verbose", "--include-partial-messages", "--output-format", "stream-json"}}
+	if r.Web {
+		c.args = append(c.args, "--allowedTools", tools)
+	}
+	if r.Effort != "" {
+		c.args = append(c.args, "--effort", r.Effort)
+	}
+	if model != "" {
+		c.args = append(c.args, "--model", model)
+	}
+	if len(r.Images) == 0 {
+		return c, nil
+	}
+	content := []map[string]any{}
+	for _, f := range r.Images {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return c, err
+		}
+		kind := "image/png"
+		if e := strings.ToLower(filepath.Ext(f)); e == ".jpg" || e == ".jpeg" {
+			kind = "image/jpeg"
+		}
+		content = append(content,
+			map[string]any{"type": "text", "text": "Image: " + filepath.Base(f)},
+			map[string]any{"type": "image", "source": map[string]string{"type": "base64", "media_type": kind, "data": base64.StdEncoding.EncodeToString(data)}})
+	}
+	content = append(content, map[string]any{"type": "text", "text": r.Prompt})
+	body, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+	if err != nil {
+		return c, err
+	}
+	c.stdin = string(body) + "\n"
+	c.args = append(c.args, "--input-format", "stream-json")
+	return c, nil
+}
+
+func readClaude(line []byte, out *reply, on func(Event)) {
+	var e struct {
+		Type    string `json:"type"`
+		Result  string `json:"result"`
+		IsError bool   `json:"is_error"`
+		Event   struct {
+			Delta struct {
+				Text     string `json:"text"`
+				Thinking string `json:"thinking"`
+			} `json:"delta"`
+		} `json:"event"`
+		Message struct {
+			Content []struct {
+				Type  string `json:"type"`
+				Input struct {
+					Query string `json:"query"`
+				} `json:"input"`
+			} `json:"content"`
+		} `json:"message"`
+	}
+	if json.Unmarshal(line, &e) != nil {
+		return
+	}
+	switch {
+	case e.Type == "result":
+		out.answer = e.Result
+		if e.IsError {
+			out.problem = e.Result
+		}
+	case e.Type == "stream_event" && e.Event.Delta.Thinking != "":
+		on(Event{"thinking", e.Event.Delta.Thinking})
+	case e.Type == "stream_event" && e.Event.Delta.Text != "":
+		on(Event{"text", e.Event.Delta.Text})
+	case e.Type == "assistant":
+		for _, c := range e.Message.Content {
+			if c.Type == "tool_use" && c.Input.Query != "" {
+				on(Event{"search", c.Input.Query})
+			}
+		}
+	}
+}
+
+func claudeAccount(ctx context.Context) (bool, string) {
+	out, _ := proc.CommandContext(ctx, "claude", "auth", "status").Output()
+	var s struct {
+		LoggedIn bool   `json:"loggedIn"`
+		Plan     string `json:"subscriptionType"`
+	}
+	_ = json.Unmarshal(out, &s)
+	return s.LoggedIn, s.Plan
+}

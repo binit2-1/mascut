@@ -28,6 +28,10 @@ func newerVersion(u *user, url string) {
 	u.click(`document.querySelector(".update-switch input")`)
 	time.Sleep(300 * time.Millisecond)
 	u.expect("it can be switched off in Preferences", update.Load().Off)
+	u.wait(`document.querySelectorAll(".agents li").length>0`)
+	u.expect("the agents on this computer are listed", strings.Contains(u.js(`document.querySelector(".agents").innerText`), "Claude"))
+	u.js(`document.querySelector(".agents").scrollIntoView({block:"start"})`)
+	time.Sleep(6 * time.Second) // Antigravity lists its models
 	u.shot("updates-in-preferences")
 	check(u.c.Navigate(url + "/?update3#projects"))
 	time.Sleep(700 * time.Millisecond)

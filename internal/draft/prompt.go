@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/capture"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/skill"
@@ -66,7 +67,7 @@ func wordTimes(beats []plan.Beat, words []transcript.Word) string {
 
 func storyboardPrompt(o Options, spec plan.FormatSpec, times, sources string) string {
 	web := ""
-	if o.Engine == "claude" {
+	if agent.Searches(o.Engine) {
 		web = "You can search the web. Do it first, a few times: learn the story, the right spelling of every name, and find one or two real headlines with their links.\n"
 		if o.OwnOnly {
 			web = "You can search the web to get names, numbers and code right.\n"
@@ -106,6 +107,23 @@ func (o Options) pieces() string {
 }
 
 func schema(dir string) string { return skill.Guide(dir, "plan-schema") }
+
+// titlesPrompt is judgePrompt for a model that cannot see: the titles of the
+// sources are all it has.
+func titlesPrompt(needs []*need) string {
+	var b strings.Builder
+	for _, n := range needs {
+		fmt.Fprintf(&b, "- %s: wanted: %s. Choices:", n.Key, n.Show)
+		for i, c := range n.found {
+			fmt.Fprintf(&b, " %c=%q", 'A'+i, c.title)
+		}
+		b.WriteString("\n")
+	}
+	return fmt.Sprintf(`For each picture in a video, choose the source whose title says most clearly that it shows what is wanted, or reject all of them.
+%s
+Reject ("pick":"") when no title fits: another person, product or meaning, a drawing or map where a photo is wanted, a video by the YouTube channel Fireship. A title that only shares a word is no match. For a video, "at" is the second to start at: 8 unless the title says otherwise.
+Answer with only JSON: {"picks":{"<name>":{"pick":"A","at":0,"why":"few words"}}}`, b.String())
+}
 
 func judgePrompt(needs []*need) string {
 	var b strings.Builder

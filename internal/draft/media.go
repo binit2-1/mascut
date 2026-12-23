@@ -464,9 +464,17 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 	}
 	var mu sync.Mutex
 	var firstErr error
+	sees := agent.Sees(d.o.Engine, agent.Fast)
 	each(groups, 3, func(g []*need) {
 		var images []string
+		prompt := judgePrompt(g)
+		if !sees {
+			prompt = titlesPrompt(g)
+		}
 		for _, n := range g {
+			if !sees {
+				break
+			}
 			jpg := strings.TrimSuffix(n.sheet, ".png") + ".jpg"
 			if err := run.FFmpeg("-i", n.sheet, "-vf", "scale='min(1500,iw)':-2", "-q:v", "4", jpg); err == nil {
 				images = append(images, jpg)
@@ -478,7 +486,7 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 			var limited context.Context
 			var stop context.CancelFunc
 			limited, stop = context.WithTimeout(ctx, 100*time.Second)
-			answer, err = agent.Ask(limited, agent.Request{Engine: d.o.Engine, Prompt: judgePrompt(g), Images: images, Effort: "low", Tier: agent.Fast}, nil)
+			answer, err = agent.Ask(limited, agent.Request{Engine: d.o.Engine, Prompt: prompt, Images: images, Effort: "low", Tier: agent.Fast}, nil)
 			stop()
 			if err == nil || ctx.Err() != nil {
 				break

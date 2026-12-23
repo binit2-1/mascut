@@ -21,7 +21,7 @@ func cmdSkill(args []string) error {
 	}
 	fs := flags("skill")
 	upgrade := fs.Bool("upgrade", false, "refresh Mascut-owned references (style guide, schema) and SKILL.md unless it was changed; never touches lessons or examples")
-	global := fs.Bool("global", false, "for every folder: into ~/.claude/skills, and ~/.codex/skills when Codex is there")
+	global := fs.Bool("global", false, "for every folder: into ~/.claude/skills, and ~/.agents/skills for Codex, Antigravity and others")
 	pos, err := parse(fs, args[1:])
 	if err != nil {
 		return err

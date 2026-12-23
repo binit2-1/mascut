@@ -19,7 +19,7 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--media FILE|FOLDER]... [--use \"file=when\"]... [--own-media] [--sounds] [--music fun|song.mp3] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with AGENT] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--media FILE|FOLDER]... [--use \"file=when\"]... [--own-media] [--sounds] [--music fun|song.mp3] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // keyboard reads the lines typed by the person at the terminal, or is nil when
@@ -116,7 +116,7 @@ func cmdCreate(args []string) error {
 	fs := flags("create")
 	title := fs.String("title", "", "video title (default: chosen for you)")
 	format := fs.String("format", "landscape", "landscape 16:9, vertical 9:16, portrait 4:5 or square 1:1")
-	with := fs.String("with", "claude", "the AI that plans it: claude or codex, as installed and signed in here")
+	with := fs.String("with", "claude", "the AI that plans it, as installed and signed in here: "+agent.IDs())
 	looks := fs.Int("looks", 2, "how often it looks at the finished frames and improves them")
 	resume := fs.Bool("resume", false, "carry on with a draft that was stopped: mascut create --resume <folder>")
 	back := fs.String("background", "", "behind everything: black, white, #rrggbb, or a picture or video file (default: a faint grid)")

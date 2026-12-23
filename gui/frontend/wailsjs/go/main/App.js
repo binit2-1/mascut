@@ -18,6 +18,14 @@ export function AgentAccounts() {
   return window['go']['main']['App']['AgentAccounts']();
 }
 
+export function AgentChoice(arg1) {
+  return window['go']['main']['App']['AgentChoice'](arg1);
+}
+
+export function AgentModels(arg1) {
+  return window['go']['main']['App']['AgentModels'](arg1);
+}
+
 export function AnswerCreate(arg1) {
   return window['go']['main']['App']['AnswerCreate'](arg1);
 }
@@ -72,6 +80,10 @@ export function Characters() {
 
 export function CheckKey(arg1) {
   return window['go']['main']['App']['CheckKey'](arg1);
+}
+
+export function ChooseModels(arg1, arg2) {
+  return window['go']['main']['App']['ChooseModels'](arg1, arg2);
 }
 
 export function ClearSaveFolder() {

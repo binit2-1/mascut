@@ -105,8 +105,23 @@ func TestGlobalReachesCodexAndLeavesTheHomeAlone(t *testing.T) {
 	if _, err := Commit(home, "learned something"); err != nil {
 		t.Fatal(err)
 	}
-	if now, _ := os.ReadFile(filepath.Join(home, codexRel, lessons)); string(now) != "learned" {
+	if now, _ := os.ReadFile(filepath.Join(home, sharedRel, lessons)); string(now) != "learned" {
 		t.Error("Codex gets the lessons too")
+	}
+	// An older Mascut put a copy where Codex would now find it twice.
+	old := filepath.Join(home, codexRel)
+	if err := mirror(filepath.Join(home, Rel), old); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(old, "mine.md"), []byte("by hand"), 0o644)
+	if _, _, err := Global(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(old, "SKILL.md")); err == nil {
+		t.Error("two copies of the skill")
+	}
+	if _, err := os.Stat(filepath.Join(old, "mine.md")); err != nil {
+		t.Error("a file of the person was deleted")
 	}
 	for _, f := range []string{".git", "CLAUDE.md", "AGENTS.md"} {
 		if _, err := os.Stat(filepath.Join(home, f)); err == nil {

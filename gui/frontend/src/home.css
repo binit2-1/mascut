@@ -731,7 +731,8 @@ button.home-status-block:hover strong {
   gap: 8px;
   align-items: center;
 }
-.update-switch {
+.update-switch,
+.agents {
   width: 100%;
   max-width: 1120px;
   margin: 24px auto 0;

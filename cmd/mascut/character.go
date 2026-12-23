@@ -15,7 +15,7 @@ import (
 )
 
 func init() {
-	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with claude|codex]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
+	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with AGENT]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
 }
 
 func findCharacter(name string) (*character.Character, error) {
@@ -33,7 +33,7 @@ func findCharacter(name string) (*character.Character, error) {
 
 func cmdCharacter(args []string) error {
 	fs := flags("character")
-	with := fs.String("with", "claude", "the AI that draws the moods: claude or codex")
+	with := fs.String("with", "claude", "the AI that draws the moods: "+agent.IDs())
 	name := fs.String("name", "", "what to call it (default: the file's name)")
 	redraw := fs.Bool("redraw", false, "have a picture drawn again as shapes, so its head and arms can move")
 	pos, err := parse(fs, args)

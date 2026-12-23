@@ -44,23 +44,29 @@ func TestAskErrorsArePlain(t *testing.T) {
 }
 
 func TestAccounts(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	fake(t, "claude", `echo '{"loggedIn":true,"subscriptionType":"pro","email":"someone@example.com"}'`)
 	a := Accounts(context.Background())
-	if a[0] != (Account{"claude", true, true, "pro"}) || a[1] != (Account{Engine: "codex"}) {
+	if a[0] != (Account{Engine: "claude", Name: "Claude", Installed: true, SignedIn: true, CanSignIn: true, Plan: "pro"}) || a[1] != (Account{Engine: "codex", Name: "Codex", CanSignIn: true}) {
 		t.Fatalf("%+v", a)
 	}
 }
 
 func TestModelPerTier(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, k := range []string{"MASCUT_CLAUDE_MODEL", "MASCUT_CLAUDE_FAST_MODEL", "MASCUT_CODEX_MODEL", "MASCUT_CODEX_FAST_MODEL"} {
 		t.Setenv(k, "")
 	}
 	args := func(r Request) string {
-		cmd, err := command(context.Background(), r)
+		e, err := find(r.Engine)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return strings.Join(cmd.Args, " ")
+		c, err := e.call(r, Model(r.Engine, r.Tier), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(c.args, " ")
 	}
 	if a := args(Request{Engine: "claude"}); strings.Contains(a, "--model") || !strings.Contains(a, "--system-prompt") {
 		t.Fatalf("default tier should keep Claude's own model and replace its system prompt: %s", a)

@@ -16,6 +16,7 @@ import {
   useCharactersOpen,
   useMoods,
 } from "../lib/characters";
+import { AgentSelect, useAgents } from "./Agents";
 import Figure from "./Figure";
 
 export default function Characters() {
@@ -29,7 +30,7 @@ export default function Characters() {
   const [file, setFile] = useState("");
   const [name, setName] = useState("");
   const [redraw, setRedraw] = useState(false);
-  const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
+  const { engine, setEngine, accounts } = useAgents();
   const [remark, setRemark] = useState("");
   const [busy, setBusy] = useState("");
   const [steps, setSteps] = useState<string[]>([]);
@@ -101,19 +102,13 @@ export default function Characters() {
     </div>
   );
   const engines = (
-    <NativeSelect
-      size="sm"
-      value={engine}
+    <AgentSelect
+      engine={engine}
+      accounts={accounts}
+      onEngine={setEngine}
       disabled={!!busy}
-      aria-label="Which AI draws the moods"
-      onChange={(e) => {
-        setEngine(e.target.value);
-        localStorage.setItem("agent-engine", e.target.value);
-      }}
-    >
-      <NativeSelectOption value="claude">Claude</NativeSelectOption>
-      <NativeSelectOption value="codex">Codex</NativeSelectOption>
-    </NativeSelect>
+      label="Which AI draws the moods"
+    />
   );
 
   return (

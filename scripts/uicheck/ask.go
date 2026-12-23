@@ -66,13 +66,20 @@ func asking(u *user, dir, work string) {
 	now := read(dir)
 	u.expect("only that shot changed", now.Beats[0].Shots[0].Visual.Text == "BANNED" && was.Within(now, []plan.Ref{{Beat: "b01", Kind: "shot", Index: 1}}) == nil)
 	q, _ := os.ReadFile(asked)
-	u.expect("the AI got only the part around it", strings.Contains(string(q), "But back in 2022") && !strings.Contains(string(q), was.Beats[5].Text))
+	u.expect("the AI got only the part around it", strings.Contains(string(q), was.Beats[0].Text) && !strings.Contains(string(q), was.Beats[5].Text))
 
 	// An AI that does not listen.
-	answer(`{"summary":"Everything!","edits":[{"op":"delete","ref":{"beat":"b04","kind":"shot","index":1}}]}`)
+	other := 3 // another sentence with a shot to delete
+	for i := range was.Beats {
+		if i > 0 && len(was.Beats[i].Shots) > 0 {
+			other = i
+			break
+		}
+	}
+	answer(fmt.Sprintf(`{"summary":"Everything!","edits":[{"op":"delete","ref":{"beat":%q,"kind":"shot","index":1}}]}`, was.Beats[other].ID))
 	u.click(`document.querySelector(".chat-box textarea")`)
 	send("make it better")
-	u.expect("a change somewhere else is refused", strings.Contains(u.js(last+`.innerText`), "another shot") && len(read(dir).Beats[3].Shots) == len(was.Beats[3].Shots))
+	u.expect("a change somewhere else is refused", strings.Contains(u.js(last+`.innerText`), "another shot") && len(read(dir).Beats[other].Shots) == len(was.Beats[other].Shots))
 	u.shot("refused")
 
 	// The music, from its settings.

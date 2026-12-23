@@ -1981,3 +1981,34 @@
 .bin-get > :last-child {
   flex: none;
 }
+
+/* The AI agents in Preferences */
+.agents ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agents li {
+  display: grid;
+  gap: 6px;
+}
+.agents li > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agents small {
+  color: var(--fg-muted);
+}
+.agent-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.agent-models label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}

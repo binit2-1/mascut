@@ -31,7 +31,8 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
    - `--sounds`: a few sound effects at the strongest jokes and reveals. `--music fun` (or chill, upbeat, groovy, warm, adventure, tense, sad,
      or an audio file): quiet music under the voice. Leave both out unless the human wants them (`audio.md`).
    - `--format vertical` for Shorts and Reels. `--lang hi` for Hindi. `--source URL` for a page it must be built on.
-   - `--with codex` when you are Codex, so that the planning runs on the same account.
+   - `--with codex` when you are Codex, `--with antigravity` when you are Antigravity, `--with opencode` when you are OpenCode, so that
+     the planning runs on the same account. `mascut agents` lists what is here and signed in.
 3. **Plan first:** add `--plan-only`. It takes 2 to 5 minutes and stops before anything is downloaded. Read `<dir>/storyboard.md` next to the
    narration: does every picture show what is said, and does the character's mood fit what the speaker is *doing*
    (`character.md`)? Fix with `mascut create --resume <dir> --change "what should be different"`. If the human wants to

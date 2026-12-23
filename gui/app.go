@@ -192,6 +192,14 @@ func (a *App) startAgent() (context.Context, func(), error) {
 	}, nil
 }
 
+// AgentModels lists the models of an agent, AgentChoice and ChooseModels say
+// which of them Mascut uses.
+func (a *App) AgentModels(engine string) ([]agent.ModelInfo, error) {
+	return a.svc.AgentModels(a.ctx, engine)
+}
+func (a *App) AgentChoice(engine string) gui.AgentChoice        { return a.svc.AgentChoice(engine) }
+func (a *App) ChooseModels(engine string, c agent.Choice) error { return a.svc.ChooseModels(engine, c) }
+
 // AgentAccounts and SignInAgent use the sign-in Claude Code and Codex already
 // have on this computer. Mascut stores nothing about it.
 func (a *App) AgentAccounts() []agent.Account { return a.svc.AgentAccounts(a.ctx) }
