@@ -99,6 +99,7 @@ var Moods = []MoodInfo{
 	{ID: "proud", Name: "Proud", About: "pleased with itself: chest out, big smile, blushing cheeks, sparkling eyes", From: "happy"},
 	{ID: "disappointed", Name: "Disappointed", About: "let down and tired: bags under half-closed eyes, a grey forehead, mouth down", From: "sad"},
 	{ID: "crying", Name: "Crying", About: "crying like in a cartoon: streams of tears from white eyes, mouth down", From: "sad"},
+	{ID: "tired", Name: "Tired", About: "worn out: heavy lids, a wrinkled and drained face, the mouth hanging open with the tongue out", From: "sad"},
 }
 
 var partNames = []string{"body", "head", "armL", "armR", "eyeL", "eyeR", "browL", "browR", "mouth"}
@@ -259,7 +260,7 @@ func (c *Character) complete() {
 		switch m.ID {
 		case "proud":
 			now.Eyes, now.Mouth = "open", max(from.Mouth, 0.8) // sparkles need open eyes
-		case "disappointed":
+		case "disappointed", "tired":
 			now.Eyes, now.Mouth = "half", min(from.Mouth, -0.5)
 			now.Draw = nil // the tears of a sad figure
 		case "crying":
@@ -286,9 +287,9 @@ func (c *Character) pose(mood, other string) string {
 // Marks are the signs of a feeling a mood can show, and moodMarks the ones
 // that belong to it. renderer/marks.ts draws them.
 var (
-	Marks     = []string{"anger", "gloom", "bags", "tears", "tear", "blush", "sparkle"}
+	Marks     = []string{"anger", "gloom", "bags", "tears", "tear", "blush", "sparkle", "weary", "tongue"}
 	moodMarks = map[string][]string{
-		"angry": {"anger"}, "disappointed": {"gloom", "bags"}, "crying": {"tears"}, "proud": {"blush", "sparkle"},
+		"angry": {"anger"}, "disappointed": {"gloom", "bags"}, "crying": {"tears"}, "proud": {"blush", "sparkle"}, "tired": {"weary", "tongue"},
 	}
 )
 

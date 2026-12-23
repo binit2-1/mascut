@@ -5,7 +5,7 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 import type { Doc } from "../renderer";
 import { Api, errorText, type gui, type plan } from "./api";
 
-export type Kind = "shot" | "overlay" | "beat" | "marker" | "music";
+export type Kind = "shot" | "overlay" | "sound" | "beat" | "marker" | "music";
 /** The background music, as something that can be selected. */
 export const musicRef: Ref = { beat: "", kind: "music", index: 0 };
 export type Ref = { beat: string; kind: Kind; index: number };
@@ -17,6 +17,15 @@ export const sameRef = (a: Ref | null, b: Ref | null) => !!a && !!b && refKey(a)
 // records: the inspector edits them field by field.
 export type PVisual = { type: string; [k: string]: unknown };
 export type POverlay = { type: string; at?: number; dur?: number; text?: string; [k: string]: unknown };
+/** A sound effect; without an asset only the music pauses. See internal/plan/sound.go. */
+export type PSound = {
+  at: number;
+  asset?: string;
+  gain?: number;
+  from?: number;
+  dur?: number;
+  hush?: number;
+};
 export type PBeat = {
   id: string;
   text: string;
@@ -26,6 +35,7 @@ export type PBeat = {
   visual: PVisual;
   shots?: { at: number; visual: PVisual }[];
   overlays?: POverlay[];
+  sounds?: PSound[];
   [k: string]: unknown;
 };
 export type PMarker = { t: number; note?: string };
@@ -44,14 +54,14 @@ export type PPlan = {
     narrationGain?: number;
     musicGain?: number;
   };
-  assets?: Record<string, { file: string; kind?: string; source?: string }>;
+  assets?: Record<string, { file: string; kind?: string; source?: string; duration?: number }>;
   [k: string]: unknown;
 };
 
 // One block on the timeline, in absolute seconds.
 export type Item = {
   ref: Ref;
-  track: "shots" | "overlays" | "text";
+  track: "shots" | "overlays" | "text" | "sounds";
   lane: number; // overlays stack into lanes so they never overlap
   start: number;
   end: number;
@@ -70,6 +80,13 @@ export function labelOf(v: { type: string; [k: string]: unknown }): string {
     (s("code") ? s("code").split("\n")[0] : "") ||
     v.type
   );
+}
+
+/** How long a sound is heard; the same rule as plan.SoundLen in Go. */
+export function soundLen(p: PPlan, s: PSound): number {
+  if (!s.asset) return s.hush ?? 0;
+  const rest = Math.max(0.05, (p.assets?.[s.asset]?.duration || 1) - (s.from ?? 0));
+  return s.dur ? Math.min(rest, s.dur) : rest;
 }
 
 export function itemsOf(p: PPlan): Item[] {
@@ -102,10 +119,23 @@ export function itemsOf(p: PPlan): Item[] {
         type: o.type,
       });
     });
+    (b.sounds ?? []).forEach((s, i) => {
+      const start = b.start + s.at;
+      out.push({
+        ref: { beat: b.id, kind: "sound", index: i },
+        track: "sounds",
+        lane: 0,
+        start,
+        end: start + soundLen(p, s),
+        label: s.asset ?? "music pauses",
+        type: "sound",
+        asset: s.asset,
+      });
+    });
   }
   // Give every item the first free row, going through them in time order (the
   // file's order can differ), so two never cover each other.
-  const rows: Record<string, number[]> = { overlays: [], text: [] };
+  const rows: Record<string, number[]> = { overlays: [], text: [], sounds: [] };
   const layers = out.filter((it) => it.track !== "shots");
   for (const it of layers.sort((a, b) => a.start - b.start || b.end - a.end)) {
     const ends = rows[it.track];
@@ -129,6 +159,8 @@ export function lookup(p: PPlan, r: Ref): Record<string, unknown> | null {
       return (r.index === 0 ? b.visual : b.shots?.[r.index - 1]?.visual) ?? null;
     case "overlay":
       return (b.overlays?.[r.index] as Record<string, unknown>) ?? null;
+    case "sound":
+      return (b.sounds?.[r.index] as Record<string, unknown> | undefined) ?? null;
   }
   return null;
 }
@@ -144,6 +176,8 @@ export function copyOf(p: PPlan, it: Item, at: number): EditInput | null {
     case "overlay":
       delete clone.at;
       return { op: "insert", start: at, overlay: clone };
+    case "sound":
+      return { op: "insert", start: at, sound: clone };
   }
   return null;
 }
@@ -151,7 +185,7 @@ export function copyOf(p: PPlan, it: Item, at: number): EditInput | null {
 // Deletes ordered so earlier ones do not shift the indices of later ones.
 export function deletesFor(refs: Ref[]): EditInput[] {
   return [...refs]
-    .filter((r) => r.kind === "shot" || r.kind === "overlay")
+    .filter((r) => ["shot", "overlay", "sound"].includes(r.kind))
     .sort((a, b) => b.index - a.index)
     .map((ref) => ({ op: "delete" as const, ref }));
 }
@@ -175,6 +209,7 @@ export type EditInput = {
   t?: number;
   visual?: PVisual;
   overlay?: POverlay;
+  sound?: PSound;
   field?: string;
   value?: unknown;
 };
@@ -193,6 +228,7 @@ function toGo(e: EditInput): plan.Edit {
     t: e.t ?? 0,
     visual: e.visual,
     overlay: e.overlay,
+    sound: e.sound,
     field: e.field,
     value:
       e.op === "set" || e.op === "mark" || e.op === "mix" || e.op === "background"

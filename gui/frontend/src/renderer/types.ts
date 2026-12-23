@@ -176,9 +176,20 @@ export interface Doc {
   stress?: number[]; // when a word is stressed, for the brows
   narration: string;
   music?: string;
+  sounds?: SoundCue[];
   narrationGain?: number;
   musicGain?: number;
   background?: Background;
+}
+
+/** A sound effect, in seconds of the whole video. Without a url only the music pauses. */
+export interface SoundCue {
+  url?: string;
+  at: number;
+  from?: number; // seconds into the file
+  len: number;
+  gain: number;
+  hush?: number; // silences the music for so many seconds
 }
 
 export interface MountOptions {

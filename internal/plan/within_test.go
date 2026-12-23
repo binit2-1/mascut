@@ -10,14 +10,17 @@ func TestWithin(t *testing.T) {
 		return &Plan{Beats: []Beat{
 			{ID: "b01", Text: "one", Start: 0, End: 4, Visual: Visual{Type: "title", Text: "A"},
 				Shots:    []Shot{{At: 2, Visual: Visual{Type: "title", Text: "B"}}},
-				Overlays: []Overlay{{Type: "sticker", Text: "S", At: 0.5, Dur: 1}, {Type: "sticker", Text: "T", At: 2.5, Dur: 1}}},
+				Overlays: []Overlay{{Type: "sticker", Text: "S", At: 0.5, Dur: 1}, {Type: "sticker", Text: "T", At: 2.5, Dur: 1}},
+				Sounds:   []Sound{{Asset: "boing", At: 1}, {Asset: "boing", At: 3}}},
 			{ID: "b02", Text: "two", Start: 4, End: 8, Visual: Visual{Type: "title", Text: "C"}},
-		}, Audio: Audio{Music: "song"}, Assets: map[string]Asset{"song": {Kind: "audio"}}}
+		}, Audio: Audio{Music: "song"}, Assets: map[string]Asset{"song": {Kind: "audio"}, "boing": {Kind: "audio", Duration: 0.5}}}
 	}
 	raw := func(s string) json.RawMessage { return json.RawMessage(s) }
 	shot := func(i int) Ref { return Ref{"b01", "shot", i} }
 	over := func(i int) Ref { return Ref{"b01", "overlay", i} }
 	music := Ref{Kind: "music"}
+	sound := func(i int) Ref { return Ref{"b01", "sound", i} }
+	boing := &Sound{Asset: "boing"}
 	sticker := &Overlay{Type: "sticker", Text: "new"}
 	for name, c := range map[string]struct {
 		sel   Ref
@@ -44,6 +47,11 @@ func TestWithin(t *testing.T) {
 		"a shot from the music":       {music, []Edit{{Op: "set", Ref: shot(0), Field: "text", Value: raw(`"X"`)}}, false},
 		"all pictures of a sentence":  {Ref{"b01", "beat", 0}, []Edit{{Op: "delete", Ref: shot(1)}, {Op: "delete", Ref: over(0)}}, true},
 		"the words without the voice": {Ref{"b01", "beat", 0}, []Edit{{Op: "set", Ref: Ref{"b01", "beat", 0}, Field: "text", Value: raw(`"X"`)}}, false},
+		"this sound":                  {sound(1), []Edit{{Op: "move", Ref: sound(1), Start: 6}, {Op: "set", Ref: Ref{"b02", "sound", 0}, Field: "gain", Value: raw(`0.2`)}}, true},
+		"the other sound":             {sound(1), []Edit{{Op: "delete", Ref: sound(0)}}, false},
+		"a shot from a sound":         {sound(1), []Edit{{Op: "set", Ref: shot(1), Field: "text", Value: raw(`"X"`)}}, false},
+		"a sound on the shot":         {shot(1), []Edit{{Op: "insert", Start: 2.5, Sound: boing}}, true},
+		"a sound elsewhere":           {shot(1), []Edit{{Op: "insert", Start: 5, Sound: boing}}, false},
 		"a marker":                    {shot(1), []Edit{{Op: "mark", T: 1, Value: raw(`"x"`)}}, false},
 	} {
 		before, after := base(), base()

@@ -20,7 +20,9 @@ export const audioExt = /\.(mp3|wav|m4a|ogg|flac)$/i;
 
 export function mediaEdit(plan: PPlan, id: string, time: number, overlay: boolean): EditInput | null {
   const asset = plan.assets?.[id];
-  if (!asset || audioExt.test(asset.file)) return null;
+  if (!asset) return null;
+  if (asset.kind === "audio" || audioExt.test(asset.file))
+    return { op: "insert", start: time, sound: { at: 0, asset: id } };
   const video = asset.kind === "video" || asset.kind === "gif" || videoExt.test(asset.file);
   const range = { op: "insert", start: time, end: time + 1.5 } as const;
   return overlay
@@ -105,9 +107,8 @@ function ProjectMedia({ plan, playhead, onEdit, onImport, onMusic, importing, th
             <li
               key={id}
               className="bin-tile"
-              draggable={!audio}
+              draggable
               onDragStart={(e) => {
-                if (audio) return;
                 e.dataTransfer.setData(mediaDragType, id);
                 e.dataTransfer.effectAllowed = "copy";
               }}

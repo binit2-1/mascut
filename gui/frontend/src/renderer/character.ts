@@ -68,6 +68,7 @@ const nearest: Record<string, string> = {
   proud: "happy",
   disappointed: "sad",
   crying: "sad",
+  tired: "sad",
 };
 const moodOf = (c: Character, name: string): Mood =>
   c.moods[name] ?? c.moods[nearest[name]] ?? c.moods.explaining ?? {};
@@ -297,6 +298,7 @@ function mark(
   more: string | undefined,
   s: Spots | null,
   t: number,
+  talk: number,
 ) {
   if (!s) return;
   // A mood that has extras of its own shows its feeling with them.
@@ -314,8 +316,13 @@ function mark(
         `m${svg.querySelector("clipPath")?.id ?? moodName}`,
       );
   }
-  if (list.length) moveMarks(svg, s, t);
+  for (const el of svg.querySelectorAll<SVGElement>("[data-lips], [data-mouth]"))
+    el.style.visibility = list.includes("tongue") ? "hidden" : ""; // it has a mouth of its own
+  if (list.length) moveMarks(svg, s, t, talk);
 }
+
+// How far each mouth shape is open.
+const TALK = [0, 0.35, 1, 0.6, 0.4, 0.7, 0.35, 0.3];
 
 /** Puts the figure in its place for time t (seconds since the mood began). */
 export function poseFigure(
@@ -339,13 +346,13 @@ export function poseFigure(
     const hop = mood.motion === "bounce" ? Math.abs(Math.sin(t * 6.5)) * h * 0.02 : 0;
     svg.querySelector("[data-all]")?.setAttribute("transform", `translate(${n(shake)} ${n(-hop)})`);
     extrasAt(svg, t, w, h);
-    mark(svg, moodName, mood, acting.face?.mark, spotsOf(c.face, look), t);
+    mark(svg, moodName, mood, acting.face?.mark, spotsOf(c.face, look), t, TALK[mouth]);
     return;
   }
   if (acting.face) mood = older(c, mood, acting.face);
   const [vx, vy, vw, vh] = c.view;
   const foot: [number, number] = [vx + vw / 2, vy + vh];
-  const talk = [0, 0.35, 1, 0.6, 0.4, 0.7, 0.35, 0.3][mouth];
+  const talk = TALK[mouth];
   const poses: Record<string, Pose> = {};
   for (const [part, p] of Object.entries(mood.poses ?? {})) {
     poses[part] = { ...p, rot: (p.rot ?? 0) + (p.swing ? Math.sin(t * 7.5) * p.swing : 0) };
@@ -412,7 +419,7 @@ export function poseFigure(
     }
   }
   extrasAt(svg, t, vw, vh);
-  mark(svg, moodName, mood, acting.face?.mark, partSpots(c), t);
+  mark(svg, moodName, mood, acting.face?.mark, partSpots(c), t, talk);
   for (const el of svg.querySelectorAll<SVGElement>('[data-mark^="eye"]'))
     el.style.visibility = shut || blink ? "hidden" : "";
 }

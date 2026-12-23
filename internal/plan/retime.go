@@ -58,6 +58,9 @@ func (p *Plan) Retime(knots []Knot) {
 				o.Dur = round3(max(0.04, end-o.At))
 			}
 		}
+		for j := range b.Sounds {
+			b.Sounds[j].At = rel(b.Sounds[j].At)
+		}
 		for j := range b.Sfx {
 			b.Sfx[j].At = rel(b.Sfx[j].At)
 		}

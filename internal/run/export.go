@@ -56,6 +56,7 @@ type ExportJob struct {
 	Project       string // project folder, stored in the MP4 so opening the video finds its project
 	NarrationGain *float64
 	MusicGain     *float64
+	Hushes        [][2]float64          // when the music is silent, from and to
 	Final         bool                  // slower, higher-quality encode
 	Workers       int                   // parallel browsers; 0 = automatic
 	Progress      func(done, total int) // optional
@@ -279,6 +280,9 @@ func ffmpegArgs(j ExportJob) []string {
 			if j.MusicGain != nil {
 				bed = fmt.Sprintf("[%d:a]volume=%s", music, num(*j.MusicGain))
 			}
+			if len(j.Hushes) > 0 {
+				bed += "," + hush(j.Hushes)
+			}
 			if j.Narration != "" && srcs[0].vol > 0 {
 				f = append(f, bed+"[bed]", "[bed][key]sidechaincompress=threshold=0.05:ratio=6:attack=15:release=250[mus]")
 			} else {
@@ -304,6 +308,20 @@ func ffmpegArgs(j ExportJob) []string {
 	a = append(a, "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
 		"-r", fmt.Sprint(j.FPS), "-t", num(j.Duration), "-movflags", "+faststart", j.Out)
 	return a
+}
+
+// hush fades the music out just before each stretch and in again after it.
+// Small frames make the fade smooth.
+func hush(spans [][2]float64) string {
+	const out, in = 0.06, 0.4
+	var b strings.Builder
+	for i, s := range spans {
+		if i > 0 {
+			b.WriteString("*")
+		}
+		fmt.Fprintf(&b, "(1-clip(min((t-%s)/%s,(%s-t)/%s),0,1))", num(s[0]-out), num(out), num(s[1]+in), num(in))
+	}
+	return "asetnsamples=n=128:p=0,volume='" + b.String() + "':eval=frame"
 }
 
 func num(f float64) string {

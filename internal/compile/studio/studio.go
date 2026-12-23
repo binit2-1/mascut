@@ -55,6 +55,17 @@ type Input struct {
 	AssetFile func(id string) (string, error)
 }
 
+// Sound is one sound effect in seconds of the whole video. Without a URL only
+// the music pauses.
+type Sound struct {
+	URL  string  `json:"url,omitempty"`
+	At   float64 `json:"at"`
+	From float64 `json:"from,omitempty"`
+	Len  float64 `json:"len"`
+	Gain float64 `json:"gain"`
+	Hush float64 `json:"hush,omitempty"`
+}
+
 // Doc is the render document. Field names match renderer/types.ts.
 type Doc struct {
 	Version       int               `json:"version"`
@@ -70,6 +81,7 @@ type Doc struct {
 	Media         map[string]Media  `json:"media"`
 	Narration     string            `json:"narration"`
 	Music         string            `json:"music,omitempty"`
+	Sounds        []Sound           `json:"sounds,omitempty"`
 	NarrationGain float64           `json:"narrationGain"`
 	MusicGain     float64           `json:"musicGain"`
 	Background    *plan.Background  `json:"background,omitempty"`
@@ -230,6 +242,12 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 			}
 		}
 	}
+	for _, b := range p.Beats {
+		for _, s := range b.Sounds {
+			doc.Sounds = append(doc.Sounds, Sound{URL: doc.Media[s.Asset].URL, At: b.Start + s.At, From: s.From,
+				Len: p.SoundLen(s), Gain: plan.Gain(s.Gain, plan.DefaultSoundGain), Hush: s.Hush})
+		}
+	}
 	if len(doc.Characters) > 0 {
 		loud := loudness(out.Copies[doc.Narration])
 		if len(in.Sounds) > 0 {
@@ -281,6 +299,8 @@ func KindOf(ext string) string {
 	switch strings.ToLower(ext) {
 	case ".mp4", ".webm", ".mov", ".m4v":
 		return "video"
+	case ".mp3", ".wav", ".ogg", ".oga", ".flac", ".m4a", ".aac", ".opus":
+		return "audio"
 	}
 	return "image"
 }

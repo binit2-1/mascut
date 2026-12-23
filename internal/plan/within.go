@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Within reports an error when after differs from p anywhere but at the
@@ -21,6 +22,13 @@ func (p *Plan) Within(after *Plan, selected []Ref) error {
 	for _, r := range selected {
 		if r.Kind == "music" {
 			music = true
+			continue
+		}
+		if r.Kind == "sound" {
+			if _, err := p.soundAt(r); err != nil {
+				return err
+			}
+			picked[r] = true
 			continue
 		}
 		picked[r] = true
@@ -75,6 +83,7 @@ func (p *Plan) Within(after *Plan, selected []Ref) error {
 				b = Beat{ID: b.ID, Text: b.Text}
 			}
 			b.Visual, b.Shots, b.Overlays = Visual{}, nil, nil
+			b.Sounds = nil                         // compared below
 			b.Start, b.End, b.Locked = 0, 0, false // the edge of a selected shot can move it
 			beats = append(beats, b)
 		}
@@ -150,6 +159,41 @@ func (p *Plan) Within(after *Plan, selected []Ref) error {
 		}
 		if moved--; moved < 0 {
 			return fmt.Errorf("it adds something outside the selection, at %.1fs", n.Start)
+		}
+	}
+
+	// Sounds: the same for them.
+	hear := func(q *Plan) (out []shown) {
+		for bi := range q.Beats {
+			b := &q.Beats[bi]
+			for i, s := range b.Sounds {
+				from := b.Start + s.At
+				s.At = 0
+				raw, _ := json.Marshal(s)
+				out = append(out, shown{Item{Start: round3(from), End: round3(from)}, string(raw), picked[Ref{b.ID, "sound", i}] || picked[Ref{b.ID, "beat", 0}]})
+			}
+		}
+		return out
+	}
+	heard := hear(after)
+	free := 0
+	for _, o := range hear(p) {
+		if o.chosen {
+			free++
+			continue
+		}
+		at := slices.IndexFunc(heard, func(n shown) bool { return n.what == o.what && math.Abs(n.Start-o.Start) < 0.02 })
+		if at < 0 {
+			return fmt.Errorf("it changes another sound, at %.1fs", o.Start)
+		}
+		heard = slices.Delete(heard, at, at+1)
+	}
+	for _, n := range heard {
+		if inside(n.Start, n.Start) {
+			continue
+		}
+		if free--; free < 0 {
+			return fmt.Errorf("it adds a sound outside the selection, at %.1fs", n.Start)
 		}
 	}
 

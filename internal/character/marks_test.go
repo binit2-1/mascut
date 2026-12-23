@@ -11,7 +11,7 @@ func TestOlderCharactersGetTheNewMoods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, marks := range map[string][]string{"proud": {"blush", "sparkle"}, "disappointed": {"gloom", "bags"}, "crying": {"tears"}} {
+	for id, marks := range map[string][]string{"proud": {"blush", "sparkle"}, "disappointed": {"gloom", "bags"}, "crying": {"tears"}, "tired": {"weary", "tongue"}} {
 		m, ok := c.Moods[id]
 		if !ok || !slices.Equal(m.Marks, marks) {
 			t.Errorf("%s: %v %v", id, ok, m.Marks)

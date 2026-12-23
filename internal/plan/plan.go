@@ -108,6 +108,7 @@ type Beat struct {
 	Visual     Visual    `json:"visual"`           // what is on screen first
 	Shots      []Shot    `json:"shots,omitempty"`  // more cuts inside the beat
 	Overlays   []Overlay `json:"overlays,omitempty"`
+	Sounds     []Sound   `json:"sounds,omitempty"`     // sound effects, see sound.go
 	Sfx        []Sfx     `json:"sfx,omitempty"`        // no longer played; kept so older plans open
 	Commentary bool      `json:"commentary,omitempty"` // narrator comments over a third-party clip
 	Notes      string    `json:"notes,omitempty"`      // free text for the human/agent, ignored by render
@@ -256,11 +257,16 @@ func (b Beat) Assets() []string {
 			out = append(out, o.Asset)
 		}
 	}
+	for _, s := range b.Sounds {
+		if s.Asset != "" {
+			out = append(out, s.Asset)
+		}
+	}
 	return out
 }
 
 // Moods are what a character overlay can look like.
-var Moods = []string{"explaining", "open", "pointing", "idea", "happy", "excited", "thinking", "unsure", "worried", "surprised", "sad", "angry", "neutral", "proud", "disappointed", "crying"}
+var Moods = []string{"explaining", "open", "pointing", "idea", "happy", "excited", "thinking", "unsure", "worried", "surprised", "sad", "angry", "neutral", "proud", "disappointed", "crying", "tired"}
 
 // Face changes how a character looks for one moment, on top of its mood. Every
 // field may be empty: then the mood decides. Left and right are the sides of
@@ -279,7 +285,7 @@ var FaceWords = map[string][]string{
 	"eyes":  {"wide", "squint", "half", "closed", "happy", "blank"},
 	"gaze":  {"viewer", "content", "up", "down", "away"},
 	"mouth": {"smile", "smirk", "flat", "frown"},
-	"mark":  {"anger", "gloom", "bags", "tears", "tear", "blush", "sparkle", "none"},
+	"mark":  {"anger", "gloom", "bags", "tears", "tear", "blush", "sparkle", "weary", "tongue", "none"},
 }
 
 // Check names the first word it does not know.

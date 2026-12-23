@@ -32,6 +32,7 @@ Not what the words are about. Ask "with which gesture would a person say this to
 | objects, defends itself, rants | `angry` |
 | gives up, has lost something of its own | `sad` |
 | expected more, is tired of it, "again?" | `disappointed`: bags under the eyes, a grey forehead |
+| is worn out: the tenth retry, 3 a.m., a meeting that never ends | `tired`: heavy lids, wrinkles, tongue out |
 | exaggerates its misery as a joke | `crying`: streams of tears, white eyes |
 | says nothing while a clip or quote speaks | `neutral` |
 
@@ -61,10 +62,10 @@ Real mistakes from a draft, and what is right:
 | `eyes` | `wide`, `squint`, `half`, `closed`, `happy` (laughing), `blank` (white, for crying) |
 | `gaze` | `viewer`, `content` (the thing beside it), `up`, `down`, `away` |
 | `mouth` | `smile`, `smirk`, `flat`, `frown` |
-| `mark` | `anger`, `gloom`, `bags`, `tears`, `tear`, `blush`, `sparkle`, `none` |
+| `mark` | `anger`, `gloom`, `bags`, `tears`, `tear`, `blush`, `sparkle`, `weary`, `tongue`, `none` |
 
 A **mark** is a sign of the feeling as comics draw it: a throbbing red vein, a grey forehead, bags under the eyes,
-streams of tears, one tear, pink cheeks, stars in the eyes. `angry`, `disappointed`, `crying` and `proud` bring their own;
+streams of tears, one tear, pink cheeks, stars in the eyes, a drained and wrinkled face, the tongue out. `angry`, `disappointed`, `crying`, `proud` and `tired` bring their own;
 `"mark"` puts one on any other mood (`explaining` with `anger` is a friendly voice that is about to snap) and `none`
 takes them away. A mark is loud: at most one every 20 seconds, on the word that causes it, for 1 to 2 seconds.
 
@@ -101,7 +102,7 @@ a second; `angry` brows on a smiling mood, unless it is mischief; a face change 
 ## Rules
 - **On screen 50 to 75 % of the time**, in stretches of 2 to 6 seconds, away for 1 to 3 seconds between them.
 - **Away** when one word fills the frame, for a full-frame meme or photo, and while code, a table or a page has to be read.
-- **Calm most of the time.** `surprised`, `sad`, `angry`, `disappointed` and `crying` together at most once every 20 seconds. Never from a
+- **Calm most of the time.** `surprised`, `sad`, `angry`, `disappointed`, `crying` and `tired` together at most once every 20 seconds. Never from a
   cheerful mood straight to one of them in the same sentence.
 - **A new mood on a new phrase**, on its first word: put the next overlay where the last one ends, with the same
   `x` and `scale`. 1 to 3 seconds each, never over 5, never under 0.6. No mood for more than half of the time.

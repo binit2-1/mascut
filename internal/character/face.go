@@ -220,6 +220,7 @@ var bodyOf = map[string][]string{
 	"proud":        {"proud", "hips", "pockets"},
 	"disappointed": {"disappointed", "pockets", "forehead"},
 	"crying":       {"crying", "fists", "pockets"},
+	"tired":        {"tired", "slump", "pockets"},
 }
 
 func at(x, y float64) *[2]float64 { return &[2]float64{x, y} }
@@ -245,6 +246,7 @@ var looks = map[string]Look{
 	"proud":        {BrowL: [2]float64{0.22, -2}, BrowR: [2]float64{0.3, -5}, EyeL: [3]float64{0, 0.12, 0}, EyeR: [3]float64{0, 0.1, 0}, Open: 1.08, Pupil: 1.2, Mouth: "smile"},
 	"disappointed": {BrowL: [2]float64{-0.06, -16}, BrowR: [2]float64{0, -14}, EyeL: [3]float64{0.52, 0, -6}, EyeR: [3]float64{0.5, 0, -6}, Gaze: at(-0.3, 0.6), Mouth: "frown"},
 	"crying":       {BrowL: [2]float64{0.2, -24}, BrowR: [2]float64{0.26, -22}, EyeL: [3]float64{0.3, 0.2, 0}, EyeR: [3]float64{0.3, 0.2, 0}, Blank: true, Mouth: "frown"},
+	"tired":        {BrowL: [2]float64{0.1, -22}, BrowR: [2]float64{0.06, -20}, EyeL: [3]float64{0.55, 0, -8}, EyeR: [3]float64{0.5, 0, -8}, Gaze: at(0, 0.35), Pupil: 0.9, Mouth: "frown"},
 }
 
 const lookHelp = `How a mood is written: {"body":"palm","look":{"browL":[0.1,0],"browR":[0.25,-4],"eyeL":[0,0,0],"eyeR":[0.3,0,4],"open":1,"shut":"","gaze":[0,0],"pupil":1,"mouth":"smile"},"motion":"still","marks":[],"draw":[]}
@@ -256,7 +258,7 @@ const lookHelp = `How a mood is written: {"body":"palm","look":{"browL":[0.1,0],
 - gaze: [right, down], each -1 to 1; [0,0] looks at the viewer. pupil: 0.6 for fright, 1 normal.
 - mouth: smile | smirk | flat | frown. It moves to the voice by itself.
 - blank: true for white eyes without iris, for crying.
-- marks: ready-made signs of a feeling, drawn in the right place by themselves: anger (red vein) | gloom (grey forehead) | bags (under the eyes) | tears (streams) | tear (one) | blush | sparkle (in the eyes).
+- marks: ready-made signs of a feeling, drawn in the right place by themselves: anger (red vein) | gloom (grey forehead) | bags (under the eyes) | tears (streams) | tear (one) | blush | sparkle (in the eyes) | weary (wrinkles, sunken cheeks) | tongue (the mouth hangs open, tongue out).
 - motion: still (usual) | shake | bounce. draw: at most 12 small extra shapes in the drawing's coordinates, such as a tear or sweat: {"svg":"<path .../>","move":"fall"}.
 Faces look human when the two sides differ a little.`
 

@@ -163,6 +163,14 @@ func renderStudio(ctx context.Context, pr *project.Project, pl *plan.Plan, final
 		job.Narration = pr.Abs(pl.Audio.Narration)
 	}
 	job.Clips = clipAudio(out, doc, pl)
+	for _, s := range doc.Sounds {
+		if s.URL != "" {
+			job.Clips = append(job.Clips, run.AudioClip{File: out.Copies[s.URL], At: s.At, From: s.From, Len: min(s.Len, doc.Duration-s.At), Volume: s.Gain})
+		}
+		if s.Hush > 0 {
+			job.Hushes = append(job.Hushes, [2]float64{s.At, s.At + s.Hush})
+		}
+	}
 	if m := pl.Audio.Music; m != "" {
 		if job.Music, err = assetFile(pr, pl, m); err != nil {
 			return fmt.Errorf("music: %w", err)

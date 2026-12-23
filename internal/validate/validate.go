@@ -405,11 +405,18 @@ func checkAssets(p *plan.Plan, r Rules) []Issue {
 	if m := p.Audio.Music; m != "" {
 		if a, ok := p.Assets[m]; !ok {
 			out = append(out, Issue{Error, "", fmt.Sprintf("music %q has no provenance in plan.assets", m)})
-		} else if a.Source != "own" && a.Duration > r.MaxMusic && p.Duration() > r.MaxMusic {
+		} else if a.Source != "own" && !free(a.License) && a.Duration > r.MaxMusic && p.Duration() > r.MaxMusic {
 			out = append(out, Issue{Warning, "", fmt.Sprintf("music %q runs %.0fs: long third-party songs are a strike risk", m, a.Duration)})
 		}
 	}
 	return out
+}
+
+// free licences allow a song or sound in any video, at any length.
+func free(license string) bool {
+	l := strings.ToUpper(license)
+	return (strings.HasPrefix(l, "CC0") || strings.HasPrefix(l, "CC BY") || strings.Contains(l, "PUBLIC DOMAIN")) &&
+		!strings.Contains(l, "NC") && !strings.Contains(l, "ND")
 }
 
 // HasErrors reports whether any issue is an error.

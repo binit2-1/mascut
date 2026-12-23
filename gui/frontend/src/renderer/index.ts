@@ -13,6 +13,7 @@ import { esc } from "./highlight";
 import { layoutFor } from "./layout";
 import { figuresIn, overlaysScene } from "./overlays";
 import { type Ctx, shotScene, type Timeline } from "./scenes";
+import { hushAt, SoundPlayer } from "./sounds";
 import type { Doc, MountOptions, Player } from "./types";
 
 export { type Character, figureSVG, type Mouth, poseFigure } from "./character";
@@ -420,6 +421,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     music.volume = doc.musicGain ?? 0.141254;
     music.addEventListener("error", () => opts.onError?.("The background music could not play."));
   }
+  const effects = exporting ? null : new SoundPlayer(doc.sounds ?? [], url);
   const seekMusic = (t: number) => {
     if (music && Number.isFinite(music.duration) && music.duration > 0) {
       music.currentTime = t % music.duration;
@@ -575,6 +577,8 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       return;
     }
     draw(t);
+    effects?.play(t);
+    if (music) music.volume = (doc.musicGain ?? 0.141254) * hushAt(doc.sounds ?? [], t);
     raf = requestAnimationFrame(tick);
   }
 
@@ -592,6 +596,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
     restTimer = window.setTimeout(rest, 60);
     narration?.pause();
     music?.pause();
+    effects?.stop();
     player.onPlaying?.(false);
     for (const s of live) for (const c of s.view?.clips ?? []) c.video?.pause();
     for (const s of live) for (const r of s.view?.videos ?? []) r.el.pause();
@@ -627,6 +632,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
           !!d.captions,
         ]);
       if (exporting || base(doc) !== base(next)) return false;
+      if (JSON.stringify(doc.sounds) !== JSON.stringify(next.sounds)) effects?.set(next.sounds ?? []);
       const lines = JSON.stringify(doc.captions?.lines) !== JSON.stringify(next.captions?.lines);
       doc = next;
       const fresh = specsOf(doc);
@@ -663,6 +669,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
         if (!exporting) root.dataset.moving = "";
         clearTimeout(restTimer);
         restTimer = window.setTimeout(rest, 140);
+        effects?.stop();
         if (playing) startVoice(t);
         clearTimeout(audioTimer);
         audioTimer = window.setTimeout(() => {
@@ -740,6 +747,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
         a?.removeAttribute("src");
         a?.load();
       }
+      effects?.close();
       for (const s of [...live]) drop(s);
       pool.close();
       for (const f of faces) document.fonts.delete(f);

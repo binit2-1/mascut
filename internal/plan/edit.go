@@ -19,7 +19,7 @@ import (
 // Ref names one item: a shot, overlay or sound in a beat, or the beat itself.
 type Ref struct {
 	Beat  string `json:"beat"`
-	Kind  string `json:"kind"` // shot | overlay | beat
+	Kind  string `json:"kind"` // shot | overlay | sound | beat
 	Index int    `json:"index"`
 }
 
@@ -29,7 +29,7 @@ type Ref struct {
 //	trim     Ref, Start, End          change an item's start and/or end
 //	split    T                        cut the shot under T in two
 //	delete   Ref
-//	insert   Start, End, Visual | Overlay
+//	insert   Start, End, Visual | Overlay | Sound
 //	set      Ref, Field, Value        set one JSON field (null removes it);
 //	                                  with no Field, Value is an object of fields
 //	edge     Ref (beat), Start        move the boundary at the beat's start; locks both beats
@@ -44,6 +44,7 @@ type Edit struct {
 	T       float64         `json:"t"`
 	Visual  *Visual         `json:"visual,omitempty"`
 	Overlay *Overlay        `json:"overlay,omitempty"`
+	Sound   *Sound          `json:"sound,omitempty"`
 	Field   string          `json:"field,omitempty"`
 	Value   json.RawMessage `json:"value,omitempty"`
 }
@@ -102,7 +103,7 @@ func (r Ref) String() string {
 	return fmt.Sprintf("%s:%s:%d", r.Beat, r.Kind, r.Index)
 }
 
-// ParseRef reads "b03", "b03:shot:2", or "b03:overlay:0".
+// ParseRef reads "b03", "b03:shot:2", "b03:overlay:0" or "b03:sound:0".
 func ParseRef(s string) (Ref, error) {
 	parts := strings.Split(strings.TrimSpace(s), ":")
 	switch len(parts) {
@@ -113,9 +114,9 @@ func ParseRef(s string) (Ref, error) {
 		return Ref{Beat: parts[0], Kind: "beat"}, nil
 	case 3:
 		switch parts[1] {
-		case "shot", "overlay":
+		case "shot", "overlay", "sound":
 		default:
-			return Ref{}, fmt.Errorf("ref %q: kind must be shot or overlay", s)
+			return Ref{}, fmt.Errorf("ref %q: kind must be shot, overlay or sound", s)
 		}
 		i, err := strconv.Atoi(parts[2])
 		if err != nil || i < 0 {
@@ -137,7 +138,7 @@ type Item struct {
 	Asset string  `json:"asset,omitempty"`
 }
 
-// Items lists every shot and overlay in time order per kind,
+// Items lists every shot, overlay and sound in time order per kind,
 // the same blocks the editor's timeline shows.
 func (p *Plan) Items() []Item {
 	var out []Item
@@ -160,6 +161,14 @@ func (p *Plan) Items() []Item {
 			}
 			out = append(out, Item{Ref: Ref{b.ID, "overlay", i}.String(), Kind: "overlay", Type: o.Type,
 				Start: round3(start), End: round3(end), Label: o.Text, Asset: o.Asset})
+		}
+		for i, s := range b.Sounds {
+			start, label := b.Start+s.At, s.Asset
+			if label == "" {
+				label = "music pauses"
+			}
+			out = append(out, Item{Ref: Ref{b.ID, "sound", i}.String(), Kind: "sound", Type: "sound",
+				Start: round3(start), End: round3(start + p.SoundLen(s)), Label: label, Asset: s.Asset})
 		}
 	}
 	return out
@@ -409,6 +418,14 @@ func (p *Plan) move(r Ref, start float64) (Ref, error) {
 		b.Overlays = append(b.Overlays[:r.Index], b.Overlays[r.Index+1:]...)
 		ti, _ := p.beatAt(start)
 		return p.putOverlay(ti, start, o), nil
+	case "sound":
+		if _, err := p.soundAt(r); err != nil {
+			return r, err
+		}
+		s := b.Sounds[r.Index]
+		b.Sounds = append(b.Sounds[:r.Index], b.Sounds[r.Index+1:]...)
+		ti, _ := p.beatAt(start)
+		return p.putSound(ti, start, s), nil
 	}
 	return r, fmt.Errorf("can't move a %s", r.Kind)
 }
@@ -490,6 +507,8 @@ func (p *Plan) trim(r Ref, start, end float64) (Ref, error) {
 			o.Dur = round3(e - s)
 		}
 		return r, nil
+	case "sound":
+		return p.trimSound(r, start, end)
 	}
 	return r, fmt.Errorf("can't trim a %s", r.Kind)
 }
@@ -538,6 +557,11 @@ func (p *Plan) remove(r Ref) error {
 			return fmt.Errorf("no overlay %d in %s", r.Index, b.ID)
 		}
 		b.Overlays = append(b.Overlays[:r.Index], b.Overlays[r.Index+1:]...)
+	case "sound":
+		if _, err := p.soundAt(r); err != nil {
+			return err
+		}
+		b.Sounds = append(b.Sounds[:r.Index], b.Sounds[r.Index+1:]...)
 	default:
 		return fmt.Errorf("can't delete a %s here", r.Kind)
 	}
@@ -563,8 +587,13 @@ func (p *Plan) insert(e Edit) (Ref, error) {
 			o.Dur = e.End - e.Start
 		}
 		return p.putOverlay(bi, e.Start, o), nil
+	case e.Sound != nil:
+		if msg := e.Sound.Check(p.Assets); msg != "" {
+			return Ref{}, fmt.Errorf("%s", msg)
+		}
+		return p.putSound(bi, e.Start, *e.Sound), nil
 	}
-	return Ref{}, fmt.Errorf("insert needs a visual or an overlay")
+	return Ref{}, fmt.Errorf("insert needs a visual, an overlay or a sound")
 }
 
 // edge moves the boundary between beat id and the beat before it to t, and
@@ -589,14 +618,22 @@ func (p *Plan) edge(id string, t float64) error {
 		t float64
 		s Sfx
 	}
+	type absE struct {
+		t float64
+		s Sound
+	}
 	var ovs []absO
 	var sfx []absS
+	var sounds []absE
 	for _, b := range []*Beat{prev, cur} {
 		for _, o := range b.Overlays {
 			ovs = append(ovs, absO{b.Start + o.At, o})
 		}
 		for _, x := range b.Sfx {
 			sfx = append(sfx, absS{b.Start + x.At, x})
+		}
+		for _, x := range b.Sounds {
+			sounds = append(sounds, absE{b.Start + x.At, x})
 		}
 	}
 	prev.End, cur.Start = t, t
@@ -617,6 +654,7 @@ func (p *Plan) edge(id string, t float64) error {
 	setSegs(prev, ps)
 	setSegs(cur, cs)
 	prev.Overlays, cur.Overlays, prev.Sfx, cur.Sfx = nil, nil, nil, nil
+	prev.Sounds, cur.Sounds = nil, nil
 	for _, o := range ovs {
 		b := cur
 		if o.t < t {
@@ -635,6 +673,14 @@ func (p *Plan) edge(id string, t float64) error {
 		}
 		x.s.At = round3(x.t - b.Start)
 		b.Sfx = append(b.Sfx, x.s)
+	}
+	for _, x := range sounds {
+		b := cur
+		if x.t < t {
+			b = prev
+		}
+		x.s.At = round3(x.t - b.Start)
+		b.Sounds = append(b.Sounds, x.s)
 	}
 	prev.Locked, cur.Locked = true, true
 	return nil
@@ -679,6 +725,10 @@ func (p *Plan) set(r Ref, field string, value json.RawMessage) error {
 		if r.Index < len(b.Overlays) {
 			target = &b.Overlays[r.Index]
 		}
+	case "sound":
+		if r.Index < len(b.Sounds) {
+			target = &b.Sounds[r.Index]
+		}
 	}
 	if target == nil {
 		return fmt.Errorf("no %s %d in %s", r.Kind, r.Index, b.ID)
@@ -720,6 +770,15 @@ func (p *Plan) set(r Ref, field string, value json.RawMessage) error {
 			}
 		}
 		*t = nv
+	case *Sound:
+		var ns Sound
+		if err := strictDecode(raw, &ns); err != nil {
+			return fieldErr(field, err)
+		}
+		if msg := ns.Check(p.Assets); msg != "" {
+			return fmt.Errorf("%s", msg)
+		}
+		*t = ns
 	case *Overlay:
 		var no Overlay
 		if err := strictDecode(raw, &no); err != nil {

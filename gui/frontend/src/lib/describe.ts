@@ -31,12 +31,15 @@ const quote = (s?: string) => (s ? ` “${s.length > 40 ? `${s.slice(0, 39)}…`
 const thing = (v?: { type?: string; text?: string; asset?: string }) =>
   `${typeNames[v?.type ?? ""] ?? "item"}${quote(v?.text || v?.asset)}`;
 
+const sound = (s?: { asset?: string }) => (s?.asset ? `sound${quote(s.asset)}` : "pause in the music");
+
 /** The item an edit is about, looked up in the plan as it is now. */
 function target(p: PPlan | null, e: plan.Edit): string {
   const beat = p?.beats?.find((b) => b.id === e.ref?.beat);
   if (!beat) return "item";
   const i = e.ref.index ?? 0;
   if (e.ref.kind === "overlay") return thing(beat.overlays?.[i]);
+  if (e.ref.kind === "sound") return sound(beat.sounds?.[i]);
   return thing(i === 0 ? beat.visual : beat.shots?.[i - 1]?.visual);
 }
 
@@ -51,6 +54,7 @@ export function describeSelection(p: PPlan | null, refs: Ref[]): string {
   if (!beat) return "";
   let t = beat.start;
   if (r.kind === "shot" && r.index > 0) t += beat.shots?.[r.index - 1]?.at ?? 0;
+  if (r.kind === "sound") t += beat.sounds?.[r.index]?.at ?? 0;
   if (r.kind === "overlay") t += beat.overlays?.[r.index]?.at ?? 0;
   const what = r.kind === "beat" ? `sentence${quote(beat.text)}` : target(p, { ref: r } as plan.Edit);
   const time = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -62,7 +66,7 @@ export function describeEdit(p: PPlan | null, e: plan.Edit): { text: string; at?
   const value = e.value as unknown;
   switch (e.op) {
     case "insert":
-      return { text: `Add ${thing(e.visual ?? e.overlay)}`, at: e.start };
+      return { text: `Add ${e.sound ? sound(e.sound) : thing(e.visual ?? e.overlay)}`, at: e.start };
     case "set":
       return {
         text:

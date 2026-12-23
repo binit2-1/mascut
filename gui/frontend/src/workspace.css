@@ -1719,3 +1719,7 @@
 .build-moods b {
   color: var(--fg);
 }
+.tl .tl-sounds {
+  background: #2f7d6b;
+  color: #fff;
+}

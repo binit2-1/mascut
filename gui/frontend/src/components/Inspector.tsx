@@ -257,7 +257,7 @@ const FACE: Field[] = [
     k: "face.mark",
     label: "Emotion mark",
     kind: "select",
-    options: ["", "anger", "gloom", "bags", "tears", "tear", "blush", "sparkle", "none"],
+    options: ["", "anger", "gloom", "bags", "tears", "tear", "blush", "sparkle", "weary", "tongue", "none"],
     names: {
       "": "From the mood",
       anger: "Angry vein",
@@ -267,6 +267,8 @@ const FACE: Field[] = [
       tear: "One tear",
       blush: "Blushing cheeks",
       sparkle: "Sparkling eyes",
+      weary: "Worn-out wrinkles",
+      tongue: "Tongue out",
       none: "None",
     },
   },
@@ -325,6 +327,7 @@ const overlayFields: Record<string, Field[]> = {
         "proud",
         "disappointed",
         "crying",
+        "tired",
       ],
     },
     ...FACE,
@@ -437,6 +440,9 @@ export default function Inspector({
     case "music":
       heading = "Music";
       break;
+    case "sound":
+      heading = obj.asset ? "Sound effect" : "Pause in the music";
+      break;
     case "marker":
       heading = `Marker at ${Number(obj.t).toFixed(2)} s`;
       fields = [{ k: "note", label: "Note (an agent reads these: mascut timeline)", kind: "area" }];
@@ -522,6 +528,30 @@ export default function Inspector({
               const value = Number(v) / 100;
               if (value >= 0 && value <= 1) onEdit({ op: "mix", field: "musicGain", value });
             }}
+          />
+        </>
+      )}
+      {selection.kind === "sound" && (
+        <>
+          {!!obj.asset && (
+            <>
+              <p className="muted">{String(obj.asset)}</p>
+              <FieldInput
+                f={{ k: "gain", label: "Loudness (%)", kind: "number" }}
+                value={Math.round(Number(obj.gain ?? 0.35) * 100)}
+                assets={assets}
+                onSet={(v) => {
+                  const value = Number(v) / 100;
+                  if (value >= 0 && value <= 1) set("gain", value);
+                }}
+              />
+            </>
+          )}
+          <FieldInput
+            f={{ k: "hush", label: "Music stops for (s)", kind: "number" }}
+            value={Number(obj.hush ?? 0)}
+            assets={assets}
+            onSet={(v) => set("hush", Number(v) > 0 ? Number(v) : null)}
           />
         </>
       )}

@@ -1450,7 +1450,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		angry: ["anger"],
 		disappointed: ["gloom", "bags"],
 		crying: ["tears"],
-		proud: ["blush", "sparkle"]
+		proud: ["blush", "sparkle"],
+		tired: ["weary", "tongue"]
 	};
 	var n$1 = (v) => +v.toFixed(1);
 	var SIDES = ["L", "R"];
@@ -1467,6 +1468,18 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			turn: Math.atan2(u[1], u[0]) * 180 / Math.PI
 		};
 	}
+	function faceOf(s) {
+		const [l, r] = [s.eyes.L.mid, s.eyes.R.mid];
+		const mid = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2];
+		const a = Math.atan2(r[1] - l[1], r[0] - l[0]);
+		const [dx, dy] = [s.mouth[0] - mid[0], s.mouth[1] - mid[1]];
+		return {
+			mid,
+			turn: a * 180 / Math.PI,
+			half: Math.hypot(r[0] - l[0], r[1] - l[1]) / 2,
+			mouth: [dx * Math.cos(a) + dy * Math.sin(a), dy * Math.cos(a) - dx * Math.sin(a)]
+		};
+	}
 	var xy = ([x, y]) => `${n$1(x)} ${n$1(y)}`;
 	function star(x, y, r) {
 		const q = r * .16;
@@ -1479,9 +1492,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const has = (m) => marks.includes(m);
 		if (layer === "under") {
 			if (has("gloom")) {
-				const [l, r] = [s.eyes.L.mid, s.eyes.R.mid];
-				const mid = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2];
-				const turn = Math.atan2(r[1] - l[1], r[0] - l[0]) * 180 / Math.PI;
+				const { mid, turn } = faceOf(s);
 				const g = `gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n$1(-2.6 * w)}" y2="${n$1(.25 * w)}"`;
 				const shade = s.whole ? `<linearGradient id="${uid}-gloom" ${g}><stop stop-color="#3d4262" stop-opacity=".78"/><stop offset=".7" stop-color="#4a4d6b" stop-opacity=".5"/><stop offset="1" stop-color="#5d5a72" stop-opacity="0"/></linearGradient><rect x="${n$1(-6 * w)}" y="${n$1(-6 * w)}" width="${n$1(12 * w)}" height="${n$1(6.2 * w)}" fill="url(#${uid}-gloom)"/>` : "";
 				const lines = [
@@ -1504,8 +1515,37 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				}).join("");
 				svg += `<g transform="translate(${xy(mid)}) rotate(${n$1(turn)})">${shade}<path d="${lines}" fill="none" stroke="#2f3350" stroke-opacity=".6" stroke-width="${n$1(w * .035)}" stroke-linecap="round"/></g>`;
 			}
+			if (has("weary")) {
+				const { mid, turn, half, mouth } = faceOf(s);
+				const [mx, my] = mouth;
+				const pale = s.whole ? `<rect x="${n$1(-6 * w)}" y="${n$1(-6 * w)}" width="${n$1(12 * w)}" height="${n$1(14 * w)}" fill="#cfcbb8" fill-opacity=".5"/>` : "";
+				const fold = (d, r) => `M${n$1(-r * w)} ${n$1(-d * w)}Q${n$1(-r * .4 * w)} ${n$1(-(d + .12) * w)} ${n$1(.05 * w)} ${n$1(-(d - .03) * w)}T${n$1(r * w)} ${n$1(-(d + .02) * w)}`;
+				const brow = s.whole ? 1.05 : .95;
+				let lines = fold(brow, .5) + fold(brow + .17, .42) + fold(brow + .33, .3);
+				for (const k of [-1, 1]) {
+					const from = k * half * .62;
+					const corner = mx + k * w * .62;
+					lines += `M${n$1(from)} ${n$1(my * .45)}C${n$1(from + k * .12 * w)} ${n$1(my * .7)} ${n$1(corner + k * .1 * w)} ${n$1(my * .8)} ${n$1(corner)} ${n$1(my + .3 * w)}`;
+					lines += `M${n$1(corner + k * .24 * w)} ${n$1(my * .62)}q${n$1(k * .04 * w)} ${n$1(.25 * w)} ${n$1(-k * .05 * w)} ${n$1(.5 * w)}`;
+					for (const [x, y, l] of [[
+						.1,
+						.52,
+						.26
+					], [
+						.3,
+						.56,
+						.2
+					]]) lines += `M${n$1(mx + k * x * w)} ${n$1(my - y * w)}v${n$1(l * w)}`;
+				}
+				svg += `<g transform="translate(${xy(mid)}) rotate(${n$1(turn)})">${pale}<path d="${lines}" fill="none" stroke="${s.ink}" stroke-opacity=".85" stroke-width="${n$1(w * .05)}" stroke-linecap="round"/></g>`;
+			}
 			for (const side of SIDES) {
 				const { at, turn, w: ew } = eyeOf(s, side);
+				if (has("weary")) {
+					const ring = (d, r) => `M${xy(at(-r, d * .4))}C${xy(at(-r * .6, d + .1))} ${xy(at(r * .6, d + .1))} ${xy(at(r, d * .4))}`;
+					const a = out(side);
+					svg += `<path d="${ring(.2, .46)}Z" fill="#7a5a66" fill-opacity=".28"/><path d="${ring(.2, .46)}${ring(.36, .36)}M${xy(at(a * .6, -.12))}L${xy(at(a * .74, -.2))}M${xy(at(a * .6, 0))}L${xy(at(a * .76, 0))}M${xy(at(a * .58, .12))}L${xy(at(a * .72, .19))}" fill="none" stroke="${s.ink}" stroke-opacity=".85" stroke-width="${n$1(ew * .045)}" stroke-linecap="round"/>`;
+				}
 				if (has("bags")) {
 					const k = out(side) * .05;
 					const line = (a, b, d, sag) => `M${xy(at(a + k, d))}Q${xy(at((a + b) / 2 + k, d + sag))} ${xy(at(b + k, d))}`;
@@ -1532,6 +1572,14 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			const [x, y] = e.mid;
 			svg += `<g data-twinkle="0" data-at="${xy([x + r * .55, y - r * .6])}">${star(x + r * .55, y - r * .6, r * 1.15)}</g><g data-twinkle="1" data-at="${xy([x - r * .75, y + r * .75])}">${star(x - r * .75, y + r * .75, r * .7)}</g>`;
 		}
+		if (layer === "over" && has("tongue")) {
+			const { turn } = faceOf(s);
+			svg += `<g transform="translate(${xy(s.mouth)}) rotate(${n$1(turn)})"><path data-maw="" fill="#3a1f2b" stroke="${s.ink}" stroke-width="${n$1(w * .075)}" stroke-linejoin="round"/></g>`;
+		}
+		if (layer === "top" && has("tongue")) {
+			const { turn } = faceOf(s);
+			svg += `<g transform="translate(${xy(s.mouth)}) rotate(${n$1(turn)})"><path data-tongue="" fill="#e58a93" stroke="${s.ink}" stroke-width="${n$1(w * .06)}" stroke-linejoin="round" stroke-linecap="round"/><path data-groove="" fill="none" stroke="#b9596a" stroke-width="${n$1(w * .04)}" stroke-linecap="round"/></g>`;
+		}
 		if (layer === "over") for (const side of SIDES) {
 			const { at, w: ew } = eyeOf(s, side);
 			if (has("tears")) svg += `<g data-stream="${side}"><path data-water="" fill="#a9dcfa" fill-opacity=".93" stroke="#4d93c4" stroke-width="${n$1(ew * .03)}" stroke-linejoin="round"/><path data-shine="" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="${n$1(ew * .045)}" stroke-linecap="round"/></g>`;
@@ -1555,8 +1603,22 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		}
 		return svg;
 	}
-	/** Moves the marks: the vein throbs, tears run, stars twinkle. t counts from the start of the mood. */
-	function moveMarks(root, s, t) {
+	/** Moves the marks: the vein throbs, tears run, stars twinkle. t counts from the
+	* start of the mood; talk says how far the voice opens the mouth. */
+	function moveMarks(root, s, t, talk = 0) {
+		const maw = root.querySelector("[data-maw]");
+		if (maw) {
+			const k = (eyeOf(s, "L").w + eyeOf(s, "R").w) / 2 * (s.whole ? 1 : .8);
+			const deep = k * (.34 + .2 * talk);
+			const r = k * .5;
+			maw.setAttribute("d", `M${n$1(-r)} ${n$1(deep * .45)}C${n$1(-r * .8)} ${n$1(-k * .17)} ${n$1(r * .8)} ${n$1(-k * .17)} ${n$1(r)} ${n$1(deep * .45)}C${n$1(r * .95)} ${n$1(deep * 1.15)} ${n$1(-r * .95)} ${n$1(deep * 1.15)} ${n$1(-r)} ${n$1(deep * .45)}Z`);
+			const y = deep * .3;
+			const long = k * (.92 + .04 * Math.sin(t * 2.2)) * Math.min(1, .4 + t * 2.5);
+			const side = k * (.05 * Math.sin(t * 1.7) - .04);
+			const q = k * .27;
+			root.querySelector("[data-tongue]")?.setAttribute("d", `M${n$1(-q)} ${n$1(y)}C${n$1(-q * 1.1)} ${n$1(y + long * .4)} ${n$1(side - q * 1.35)} ${n$1(y + long * .65)} ${n$1(side - q * 1.15)} ${n$1(y + long * .8)}C${n$1(side - q)} ${n$1(y + long * 1.08)} ${n$1(side + q)} ${n$1(y + long * 1.08)} ${n$1(side + q * 1.15)} ${n$1(y + long * .8)}C${n$1(side + q * 1.35)} ${n$1(y + long * .65)} ${n$1(q * 1.1)} ${n$1(y + long * .4)} ${n$1(q)} ${n$1(y)}Q0 ${n$1(y - k * .08)} ${n$1(-q)} ${n$1(y)}Z`);
+			root.querySelector("[data-groove]")?.setAttribute("d", `M0 ${n$1(y + long * .14)}Q${n$1(side * .4)} ${n$1(y + long * .4)} ${n$1(side)} ${n$1(y + long * .66)}`);
+		}
 		const vein = root.querySelector("[data-vein]");
 		if (vein) {
 			const pop = t < .3 ? 1 - Math.exp(-14 * t) * Math.cos(20 * t) : 1;
@@ -1607,7 +1669,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		worried: "unsure",
 		proud: "happy",
 		disappointed: "sad",
-		crying: "sad"
+		crying: "sad",
+		tired: "sad"
 	};
 	var moodOf = (c, name) => c.moods[name] ?? c.moods[nearest[name]] ?? c.moods.explaining ?? {};
 	var parents = {
@@ -1826,7 +1889,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		};
 	}
 	/** The signs of a feeling: the mood's own, and one more for this moment. */
-	function mark(svg, moodName, mood, more, s, t) {
+	function mark(svg, moodName, mood, more, s, t, talk) {
 		if (!s) return;
 		const own = mood.marks ?? (mood.draw?.length ? [] : MOOD_MARKS[moodName] ?? []);
 		const list = more === "none" ? [] : more && !own.includes(more) ? [...own, more] : own;
@@ -1836,8 +1899,19 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			root.dataset.marks = key;
 			for (const el of svg.querySelectorAll("[data-mark]")) el.innerHTML = marksSVG(list, el.dataset.mark, s, `m${svg.querySelector("clipPath")?.id ?? moodName}`);
 		}
-		if (list.length) moveMarks(svg, s, t);
+		for (const el of svg.querySelectorAll("[data-lips], [data-mouth]")) el.style.visibility = list.includes("tongue") ? "hidden" : "";
+		if (list.length) moveMarks(svg, s, t, talk);
 	}
+	var TALK = [
+		0,
+		.35,
+		1,
+		.6,
+		.4,
+		.7,
+		.35,
+		.3
+	];
 	/** Puts the figure in its place for time t (seconds since the mood began). */
 	function poseFigure(svg, c, moodName, t, mouth, clock = t, acting = {}) {
 		let mood = moodOf(c, moodName);
@@ -1852,22 +1926,13 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			const hop = mood.motion === "bounce" ? Math.abs(Math.sin(t * 6.5)) * h * .02 : 0;
 			svg.querySelector("[data-all]")?.setAttribute("transform", `translate(${n(shake)} ${n(-hop)})`);
 			extrasAt(svg, t, w, h);
-			mark(svg, moodName, mood, acting.face?.mark, spotsOf(c.face, look), t);
+			mark(svg, moodName, mood, acting.face?.mark, spotsOf(c.face, look), t, TALK[mouth]);
 			return;
 		}
 		if (acting.face) mood = older(c, mood, acting.face);
 		const [vx, vy, vw, vh] = c.view;
 		const foot = [vx + vw / 2, vy + vh];
-		const talk = [
-			0,
-			.35,
-			1,
-			.6,
-			.4,
-			.7,
-			.35,
-			.3
-		][mouth];
+		const talk = TALK[mouth];
 		const poses = {};
 		for (const [part, p] of Object.entries(mood.poses ?? {})) poses[part] = {
 			...p,
@@ -1935,7 +2000,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			}
 		}
 		extrasAt(svg, t, vw, vh);
-		mark(svg, moodName, mood, acting.face?.mark, partSpots(c), t);
+		mark(svg, moodName, mood, acting.face?.mark, partSpots(c), t, talk);
 		for (const el of svg.querySelectorAll("[data-mark^=\"eye\"]")) el.style.visibility = shut || blink ? "hidden" : "";
 	}
 	/** Tears fall, sparks pulse. */
@@ -2334,6 +2399,79 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			};
 		}
 	}
+	// src/renderer/sounds.ts
+	var OUT = .06;
+	var IN = .4;
+	/** How loud the music is at t: 1, or less around a pause for a punchline. */
+	function hushAt(cues, t) {
+		let k = 1;
+		for (const s of cues) {
+			if (!s.hush) continue;
+			const in0 = (t - (s.at - OUT)) / OUT;
+			const out0 = (s.at + s.hush + IN - t) / IN;
+			k *= 1 - Math.max(0, Math.min(1, in0, out0));
+		}
+		return k;
+	}
+	var SoundPlayer = class {
+		cues;
+		src;
+		pool = /* @__PURE__ */ new Map();
+		on = /* @__PURE__ */ new Map();
+		constructor(cues, src) {
+			this.cues = cues;
+			this.src = src;
+			this.load();
+		}
+		load() {
+			for (const s of this.cues) if (s.url && !this.pool.has(s.url)) this.pool.set(s.url, [this.open(s.url)]);
+		}
+		open(url) {
+			const a = new Audio(this.src(url));
+			a.preload = "auto";
+			return a;
+		}
+		set(cues) {
+			this.stop();
+			this.cues = cues;
+			this.load();
+		}
+		/** Called on every frame while the video plays. */
+		play(t) {
+			this.cues.forEach((s, i) => {
+				if (!s.url) return;
+				const key = `${i}`;
+				const now = this.on.get(key);
+				const due = t >= s.at && t < s.at + s.len;
+				if (due && !now) {
+					const idle = this.pool.get(s.url)?.pop() ?? this.open(s.url);
+					idle.volume = Math.max(0, Math.min(1, s.gain));
+					const late = t - s.at;
+					idle.currentTime = (s.from ?? 0) + (late > .08 ? late : 0);
+					this.on.set(key, idle);
+					idle.play().catch(() => {});
+				} else if (!due && now) this.end(key, s.url);
+			});
+		}
+		end(key, url) {
+			const a = this.on.get(key);
+			if (!a) return;
+			a.pause();
+			this.on.delete(key);
+			this.pool.set(url, [...this.pool.get(url) ?? [], a]);
+		}
+		stop() {
+			for (const key of [...this.on.keys()]) this.end(key, this.cues[Number(key)]?.url ?? "");
+		}
+		close() {
+			this.stop();
+			for (const list of this.pool.values()) for (const a of list) {
+				a.removeAttribute("src");
+				a.load();
+			}
+			this.pool.clear();
+		}
+	};
 	// src/renderer/index.ts
 	var mounts = 0;
 	var AHEAD = 3;
@@ -2682,6 +2820,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			music.volume = doc.musicGain ?? .141254;
 			music.addEventListener("error", () => opts.onError?.("The background music could not play."));
 		}
+		const effects = exporting ? null : new SoundPlayer(doc.sounds ?? [], url);
 		const seekMusic = (t) => {
 			if (music && Number.isFinite(music.duration) && music.duration > 0) music.currentTime = t % music.duration;
 		};
@@ -2819,6 +2958,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				return;
 			}
 			draw(t);
+			effects?.play(t);
+			if (music) music.volume = (doc.musicGain ?? .141254) * hushAt(doc.sounds ?? [], t);
 			raf = requestAnimationFrame(tick);
 		}
 		function startVoice(t) {
@@ -2834,6 +2975,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			restTimer = window.setTimeout(rest, 60);
 			narration?.pause();
 			music?.pause();
+			effects?.stop();
 			player.onPlaying?.(false);
 			for (const s of live) for (const c of s.view?.clips ?? []) c.video?.pause();
 			for (const s of live) for (const r of s.view?.videos ?? []) r.el.pause();
@@ -2866,6 +3008,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					!!d.captions
 				]);
 				if (exporting || base(doc) !== base(next)) return false;
+				if (JSON.stringify(doc.sounds) !== JSON.stringify(next.sounds)) effects?.set(next.sounds ?? []);
 				const lines = JSON.stringify(doc.captions?.lines) !== JSON.stringify(next.captions?.lines);
 				doc = next;
 				const fresh = specsOf(doc);
@@ -2902,6 +3045,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					if (!exporting) root.dataset.moving = "";
 					clearTimeout(restTimer);
 					restTimer = window.setTimeout(rest, 140);
+					effects?.stop();
 					if (playing) startVoice(t);
 					clearTimeout(audioTimer);
 					audioTimer = window.setTimeout(() => {
@@ -2975,6 +3119,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 					a?.removeAttribute("src");
 					a?.load();
 				}
+				effects?.close();
 				for (const s of [...live]) drop(s);
 				pool.close();
 				for (const f of faces) document.fonts.delete(f);

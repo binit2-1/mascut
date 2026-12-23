@@ -211,6 +211,9 @@ export default function Timeline(p: Props) {
     { id: "overlays", code: "V2", label: "Stickers", h: Math.max(ROW + 6, lanes("overlays") * LANE + 8) },
     { id: "shots", code: "V1", label: "Video", h: ROW + 12 },
     { id: "voice", code: "A1", label: "Voice", h: 52 },
+    ...(p.items.some((i) => i.track === "sounds")
+      ? [{ id: "sounds", code: "A3", label: "Effects", h: Math.max(ROW, lanes("sounds") * LANE + 6) }]
+      : []),
     ...(p.plan.audio?.music ? [{ id: "music", code: "A2", label: "Music", h: ROW }] : []),
   ];
   const top: Record<string, number> = {};
@@ -536,7 +539,7 @@ export default function Timeline(p: Props) {
             variant="ghost"
             size="sm"
             title="Delete the selected items (Del)"
-            disabled={!p.selected.some((r) => r.kind === "shot" || r.kind === "overlay")}
+            disabled={!p.selected.some((r) => ["shot", "overlay", "sound"].includes(r.kind))}
             onClick={() => p.onDelete(p.selected)}
           >
             <Trash size={16} /> Delete
@@ -741,7 +744,7 @@ export default function Timeline(p: Props) {
                       height={box.height}
                       selected={primary || p.selected.some((r) => sameRef(r, it.ref))}
                       primary={primary}
-                      off={it.track !== "shots" && p.hidden.overlays}
+                      off={it.track !== "shots" && it.track !== "sounds" && p.hidden.overlays}
                       on={on}
                     />
                   );

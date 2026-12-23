@@ -72,7 +72,7 @@ const (
 	figureSame   = 0.5  // share of one mood
 )
 
-var strong = map[string]bool{"surprised": true, "sad": true, "angry": true, "disappointed": true, "crying": true}
+var strong = map[string]bool{"surprised": true, "sad": true, "angry": true, "disappointed": true, "crying": true, "tired": true}
 var cheerful = map[string]bool{"happy": true, "excited": true, "proud": true}
 
 // figures checks the character that tells the story, when there is one.

@@ -30,6 +30,19 @@ func TestFFmpegArgs(t *testing.T) {
 	}
 }
 
+func TestFFmpegArgsMusicStopsForAPunchline(t *testing.T) {
+	a := strings.Join(ffmpegArgs(ExportJob{FPS: 30, Duration: 9, Narration: "n.wav", Music: "m.mp3", Hushes: [][2]float64{{3, 4}},
+		Clips: []AudioClip{{File: "boing.flac", At: 3, Len: 0.5, Volume: 0.35}}, Out: "o.mp4"}), " ")
+	for _, want := range []string{
+		"[3:a]volume=-17dB,asetnsamples=n=128:p=0,volume='(1-clip(min((t-2.94)/0.06,(4.4-t)/0.4),0,1))':eval=frame[bed]",
+		"[2:a]adelay=delays=3000:all=1,volume=0.35[a1]",
+	} {
+		if !strings.Contains(a, want) {
+			t.Errorf("missing %q in\n%s", want, a)
+		}
+	}
+}
+
 func TestFFmpegArgsMusicIsDuckedUnderVoice(t *testing.T) {
 	a := strings.Join(ffmpegArgs(ExportJob{FPS: 30, Duration: 9, Narration: "n.wav", Music: "m.mp3", Out: "o.mp4"}), " ")
 	for _, want := range []string{

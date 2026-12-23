@@ -29,6 +29,9 @@ func (p *Plan) Stretch(from, to, grown float64) {
 				o.Dur = round3(max(MinShot, end-o.At))
 			}
 		}
+		for j := range b.Sounds {
+			b.Sounds[j].At = rel(b.Sounds[j].At)
+		}
 		for j := range b.Sfx {
 			b.Sfx[j].At = rel(b.Sfx[j].At)
 		}
