@@ -1,0 +1,35 @@
+package main
+
+import (
+	"strings"
+	"time"
+
+	"github.com/wrenlyte/mascut/internal/update"
+)
+
+// newerVersion checks the note about a newer Mascut and its switch.
+func newerVersion(u *user, url string) {
+	check(u.c.Navigate(url + "/?update#projects"))
+	u.wait(`!!document.querySelector(".update-notice")`)
+	said := u.js(`document.querySelector(".update-notice").innerText`)
+	u.expect("the start screen says that a newer version is out", strings.Contains(said, "Mascut 99.1.0 is out") && strings.Contains(said, "Any AI agent"))
+	u.shot("newer-version")
+	u.js(`(()=>{const old=window.runtime;window.runtime=new Proxy(old,{get:(t,k)=>k==="BrowserOpenURL"?(x)=>{window.__opened=x}:t[k]})})()`)
+	u.click(button("See and download"))
+	u.expect("the button opens the download page", strings.HasSuffix(u.js(`window.__opened`), "/releases/tag/v99.1.0"))
+	u.click(`document.querySelector(".update-skip")`)
+	time.Sleep(300 * time.Millisecond)
+	u.expect("it can be put away for this version", u.js(`!document.querySelector(".update-notice")`) == "true" && update.Load().Skip == "99.1.0")
+	check(update.Skip(""))
+	check(u.c.Navigate(url + "/?update2#settings"))
+	u.wait(`!!document.querySelector(".update-switch input")`)
+	time.Sleep(300 * time.Millisecond) // the colour themes above it load
+	u.js(`document.querySelector(".update-switch").scrollIntoView()`)
+	u.click(`document.querySelector(".update-switch input")`)
+	time.Sleep(300 * time.Millisecond)
+	u.expect("it can be switched off in Preferences", update.Load().Off)
+	u.shot("updates-in-preferences")
+	check(u.c.Navigate(url + "/?update3#projects"))
+	time.Sleep(700 * time.Millisecond)
+	u.expect("then nothing is shown", u.js(`!document.querySelector(".update-notice")`) == "true")
+}

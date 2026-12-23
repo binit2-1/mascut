@@ -162,6 +162,10 @@ export function NewCharacter(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['NewCharacter'](arg1, arg2, arg3, arg4);
 }
 
+export function NewVersion(arg1) {
+  return window['go']['main']['App']['NewVersion'](arg1);
+}
+
 export function OpenFoundPage(arg1) {
   return window['go']['main']['App']['OpenFoundPage'](arg1);
 }
@@ -278,6 +282,10 @@ export function SetMusic(arg1, arg2) {
   return window['go']['main']['App']['SetMusic'](arg1, arg2);
 }
 
+export function SetUpdateNotice(arg1) {
+  return window['go']['main']['App']['SetUpdateNotice'](arg1);
+}
+
 export function SetVoice(arg1) {
   return window['go']['main']['App']['SetVoice'](arg1);
 }
@@ -292,6 +300,10 @@ export function Setup(arg1) {
 
 export function SignInAgent(arg1) {
   return window['go']['main']['App']['SignInAgent'](arg1);
+}
+
+export function SkipVersion(arg1) {
+  return window['go']['main']['App']['SkipVersion'](arg1);
 }
 
 export function Songs(arg1, arg2) {
@@ -316,6 +328,10 @@ export function SyncToNarration(arg1) {
 
 export function Themes() {
   return window['go']['main']['App']['Themes']();
+}
+
+export function UpdateNotice() {
+  return window['go']['main']['App']['UpdateNotice']();
 }
 
 export function UseAudio(arg1, arg2, arg3, arg4, arg5, arg6) {

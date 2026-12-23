@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import wails from "../../../wails.json";
 import type { Tab } from "../App";
+import UpdateNotice from "../components/UpdateNotice";
 import { Api, errorText, type gui, type plan } from "../lib/api";
 import { showCharacters } from "../lib/characters";
 
@@ -375,6 +376,7 @@ export default function ProjectsView({
           ))}
         </nav>
         <div className="home-rail-foot">
+          <UpdateNotice current={wails.info.productVersion} />
           <button
             type="button"
             className="home-status-block"

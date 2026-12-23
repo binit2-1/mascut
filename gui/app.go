@@ -22,6 +22,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/sound"
 	"github.com/wrenlyte/mascut/internal/theme"
 	"github.com/wrenlyte/mascut/internal/transcript"
+	"github.com/wrenlyte/mascut/internal/update"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
 
@@ -52,6 +53,10 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) Settings() gui.Settings                          { return a.svc.Settings() }
 func (a *App) SaveSettings(s gui.Settings) error               { return a.svc.SaveSettings(s) }
+func (a *App) NewVersion(current string) *update.Release       { return a.svc.NewVersion(a.ctx, current) }
+func (a *App) SkipVersion(version string) error                { return a.svc.SkipVersion(version) }
+func (a *App) UpdateNotice() bool                              { return a.svc.UpdateNotice() }
+func (a *App) SetUpdateNotice(on bool) error                   { return a.svc.SetUpdateNotice(on) }
 func (a *App) Themes() ([]gui.ThemeInfo, error)                { return a.svc.Themes() }
 func (a *App) CaptionStyles() ([]theme.CaptionStyle, error)    { return a.svc.CaptionStyles() }
 func (a *App) Formats() []plan.FormatSpec                      { return a.svc.Formats() }

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import Characters from "./components/Characters";
 import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
+import { UpdateSwitch } from "./components/UpdateNotice";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { useCreation } from "./lib/creation";
 import { isRecording, useFileDrop } from "./lib/drop";
@@ -181,6 +182,7 @@ export default function App() {
           <>
             <Connections />
             <ThemeView themes={themes} current={settings.theme} onChange={changeAppTheme} />
+            <UpdateSwitch />
           </>
         )}
       </main>

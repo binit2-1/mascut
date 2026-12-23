@@ -8,6 +8,7 @@ import {character} from '../models';
 import {project} from '../models';
 import {voice} from '../models';
 import {sound} from '../models';
+import {update} from '../models';
 import {draft} from '../models';
 import {transcript} from '../models';
 
@@ -91,6 +92,8 @@ export function MoodPicture(arg1:string,arg2:string,arg3:string):Promise<gui.Cha
 
 export function NewCharacter(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<gui.CharacterInfo>;
 
+export function NewVersion(arg1:string):Promise<update.Release>;
+
 export function OpenFoundPage(arg1:string):Promise<void>;
 
 export function OpenKeyPage(arg1:string):Promise<void>;
@@ -149,6 +152,8 @@ export function SetFormat(arg1:string,arg2:string):Promise<void>;
 
 export function SetMusic(arg1:string,arg2:string):Promise<gui.EditResult>;
 
+export function SetUpdateNotice(arg1:boolean):Promise<void>;
+
 export function SetVoice(arg1:voice.Choice):Promise<void>;
 
 export function Settings():Promise<gui.Settings>;
@@ -156,6 +161,8 @@ export function Settings():Promise<gui.Settings>;
 export function Setup(arg1:string):Promise<gui.Setup>;
 
 export function SignInAgent(arg1:string):Promise<Array<agent.Account>>;
+
+export function SkipVersion(arg1:string):Promise<void>;
 
 export function Songs(arg1:string,arg2:string):Promise<gui.SongList>;
 
@@ -168,6 +175,8 @@ export function StopAgent():Promise<void>;
 export function SyncToNarration(arg1:string):Promise<void>;
 
 export function Themes():Promise<Array<gui.ThemeInfo>>;
+
+export function UpdateNotice():Promise<boolean>;
 
 export function UseAudio(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string,arg6:string):Promise<gui.UsedAudio>;
 

@@ -691,3 +691,48 @@ button.home-status-block:hover strong {
 .create-ai small {
   grid-column: 1 / -1;
 }
+
+/* A newer version is out */
+.update-notice {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin: 0 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.update-notice strong {
+  padding-right: 22px;
+}
+.update-notice ul {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--fg-muted);
+  list-style: disc;
+}
+.update-skip {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  padding: 3px;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.update-skip:hover {
+  color: var(--fg);
+}
+.update-switch label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.update-switch {
+  width: 100%;
+  max-width: 1120px;
+  margin: 24px auto 0;
+}
