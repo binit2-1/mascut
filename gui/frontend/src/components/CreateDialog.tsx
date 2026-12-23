@@ -209,6 +209,7 @@ export default function CreateDialog({
             list={mine}
             onAdd={addMine}
             onList={setMine}
+            format={format}
             engineName={engine === "codex" ? "Codex" : "Claude"}
           />
           <div className="create-ai">

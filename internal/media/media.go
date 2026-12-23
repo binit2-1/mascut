@@ -184,6 +184,7 @@ func Expand(paths []string) (files []string, skipped []Skipped) {
 type Options struct {
 	Own    bool // the person gave them for this video, so they may be exported
 	Hidden bool
+	Page   string // the public website it was filmed from
 }
 
 // Add copies files into the project and lists them. The plan is changed, not
@@ -281,6 +282,12 @@ func add(lib *assets.Library, pl *plan.Plan, l List, src, work string, o Options
 	if o.Own {
 		e.License = "supplied by the maker of this video"
 	}
+	if o.Page == "" {
+		o.Page = filmed(sum)
+	}
+	if o.Page != "" { // credited like a screenshot of the page
+		e.Source, e.SourceURL, e.License = "screenshot", o.Page, "recording of a public page (unverified)"
+	}
 	lib.Entries[e.ID] = e
 	if err := lib.Save(); err != nil {
 		return nil, err
@@ -374,6 +381,28 @@ func (f *File) Remember() {
 	if os.MkdirAll(filepath.Dir(notes(f.Sum)), 0o755) == nil {
 		_ = os.WriteFile(notes(f.Sum), data, 0o600)
 	}
+}
+
+// Filmed remembers which public page a recording shows, so it is credited
+// wherever the file is used.
+func Filmed(path, page string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	sum, err := checksum(path, info.Size())
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(notes(sum)), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(strings.TrimSuffix(notes(sum), ".json")+".page", []byte(page), 0o600)
+}
+
+func filmed(sum string) string {
+	data, _ := os.ReadFile(strings.TrimSuffix(notes(sum), ".json") + ".page")
+	return string(data)
 }
 
 func round(x float64) float64 { return float64(int(x*100+0.5)) / 100 }

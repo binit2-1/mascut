@@ -670,6 +670,8 @@ func (d *job) assemble() []string {
 				switch {
 				case n.How == own:
 					d.fitMine(v, n, length)
+				case n.How == "record":
+					d.fitFilm(v, n, length)
 				case n.clear() && v.Type != "logo":
 					v.Type, v.Trim = "cutout", nil
 				case n.How == "footage" || n.How == "meme":

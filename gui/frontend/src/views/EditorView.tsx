@@ -553,6 +553,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                   importing={importing}
                   thumbnails={ed.res?.thumbnails}
                   onImport={() => void importMedia()}
+                  onRecorded={(paths) => void importMedia(paths)}
                   onMusic={(id) => {
                     setSide("audio");
                     void apply({ op: "mix", field: "music", value: id });

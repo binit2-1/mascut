@@ -1929,3 +1929,55 @@
   align-items: center;
   color: inherit;
 }
+
+/* Recording a website, a project, a program or the screen */
+.record[open] {
+  width: min(600px, calc(100vw - 48px));
+}
+.record-ways {
+  grid-template-columns: repeat(4, 1fr);
+}
+.record-fields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.record-fields > label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.record-fields small {
+  color: var(--fg-muted);
+}
+.record-folder,
+.record-row,
+.record-seconds {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.record-folder button {
+  flex: none;
+}
+.record-row .find-kinds button {
+  white-space: nowrap;
+  padding-inline: 14px;
+}
+.record-seconds input {
+  width: 64px;
+}
+.bin-get {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bin-get .add-main {
+  flex: 1;
+}
+.bin-get > :last-child {
+  flex: none;
+}

@@ -113,6 +113,8 @@ export function PickBackground():Promise<string>;
 
 export function PickDrawing():Promise<string>;
 
+export function PickFolder():Promise<string>;
+
 export function PickFont(arg1:string,arg2:string,arg3:plan.Ref):Promise<gui.FontImport>;
 
 export function PickMedia(arg1:string,arg2:string):Promise<gui.EditResult>;
@@ -132,6 +134,10 @@ export function ProjectPoster(arg1:string):Promise<string>;
 export function ProposeEdits(arg1:string,arg2:gui.AgentRequest):Promise<gui.AgentProposal>;
 
 export function RecentProjects():Promise<Array<gui.ProjectInfo>>;
+
+export function Record(arg1:gui.Recording):Promise<Array<string>>;
+
+export function RecordWays():Promise<gui.RecordWays>;
 
 export function RemoveCharacter(arg1:string):Promise<void>;
 
@@ -182,6 +188,8 @@ export function SoundData(arg1:string):Promise<string>;
 export function SoundLibrary(arg1:string):Promise<Array<gui.SoundGroup>>;
 
 export function StopAgent():Promise<void>;
+
+export function StopRecording():Promise<void>;
 
 export function SyncToNarration(arg1:string):Promise<void>;
 

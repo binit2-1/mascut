@@ -16,6 +16,7 @@ import type { EditInput, PPlan } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import FindMedia from "./FindMedia";
 import { MediaNoteEditor, useMediaNotes } from "./OwnMedia";
+import { RecordButton } from "./RecordDialog";
 
 export const mediaDragType = "application/x-mascut-media";
 export const videoExt = /\.(mp4|webm|mov|m4v|gif)$/i;
@@ -40,6 +41,7 @@ type Props = {
   playhead: Playhead;
   onEdit: (e: EditInput) => void;
   onImport: () => void;
+  onRecorded: (paths: string[]) => void;
   onMusic: (id: string) => void;
   importing: boolean;
   thumbnails?: Record<string, string>;
@@ -66,7 +68,17 @@ export default function MediaBin(props: Props) {
   );
 }
 
-function ProjectMedia({ dir, plan, playhead, onEdit, onImport, onMusic, importing, thumbnails }: Props) {
+function ProjectMedia({
+  dir,
+  plan,
+  playhead,
+  onEdit,
+  onImport,
+  onRecorded,
+  onMusic,
+  importing,
+  thumbnails,
+}: Props) {
   const [query, setQuery] = useState("");
   const assets = Object.entries(plan.assets ?? {});
   const [notes, setNotes] = useMediaNotes(dir, Object.keys(plan.assets ?? {}).join());
@@ -84,9 +96,12 @@ function ProjectMedia({ dir, plan, playhead, onEdit, onImport, onMusic, importin
   };
   return (
     <section className="bin" aria-label="Project media">
-      <Button type="button" className="add-main" disabled={importing} onClick={onImport}>
-        <Plus size={16} weight="bold" /> {importing ? "Importing…" : "Import media"}
-      </Button>
+      <div className="bin-get">
+        <Button type="button" className="add-main" disabled={importing} onClick={onImport}>
+          <Plus size={16} weight="bold" /> {importing ? "Importing…" : "Import media"}
+        </Button>
+        <RecordButton label="Record" format={plan.format} onFiles={onRecorded} />
+      </div>
       {assets.length > 8 && (
         <span className="bin-search-wrap">
           <MagnifyingGlass size={13} aria-hidden="true" />

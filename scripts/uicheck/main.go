@@ -1,7 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
 // A third argument "media" checks the voices, keys and online search instead,
-// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, "own" a person's own pictures and clips, "update" the note about a newer version, and "create" checks how a new video is made, with a pretend draft.
+// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, "own" a person's own pictures and clips, "record" filming something from the app, "update" the note about a newer version, and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -180,6 +180,9 @@ func newVideo(u *user, url string) {
 	u.shot("done")
 }
 
+// folder is what a person would choose in the native dialog.
+var folder string
+
 func rpc(svc *gui.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/rpc/")
@@ -197,6 +200,10 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 		}
 		if name == "PickBackground" || name == "PickDrawing" { // a native dialog; the check chose the file
 			check(json.NewEncoder(w).Encode(os.Getenv("UICHECK_FILE")))
+			return
+		}
+		if name == "PickFolder" {
+			check(json.NewEncoder(w).Encode(folder))
 			return
 		}
 		m := reflect.ValueOf(svc).MethodByName(name)
@@ -218,6 +225,10 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 						}
 						emit("agent:event", e)
 					}))
+					continue
+				}
+				if m.Type().In(i) == reflect.TypeFor[func(string)]() {
+					in = append(in, reflect.ValueOf(func(s string) { emit("record:event", s) }))
 					continue
 				}
 				v := reflect.New(m.Type().In(i))
@@ -494,7 +505,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	}
 	check(os.WriteFile(filepath.Join(work, "config", "mascut", "update.json"), []byte(`{"checked":"`+time.Now().Format(time.RFC3339)+`"`+latest+`}`), 0o644))
 
-	if mode == "audio" || mode == "own" { // not into the person's own library
+	if mode == "audio" || mode == "own" || mode == "record" { // not into the person's own library
 		check(os.Setenv("MASCUT_LIBRARY", filepath.Join(work, "library")))
 	}
 
@@ -563,6 +574,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	}
 	if mode == "character" {
 		characters(u, dir)
+		u.finish()
+		return
+	}
+	if mode == "record" {
+		recordings(u, dir, work, srv.URL)
 		u.finish()
 		return
 	}

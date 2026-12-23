@@ -85,6 +85,9 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut transcribe [dir]` | Word timings with local whisper.cpp |
 | `mascut plan init\|sync\|freeze\|validate\|credits` | Work with plan.json |
 | `mascut build` / `preview` / `render` / `check` | Compile, open HyperFrames Studio, render + check frames and loudness |
+| `mascut create ... --media <file or folder>` | Your own pictures and clips, placed where the words are about them. `--use "login.png=when I talk about signing in"` says when, `--private` keeps them from the AI |
+| `mascut media add\|list\|look\|note` | Your own files in a project, and what is known about them |
+| `mascut capture web\|project\|app\|screen` | Films a website, your own project, a program or your screen for the video, with clicks and typing (`--do`) |
 | `mascut assets providers\|search\|add\|list\|use` | Local media library with provenance |
 | `mascut create --script text.txt <dir>` | The same from a finished script, read aloud as it is |
 | `mascut skill install [ws]`, `mascut golden [ws]` | Skill pack (`--global` for every folder, `--upgrade` refreshes the guides), regression check |

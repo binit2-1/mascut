@@ -22,11 +22,12 @@ import (
 type need struct {
 	Key   string   `json:"key"`
 	Show  string   `json:"show"`
-	How   string   `json:"how"` // photo | cutout | logo | footage | meme | sticker | moving | stock | page
+	How   string   `json:"how"` // photo | cutout | logo | footage | meme | sticker | moving | stock | page | record
 	Query string   `json:"query"`
 	Alts  []string `json:"alts,omitempty"`
 	Words string   `json:"words,omitempty"` // where a meme has words of its own: top | bottom
 	URL   string   `json:"url,omitempty"`
+	Do    string   `json:"do,omitempty"` // what happens on a page while it is filmed
 	Of    string   `json:"of,omitempty"` // one of the person's own pictures, to be cut out
 
 	found []candidate
@@ -339,6 +340,12 @@ func (d *job) search(ctx context.Context, n *need) {
 			return
 		}
 		n.found = []candidate{{title: e.Title, file: d.lib.Path(e), res: assets.Result{Provider: "page", ID: e.ID}}}
+	case "record":
+		if err := d.film(ctx, n); err != nil {
+			fail(err)
+			n.tried = len(n.tries()) + 1
+		}
+		return
 	case "footage":
 		d.footage(ctx, n, q, fail)
 		return

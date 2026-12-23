@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText, type gui, type media } from "../lib/api";
+import { RecordButton } from "./RecordDialog";
 
 export type Mine = gui.OwnFile & { use: string; must: boolean; hidden: boolean };
 
@@ -25,11 +26,14 @@ export function OwnMediaPicker({
   onAdd,
   onList,
   engineName,
+  format,
 }: {
   list: Mine[];
   onAdd: (paths: string[]) => void;
   onList: (list: Mine[]) => void;
   engineName: string;
+  /** The shape of the video, for recordings. */
+  format: string;
 }) {
   const pick = (folder: boolean) =>
     void Api.PickOwn(folder)
@@ -87,6 +91,7 @@ export function OwnMediaPicker({
         <Button type="button" variant="outline" size="sm" onClick={() => pick(true)}>
           <FolderOpen /> A folder
         </Button>
+        <RecordButton format={format} onFiles={onAdd} />
       </div>
       <small>
         {list.length === 0

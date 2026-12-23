@@ -136,8 +136,30 @@ func publicPage(ctx context.Context, page string) (*url.URL, error) {
 	return u, nil
 }
 
+// PublicPage refuses addresses on this computer or its network.
+func PublicPage(ctx context.Context, page string) error {
+	_, err := publicPage(ctx, page)
+	return err
+}
+
 // openPage loads a page and waits until it has something to show.
 func openPage(ctx context.Context, page string, w, h int, scale float64) (*run.Chrome, pageInfo, error) {
+	return loadPage(ctx, page, w, h, scale, "", false)
+}
+
+// OpenPage opens a page to record it. first runs in every page before its own
+// scripts. local allows addresses on this computer, for a person's own project.
+func OpenPage(ctx context.Context, page string, w, h int, scale float64, first string, local bool) (c *run.Chrome, title string, err error) {
+	if !local {
+		if _, err := publicPage(ctx, page); err != nil {
+			return nil, "", err
+		}
+	}
+	c, p, err := loadPage(ctx, page, w, h, scale, first, local)
+	return c, firstNonEmpty(p.Title, p.H1, p.Host), err
+}
+
+func loadPage(ctx context.Context, page string, w, h int, scale float64, first string, local bool) (*run.Chrome, pageInfo, error) {
 	var p pageInfo
 	c, err := run.StartChromeContext(ctx, w, h)
 	if err != nil {
@@ -147,6 +169,14 @@ func openPage(ctx context.Context, page string, w, h int, scale float64) (*run.C
 	if err := c.Call("Emulation.setDeviceMetricsOverride", map[string]any{
 		"width": w, "height": h, "deviceScaleFactor": scale, "mobile": false}, nil); err != nil {
 		return fail(err)
+	}
+	if first != "" {
+		if err := c.Call("Page.enable", nil, nil); err != nil {
+			return fail(err)
+		}
+		if err := c.Call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": first}, nil); err != nil {
+			return fail(err)
+		}
 	}
 	if err := c.Navigate(page); err != nil {
 		return fail(err)
@@ -172,7 +202,7 @@ func openPage(ctx context.Context, page string, w, h int, scale float64) (*run.C
 		if ready.IsZero() && (p.Styled || late) && (p.H1 != "" && p.Text != "" || strings.Contains(string(v), "complete")) {
 			ready = time.Now()
 		}
-		if !ready.IsZero() && time.Since(ready) > 2500*time.Millisecond && (p.Length >= 80 || time.Since(ready) > 8*time.Second) {
+		if !ready.IsZero() && time.Since(ready) > 2500*time.Millisecond && (local || p.Length >= 80 || time.Since(ready) > 8*time.Second) {
 			break
 		}
 	}
@@ -181,6 +211,9 @@ func openPage(ctx context.Context, page string, w, h int, scale float64) (*run.C
 	}
 	if p.Host == "" {
 		return fail(errors.New("the page did not load"))
+	}
+	if local {
+		return c, p, nil
 	}
 	if _, err := publicPage(ctx, "https://"+p.Host); err != nil { // it may have been sent elsewhere
 		return fail(err)

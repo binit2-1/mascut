@@ -84,6 +84,7 @@ export namespace draft {
 	    alts?: string[];
 	    words?: string;
 	    url?: string;
+	    do?: string;
 	    of?: string;
 	    asset?: string;
 	    lost?: boolean;
@@ -101,6 +102,7 @@ export namespace draft {
 	        this.alts = source["alts"];
 	        this.words = source["words"];
 	        this.url = source["url"];
+	        this.do = source["do"];
 	        this.of = source["of"];
 	        this.asset = source["asset"];
 	        this.lost = source["lost"];
@@ -605,6 +607,50 @@ export namespace gui {
 	        this.hasDraft = source["hasDraft"];
 	        this.modified = source["modified"];
 	        this.skillDir = source["skillDir"];
+	    }
+	}
+	export class RecordWays {
+	    steps: string;
+	    hidden: string;
+	    asks: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecordWays(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.steps = source["steps"];
+	        this.hidden = source["hidden"];
+	        this.asks = source["asks"];
+	    }
+	}
+	export class Recording {
+	    what: string;
+	    url: string;
+	    mine: boolean;
+	    folder: string;
+	    run: string;
+	    steps: string;
+	    still: boolean;
+	    seconds: number;
+	    format: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Recording(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.what = source["what"];
+	        this.url = source["url"];
+	        this.mine = source["mine"];
+	        this.folder = source["folder"];
+	        this.run = source["run"];
+	        this.steps = source["steps"];
+	        this.still = source["still"];
+	        this.seconds = source["seconds"];
+	        this.format = source["format"];
 	    }
 	}
 	

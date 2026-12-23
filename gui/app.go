@@ -37,6 +37,8 @@ type App struct {
 	exportCancel context.CancelFunc
 	agentMu      sync.Mutex
 	agentCancel  context.CancelFunc
+	recordMu     sync.Mutex
+	recordStop   context.CancelFunc
 }
 
 var audioFiles = []runtime.FileFilter{{DisplayName: "Audio or video", Pattern: "*.wav;*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.flac;*.mp4;*.mov;*.mkv;*.webm"}}
@@ -251,6 +253,43 @@ func (a *App) OwnFiles(paths []string) gui.OwnFiles         { return a.svc.OwnFi
 func (a *App) MediaNotes(dir string) ([]*media.File, error) { return a.svc.MediaNotes(dir) }
 func (a *App) SetMediaNote(dir, id string, n gui.MediaNote) ([]*media.File, error) {
 	return a.svc.SetMediaNote(dir, id, n)
+}
+
+// RecordWays says what this computer can film.
+func (a *App) RecordWays() gui.RecordWays { return a.svc.RecordWays() }
+
+// Record films a website, the person's project, a program or the screen. It
+// says what it does as "record:event"; StopRecording stops it.
+func (a *App) Record(r gui.Recording) ([]string, error) {
+	ctx, stop := context.WithCancel(a.ctx)
+	defer stop()
+	a.recordMu.Lock()
+	if a.recordStop != nil {
+		a.recordMu.Unlock()
+		return nil, errors.New("something is being recorded already")
+	}
+	a.recordStop = stop
+	a.recordMu.Unlock()
+	defer func() { a.recordMu.Lock(); a.recordStop = nil; a.recordMu.Unlock() }()
+	if r.What == "screen" { // Mascut itself is not what they want to show
+		runtime.WindowMinimise(a.ctx)
+		defer runtime.WindowUnminimise(a.ctx)
+	}
+	return a.svc.Record(ctx, r, func(s string) { runtime.EventsEmit(a.ctx, "record:event", s) })
+}
+
+// StopRecording ends Record without a result.
+func (a *App) StopRecording() {
+	a.recordMu.Lock()
+	defer a.recordMu.Unlock()
+	if a.recordStop != nil {
+		a.recordStop()
+	}
+}
+
+// PickFolder chooses a folder, for example a project to film.
+func (a *App) PickFolder() (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose the folder of your project"})
 }
 
 // PickAttachment chooses something to send with a message to the AI.

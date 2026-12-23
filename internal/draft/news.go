@@ -460,7 +460,7 @@ func onPage(quote, body string) bool {
 func (d *job) writeReferences() error {
 	all := append([]*source{}, d.sources...)
 	for _, n := range d.needs { // pages the storyboard asked for itself
-		known := n.How != "page" || n.Asset == "" || !d.wanted(n)
+		known := n.How != "page" && n.How != "record" || n.Asset == "" || !d.wanted(n)
 		for _, s := range all {
 			known = known || s.URL == n.URL
 		}

@@ -87,6 +87,7 @@ figure.json        optional: { "name": "…", "poses": { "palm": { "move": [7,2]
 ```
 
 Read `collage.md` before planning shots and `memes.md` before choosing any meme or GIF.
+`mascut capture web|project|app|screen` films a website, the person's own project, a program or their screen, with clicks and typing; `mascut media` keeps their own pictures and clips (both in `assets.md`).
 `mascut assets meme "<name>"` shows GIFs and transparent stickers on one lettered sheet; `mascut assets cutout <id>` removes a background, also from moving clips.
 A project with its own talking character (an asset of kind `character`)? Read `character.md` too.
 

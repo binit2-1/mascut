@@ -202,6 +202,10 @@ export function PickDrawing() {
   return window['go']['main']['App']['PickDrawing']();
 }
 
+export function PickFolder() {
+  return window['go']['main']['App']['PickFolder']();
+}
+
 export function PickFont(arg1, arg2, arg3) {
   return window['go']['main']['App']['PickFont'](arg1, arg2, arg3);
 }
@@ -240,6 +244,14 @@ export function ProposeEdits(arg1, arg2) {
 
 export function RecentProjects() {
   return window['go']['main']['App']['RecentProjects']();
+}
+
+export function Record(arg1) {
+  return window['go']['main']['App']['Record'](arg1);
+}
+
+export function RecordWays() {
+  return window['go']['main']['App']['RecordWays']();
 }
 
 export function RemoveCharacter(arg1) {
@@ -340,6 +352,10 @@ export function SoundLibrary(arg1) {
 
 export function StopAgent() {
   return window['go']['main']['App']['StopAgent']();
+}
+
+export function StopRecording() {
+  return window['go']['main']['App']['StopRecording']();
 }
 
 export function SyncToNarration(arg1) {

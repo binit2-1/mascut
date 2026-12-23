@@ -100,7 +100,7 @@ func (d *job) summary() string {
 			gifs++
 		case n.How == "cutout":
 			cuts++
-		case n.How == "footage":
+		case n.How == "footage", n.How == "record":
 			clips++
 		case n.How == "logo":
 			logos++
