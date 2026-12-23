@@ -726,11 +726,34 @@ export namespace plan {
 	        this.at = source["at"];
 	    }
 	}
+	export class Sound {
+	    at: number;
+	    asset?: string;
+	    gain?: number;
+	    from?: number;
+	    dur?: number;
+	    hush?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Sound(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.asset = source["asset"];
+	        this.gain = source["gain"];
+	        this.from = source["from"];
+	        this.dur = source["dur"];
+	        this.hush = source["hush"];
+	    }
+	}
 	export class Face {
 	    brows?: string;
 	    eyes?: string;
 	    gaze?: string;
 	    mouth?: string;
+	    mark?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Face(source);
@@ -742,6 +765,7 @@ export namespace plan {
 	        this.eyes = source["eyes"];
 	        this.gaze = source["gaze"];
 	        this.mouth = source["mouth"];
+	        this.mark = source["mark"];
 	    }
 	}
 	export class Overlay {
@@ -944,6 +968,7 @@ export namespace plan {
 	    t: number;
 	    visual?: Visual;
 	    overlay?: Overlay;
+	    sound?: Sound;
 	    field?: string;
 	    value?: number[];
 	
@@ -960,6 +985,7 @@ export namespace plan {
 	        this.t = source["t"];
 	        this.visual = this.convertValues(source["visual"], Visual);
 	        this.overlay = this.convertValues(source["overlay"], Overlay);
+	        this.sound = this.convertValues(source["sound"], Sound);
 	        this.field = source["field"];
 	        this.value = source["value"];
 	    }
@@ -1003,6 +1029,7 @@ export namespace plan {
 	        this.for = source["for"];
 	    }
 	}
+	
 	
 	
 
