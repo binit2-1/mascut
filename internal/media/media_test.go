@@ -163,3 +163,22 @@ func TestLookFails(t *testing.T) {
 		t.Error("the file was lost")
 	}
 }
+
+func TestABrokenDrawingIsLeftOut(t *testing.T) {
+	dir := t.TempDir()
+	for name, c := range map[string]struct {
+		text string
+		good bool
+	}{
+		"good.svg":  {`<?xml version="1.0" encoding="iso-8859-1"?><!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg"><g>&nbsp;</g></svg>`, true},
+		"half.svg":  {`<svg xmlns="http://www.w3.org/2000/svg"><rect`, false},
+		"page.svg":  {`<html><body/></html>`, false},
+		"words.svg": {`hello`, false},
+	} {
+		path := filepath.Join(dir, name)
+		os.WriteFile(path, []byte(c.text), 0o644)
+		if whole(path) != c.good {
+			t.Errorf("%s: whole is %v", name, !c.good)
+		}
+	}
+}

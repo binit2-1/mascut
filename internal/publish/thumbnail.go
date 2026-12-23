@@ -77,6 +77,16 @@ func Thumbnails(ctx context.Context, pr *project.Project, pl *plan.Plan, o Thumb
 	if err != nil {
 		return nil, err
 	}
+	if o.Picture != "" && pl.Assets[o.Picture].File == "" { // checked before anything is thought up or replaced
+		tmp, err := os.MkdirTemp("", "mascut-picture-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(tmp)
+		if o.Picture, err = readable(tmp, o.Picture); err != nil {
+			return nil, err
+		}
+	}
 	ideas := make([]Idea, versions)
 	if strings.TrimSpace(o.Words) == "" {
 		on(agent.Event{Kind: "step", Text: "Thinking of three thumbnails"})
@@ -103,6 +113,28 @@ func Thumbnails(ctx context.Context, pr *project.Project, pl *plan.Plan, o Thumb
 		out = append(out, *t)
 	}
 	return out, nil
+}
+
+// readable gives back a picture file as Mascut can show it: turned into a PNG
+// or JPEG if needed, and not bigger than useful.
+func readable(tmp, file string) (string, error) {
+	p := &plan.Plan{Assets: map[string]plan.Asset{}}
+	added, skipped, err := media.Add(tmp, p, []string{file}, media.Options{Own: true})
+	if err != nil {
+		return "", err
+	}
+	if len(added) == 0 {
+		why := "it is not a picture"
+		if len(skipped) > 0 {
+			why = skipped[0].Why
+		}
+		return "", fmt.Errorf("%s: %s", filepath.Base(file), why)
+	}
+	if f := p.Assets[added[0].ID].File; filepath.IsAbs(f) {
+		return f, nil
+	} else {
+		return filepath.Join(tmp, f), nil
+	}
 }
 
 // figureOf is the character to show: "" for none, an asset of the video, or
@@ -310,7 +342,7 @@ func layouts(wide, figure bool) []layout {
 		return []layout{
 			{words: zone{6, 8, 88, 26}, picture: zone{30, 35, 40, 14}, figure: zone{12, 49, 76, 51}},
 			{words: zone{6, 10, 88, 30}, figure: zone{12, 46, 76, 54}, behind: true},
-			{words: zone{6, 62, 88, 26}, picture: zone{62, 14, 34, 24}, figure: zone{4, 8, 56, 53}},
+			{words: zone{6, 34, 88, 16}, picture: zone{12, 6, 76, 26}, figure: zone{12, 51, 76, 49}},
 		}
 	}
 	return []layout{
@@ -332,6 +364,13 @@ func draw(ctx context.Context, pr *project.Project, pl *plan.Plan, i int, idea I
 	}
 	tpr, tpl, err := project.Create(dir, fmt.Sprintf("%s, thumbnail %d", pl.Title, i+1), pl.Format, "")
 	if err != nil {
+		return nil, err
+	}
+	// Marked at once, so that one that fails halfway can be replaced too.
+	if err := os.MkdirAll(tpr.Path(".mascut"), 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(tpr.Path(".mascut", "thumbnail.json"), []byte("{}"), 0o644); err != nil {
 		return nil, err
 	}
 	tpl.Assets, tpl.Theme, tpl.Fonts = map[string]plan.Asset{}, pl.Theme, pl.Fonts
@@ -372,7 +411,7 @@ func draw(ctx context.Context, pr *project.Project, pl *plan.Plan, i int, idea I
 		clear = ext == ".svg" || ext != ".jpg" && ext != ".jpeg" && ext != ".mp4" && assets.CleanCut(file) == nil
 	}
 	if shown != "" && l.behind && !clear {
-		b.Visual = plan.Visual{Type: "plain", Backdrop: &plan.Background{Asset: shown, Dim: 0.7}}
+		b.Visual = plan.Visual{Type: "plain", Backdrop: &plan.Background{Asset: shown, Dim: 0.6}}
 	} else if shown != "" {
 		if z := &l.picture; *z == (zone{}) { // something without a background cannot fill the frame
 			*z = zone{l.words.x + l.words.w*0.2, l.words.y + l.words.h + 4, l.words.w * 0.6, 92 - l.words.y - l.words.h}

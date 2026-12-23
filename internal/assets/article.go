@@ -126,7 +126,7 @@ func publicPage(ctx context.Context, page string) (*url.URL, error) {
 	}
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
 	if err != nil {
-		return nil, fmt.Errorf("%s could not be found: check the link", u.Hostname())
+		return nil, fmt.Errorf("%s could not be found: check the link and the internet connection", u.Hostname())
 	}
 	for _, ip := range ips {
 		if !public(ip.Unmap()) {
@@ -211,6 +211,9 @@ func loadPage(ctx context.Context, page string, w, h int, scale float64, first s
 	}
 	if p.Host == "" {
 		return fail(errors.New("the page did not load"))
+	}
+	if p.Host == "chromewebdata" { // Chrome's own page about an error
+		return fail(fmt.Errorf("%s could not be reached: check the link and the internet connection", page))
 	}
 	if local {
 		return c, p, nil

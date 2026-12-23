@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -272,6 +273,8 @@ func add(lib *assets.Library, pl *plan.Plan, l List, src, work string, o Options
 			}
 		}
 		f.Width, f.Height = w, h
+	} else if !whole(src) {
+		return nil, errors.New("it is damaged, or not an SVG drawing")
 	}
 	f.ID = lib.MakeID("my " + strings.TrimSuffix(f.Name, filepath.Ext(f.Name)))
 	e, err := lib.AddFile(use, assets.AddOptions{ID: f.ID, Own: o.Own})
@@ -295,6 +298,33 @@ func add(lib *assets.Library, pl *plan.Plan, l List, src, work string, o Options
 	assets.Keep(pl, e)
 	f.Note = remembered(sum)
 	return f, nil
+}
+
+// whole reports whether an SVG file can be read to its end.
+func whole(path string) bool {
+	in, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer in.Close()
+	d, svg := xml.NewDecoder(in), false
+	d.Strict = true
+	d.Entity = xml.HTMLEntity
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	for {
+		t, err := d.Token()
+		if err == io.EOF {
+			return svg
+		}
+		if err != nil {
+			return false
+		}
+		if e, ok := t.(xml.StartElement); ok && !svg {
+			if svg = e.Name.Local == "svg"; !svg {
+				return false
+			}
+		}
+	}
 }
 
 // measure reads the size of a picture or clip as it is seen: phones store
