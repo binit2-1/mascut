@@ -1,8 +1,7 @@
 # The character
 
 A drawn figure that tells the story as if the owner of the channel stood in the video. Mascut moves its
-mouth to the sounds of the voice, makes it blink, and lets it land with a small bounce when the mood
-changes. You choose when it is there, where, and in which mood. The measurements are in `character-study.md`.
+mouth to the sounds of the voice, makes it blink, and changes its pose when the mood changes. You choose when it is there, where, and in which mood. The measurements are in `character-study.md`.
 
 ```jsonc
 { "type": "character", "mood": "explaining", "at": 1.2, "x": 21 }              // lower left, hand towards the content on its right
@@ -43,6 +42,52 @@ Real mistakes from a draft, and what is right:
 | "He delivered Mocha, Scheme wearing a Java costume." | `excited`, arms up | `open`: here it is |
 | "The catch?" | – | `thinking` |
 | "typeof null still returns object." | `surprised` | `worried`: here we go again |
+
+## The face: what makes it a person
+
+`"face"` changes the face for one moment, on top of the mood. Leave out what the mood should decide.
+
+```jsonc
+{ "type": "character", "mood": "neutral", "at": 1.4, "x": 57, "y": 77, "scale": 78, "face": { "brows": "right-up", "mouth": "smirk" } }
+{ "type": "character", "mood": "neutral", "at": 0.8, "face": { "eyes": "squint", "brows": "down", "gaze": "content", "mouth": "flat" } }
+```
+
+| field | words |
+|---|---|
+| `brows` | `up`, `down`, `left-up`, `right-up`, `worried`, `angry` |
+| `eyes` | `wide`, `squint`, `half`, `closed`, `happy` (laughing) |
+| `gaze` | `viewer`, `content` (the thing beside it), `up`, `down`, `away` |
+| `mouth` | `smile`, `smirk`, `flat`, `frown` |
+
+Left and right are sides of the picture, before `flip`. A character built from poses and a face
+(`mascut character build`) can do all of this. One made from a single drawing, such as Milo, can do it roughly,
+but it cannot look around.
+
+| what the speaker does | mood | face |
+|---|---|---|
+| teases, is ironic, corrects itself ("well … the drawn version") | `open`, `happy` | `brows` right-up, `mouth` smirk |
+| doubts, distrusts a result | `unsure`, `neutral` | `eyes` squint, `gaze` content |
+| looks closely at code or a chart | `neutral` | `eyes` squint, `brows` down, `gaze` content |
+| hesitates before the truth | `explaining` | `gaze` away, `brows` worried, `mouth` flat |
+| is about to show something | `explaining` | `gaze` content |
+| lands the punchline | the mood it has | `gaze` viewer, one brow up |
+| panics | `surprised`, then `worried`, each bigger than the one before | `eyes` wide |
+
+How to make it feel human (measured, see "Eyes and brows" in `character-study.md`):
+- **Change the face more often than the pose**, about once a second in a lively passage: the same mood with another
+  `face` is a new expression. Between changes it stands still; do not add movement.
+- **A change is a cut on a word.** Mascut does not ease it. Its eyes go to the next thing just before the pose follows,
+  and a stressed word lifts its brows; that happens by itself.
+- **Uneven beats mirrored.** One brow up says more than two.
+- **Use the size.** Small beside the content (`scale` 40 to 46), half the frame for a line of its own (50 to 55), the
+  face filling the frame for a confession, a panic or one raised brow (`scale` 75 to 80, `x` 57, `y` 77). Two sizes of
+  the same feeling right after each other read as escalation.
+- **Lean in** from an edge (`enter` left, `rot` 7) at most once or twice in 30 seconds.
+- **Write it as speech.** Short sentences, a pause before the joke ("Well…", "Creepy, right?"), laughing at itself.
+- **Leave the face alone** in about half of the moments. A mood already has one.
+
+Mistakes to avoid: a face that acts out the topic instead of the speaker's attitude; `closed` eyes for longer than half
+a second; `angry` brows on a smiling mood, unless it is mischief; a face change without a word that causes it.
 
 ## Rules
 - **On screen 50 to 75 % of the time**, in stretches of 2 to 6 seconds, away for 1 to 3 seconds between them.

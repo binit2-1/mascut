@@ -23,6 +23,7 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
 2. **Add what the human asked for**, and nothing they did not:
    - `--character NAME`: a drawn narrator. `mascut character list` shows the saved ones, `mascut character sample` adds Milo,
      `mascut character new drawing.svg` makes one from the human's drawing (2 to 4 minutes, once).
+     `mascut character build <folder>` makes one that acts with its brows, eyes and gaze, from several poses and one face (below).
    - `--background black` (or `#rrggbb`, or a picture or video file) instead of the faint grid.
    - `--format vertical` for Shorts and Reels. `--lang hi` for Hindi. `--source URL` for a page it must be built on.
    - `--with codex` when you are Codex, so that the planning runs on the same account.
@@ -44,6 +45,29 @@ ask to run them outside of the sandbox. "Could not answer" or a Chrome that does
 storyboard yourself instead: say what is blocked.
 
 Free by default: the voice runs on this computer. Ask before `--engine elevenlabs` or `sarvam`, because they cost money.
+
+## A character that acts with its face
+
+`mascut character build <folder> [--name N]` needs no AI and takes a second. Run it again after every change to the files.
+
+```
+poses/palm.svg …   one drawing per pose. Each has a layer (id) "face": the empty skin of the face.
+                   Whatever has to lie over the face (hair, a hand, outlines) comes after that layer.
+face.svg           one face, with these layers:
+                   browL browR · eyeL-top eyeL-bottom eyeR-top eyeR-bottom (the lid lines, as open strokes)
+                   irisL irisR (drawn whole, also what the lid hides) · pupilL pupilR
+                   mouth-smile-open …: smile | flat | frown, then closed slight open wide teeth round pucker lip
+figure.json        optional: { "name": "…", "poses": { "palm": { "move": [7,2], "face": [669,362,212,0] } },
+                   "moods": { "sad": { "body": "pockets", "look": {…} } } }
+```
+
+- L and R are sides of the picture. `face` is [middle x, middle y, width, degrees] in the pose's coordinates; `move` lines the bodies up
+  so the figure does not jump between poses (align something that never moves, such as a zip or collar).
+- Names of poses that find their moods by themselves: `palm` `open` `pointing` `finger` `pockets` `fists` `chin` `forehead` `shrug` `shock`;
+  a pose named after a mood is used for that mood. Missing mouths are replaced by the nearest one, so start with closed, open, wide and round.
+- Then look at the sheet it prints, at full size: brows hidden by hair, a mouth on the jaw, a face too far to one side. Correct `figure.json`.
+- `mascut character use <name> <project>` puts a saved character into a project you build by hand.
+- Only have a flat PNG of each pose? `scripts/trace-pose` in the Mascut project turns one into layers.
 
 ## By hand (copy this checklist and tick it off)
 

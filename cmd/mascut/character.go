@@ -11,10 +11,11 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/character"
+	"github.com/wrenlyte/mascut/internal/project"
 )
 
 func init() {
-	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | build <folder> | redo <name> <mood> \"what to change\" | remove <name>] [--with claude|codex]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
+	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with claude|codex]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
 }
 
 func findCharacter(name string) (*character.Character, error) {
@@ -72,6 +73,25 @@ func cmdCharacter(args []string) error {
 		return show(character.New(ctx, pos[1], *name, *with, *redraw, on))
 	case pos[0] == "build" && len(pos) == 2:
 		return show(character.Build(ctx, pos[1], *name))
+	case pos[0] == "use" && len(pos) == 3:
+		c, err := findCharacter(pos[1])
+		if err != nil {
+			return err
+		}
+		pr, err := project.Open(pos[2])
+		if err != nil {
+			return err
+		}
+		pl, err := pr.Plan()
+		if err != nil {
+			return err
+		}
+		id, err := character.Use(c.ID, pr.Dir, pl)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s is in the project: use {\"type\":\"character\",\"asset\":%q}\n", c.Name, id)
+		return pr.Save(pl)
 	case pos[0] == "redo" && len(pos) == 4:
 		c, err := findCharacter(pos[1])
 		if err != nil {
@@ -85,5 +105,5 @@ func cmdCharacter(args []string) error {
 		}
 		return character.Remove(c.ID)
 	}
-	return errors.New("usage: mascut character [list | sample | new <file> | build <folder> | redo <name> <mood> <change> | remove <name>]")
+	return errors.New("usage: mascut character [list | sample | new <file> | build <folder> | use <name> <project> | redo <name> <mood> <change> | remove <name>]")
 }
