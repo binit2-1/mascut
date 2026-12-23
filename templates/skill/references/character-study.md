@@ -86,3 +86,31 @@ A price is not sad, a launch is not shocking, a date is nothing at all.
 - The mood bends all of them: the same sound is a grin in `excited` and pulled down in `worried`.
 - Eyes and brows belong to the gesture and stay still while it talks.
 Mascut does this by itself from the recording.
+
+## Eyes and brows
+
+Measured from the first 3 minutes of "1.1M YouTube Videos": every frame (5,400), of which 3,998 show the face; 119 expressions, ten of the changes looked at frame by frame.
+
+**The brow cuts the eye.** This is the main trick. An eye is never made flatter as a whole. A lowered brow takes the top of the eye away along a straight edge; the iris keeps its shape and is cut with it. A brow that slants cuts at a slant. Cheeks do the same from below.
+
+| what the speaker does | brows | eyes | mouth |
+|---|---|---|---|
+| tells, explains | high, nearly under the hair | big and round, at you | open smile |
+| is smug, sceptical, jokes ("… and nothing else", "8 terabytes") | ONE flat and low, the other high | the one under the low brow cut off, the other round | slanted smile |
+| admits a problem ("costs millions", "a few problems") | inner ends up | tops cut at a slant | pulled down, or teeth |
+| objects ("first of all, chillax") | both down to the nose | inner upper corners cut off | square, teeth |
+| looks forward ("Nice.", "Let's") | high | pushed up from below | wide grin |
+| does not know | pressed, uneven | a little cut | pulled down |
+| is tired or sorry for itself | outer ends down | tops cut, looking down and away from you | small, down |
+
+The moods thinking, pointing, surprised and neutral had too few clear examples here. Their faces in Mascut are our own choice in the same grammar.
+
+**What makes it feel like a person**
+- **Expressions change often:** a median of 1.0 s each. Many are a new face on the same pose.
+- **A change is a cut.** Pose and face are new from one frame to the next, on a word. No easing, no bounce.
+- **Between changes everything but the mouth stands still.** Measured movement: none. The liveliness comes from the changes, not from swaying.
+- **Faces are uneven.** One brow higher, a slanted mouth.
+- It looks at **you**, and away only when it is unsure or tired.
+- It comes **closer** for a confession, leans in from an edge or hangs from the top now and then.
+- The things beside it keep moving (a number counts up) while it stands still.
+- No blink was found in 124 s with the face. Mascut's rare blinks, the eyes that go to a thing just before the hand does, and the brow that lifts on a stressed word are our own additions.
