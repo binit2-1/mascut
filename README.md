@@ -115,7 +115,8 @@ cancel an in-progress render. Drop files anywhere: pictures and clips go into **
 sound effect. On the start screen a dropped recording starts a new video, and over the AI chat it joins your message
 ("play this when I say panic"). In **AI**, choose one of the agents on your computer, then
 request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal
-before applying it as one undoable edit.
+before applying it as one undoable edit. **Publish kit**, next to Export, makes three thumbnails, titles, a description with credits, tags and
+subtitles for you to copy; **Edit** opens a thumbnail in the editor, and it is drawn again when you come back.
 
 Select a title, kinetic text, code shot, or text overlay and use **Inspector → Font family**.
 **Add font** imports and immediately applies a TTF, OTF, WOFF, or WOFF2 file. Imported fonts are

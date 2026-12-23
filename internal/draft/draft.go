@@ -691,6 +691,9 @@ func (d *job) assemble() []string {
 		fix := func(v *plan.Visual) bool {
 			ok := resolve(&v.Asset, v.Type+" shot") && resolve(&v.Vs, "logo")
 			resolve(&v.Bg, "background")
+			if b := v.Backdrop; b != nil && b.Asset != "" && !resolve(&b.Asset, "background") && b.Color == "" {
+				v.Backdrop = nil
+			}
 			for i, c := range v.Cards {
 				if why := d.unreal[cardKey(c)]; why != "" && quotes(c) {
 					missing = append(missing, b.ID+": "+why)
