@@ -1161,6 +1161,12 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		};
 	}
 	// src/renderer/character.ts
+	var nearest = {
+		open: "explaining",
+		idea: "explaining",
+		worried: "unsure"
+	};
+	var moodOf = (c, name) => c.moods[name] ?? c.moods[nearest[name]] ?? c.moods.explaining ?? {};
 	var parents = {
 		head: "body",
 		armL: "body",
@@ -1205,7 +1211,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	};
 	var css = (m) => `matrix(${m.map((v) => +v.toFixed(4)).join(" ")})`;
 	var n = (v) => +v.toFixed(2);
-	/** The mouth in one of five shapes, bent by the mood. */
+	/** The mouth in one of eight shapes, bent by the mood. */
 	function mouthSVG(shape, curve, box, ink) {
 		const [cx, cy, w] = box;
 		const k = Math.max(-1, Math.min(1, curve));
@@ -1213,14 +1219,29 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 		const half = w / 2;
 		const cornerY = cy - k * w * .13;
 		if (shape === 0) return `<path d="M${n(cx - half)} ${n(cornerY)}Q${n(cx)} ${n(cy + k * w * .42)} ${n(cx + half)} ${n(cornerY)}" ${line}/>`;
-		if (shape === 3) return `<ellipse cx="${n(cx)}" cy="${n(cy + w * .06)}" rx="${n(w * .23)}" ry="${n(w * .29)}" fill="#5b1622" stroke="${ink}" stroke-width="${n(w * .085)}"/>`;
-		const H = w * (shape === 1 ? .26 : shape === 2 ? .62 : .34);
-		const hw = half * (shape === 1 ? .8 : shape === 2 ? .96 : 1);
+		if (shape === 3 || shape === 6) {
+			const [rx, ry] = shape === 3 ? [.27, .3] : [.15, .18];
+			return `<ellipse cx="${n(cx)}" cy="${n(cy + w * .06)}" rx="${n(w * rx)}" ry="${n(w * ry)}" fill="#5b1622" stroke="${ink}" stroke-width="${n(w * .085)}"/>`;
+		}
+		const H = w * {
+			1: .2,
+			2: .64,
+			4: .32,
+			5: .42,
+			7: .24
+		}[shape];
+		const hw = half * {
+			1: .78,
+			2: .96,
+			4: 1,
+			5: .9,
+			7: .74
+		}[shape];
 		const top = cornerY + (k < 0 ? -H * (.5 - k * .7) : -H * .12 + k * w * .1);
 		const bottom = cornerY + (k < 0 ? H * (1.5 + k * .7) : H * 1.75 + k * w * .1);
 		const bow = (y1, y2) => `M${n(cx - hw)} ${n(cornerY)}Q${n(cx)} ${n(y1)} ${n(cx + hw)} ${n(cornerY)}Q${n(cx)} ${n(y2)} ${n(cx - hw)} ${n(cornerY)}Z`;
 		const gap = bottom - top;
-		return `${shape === 4 ? `<path d="${bow(top, bottom)}" fill="#fff"/><path d="M${n(cx - hw)} ${n(cornerY)}Q${n(cx)} ${n((top + bottom) / 2)} ${n(cx + hw)} ${n(cornerY)}" fill="none" stroke="${ink}" stroke-width="${n(w * .04)}"/>` : `<path d="${bow(top, bottom)}" fill="#5b1622"/><path d="${bow(bottom - gap * .42, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * (shape === 2 ? .3 : .36))}" fill="#fff"/>`}<path d="${bow(top, bottom)}" ${line}/>`;
+		return `${shape === 4 ? `<path d="${bow(top, bottom)}" fill="#fff"/><path d="M${n(cx - hw)} ${n(cornerY)}Q${n(cx)} ${n((top + bottom) / 2)} ${n(cx + hw)} ${n(cornerY)}" fill="none" stroke="${ink}" stroke-width="${n(w * .04)}"/>` : shape === 7 ? `<path d="${bow(top, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * .62)}" fill="#fff"/>` : `<path d="${bow(top, bottom)}" fill="#5b1622"/><path d="${bow(bottom - gap * .42, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * (shape === 2 ? .3 : .36))}" fill="#fff"/>`}<path d="${bow(top, bottom)}" ${line}/>`;
 	}
 	function shutEye(box, least, happy, ink) {
 		const [x, y] = box;
@@ -1246,7 +1267,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	};
 	/** The figure in one mood, as markup. poseFigure moves it. */
 	function figureSVG(c, moodName, urls) {
-		const mood = c.moods[moodName] ?? c.moods.explaining ?? {};
+		const mood = moodOf(c, moodName);
 		if (mood.art) {
 			const [x, y, w, h] = c.view;
 			return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><g data-all=""><image href="${urls[mood.art] ?? ""}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
@@ -1285,10 +1306,19 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 	}
 	/** Puts the figure in its place for time t (seconds since the mood began). */
 	function poseFigure(svg, c, moodName, t, mouth, clock = t) {
-		const mood = c.moods[moodName] ?? c.moods.explaining ?? {};
+		const mood = moodOf(c, moodName);
 		const [vx, vy, vw, vh] = c.view;
 		const foot = [vx + vw / 2, vy + vh];
-		const talk = mouth === 0 ? 0 : mouth === 2 ? 1 : .5;
+		const talk = [
+			0,
+			.35,
+			1,
+			.6,
+			.4,
+			.7,
+			.35,
+			.3
+		][mouth];
 		const poses = {};
 		for (const [part, p] of Object.entries(mood.poses ?? {})) poses[part] = {
 			...p,
@@ -1658,7 +1688,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 				const [, , vw, vh] = fig.view;
 				const tall = w / 100 * L.w * (vh / vw) * 100 / L.h;
 				const top = o.y || 101.5 - tall / 2;
-				const left = o.x || (vertical(L) ? 50 : 79);
+				const left = o.x || (vertical(L) ? 50 : 21);
 				const mood = o.mood ?? "explaining";
 				const from = beatStart + (o.at ?? 0);
 				const { there, inMood } = since(c.doc, o.asset, o.mood, from);

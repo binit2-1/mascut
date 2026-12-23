@@ -47,6 +47,7 @@ type Input struct {
 	ProjectDir string
 	Words      []transcript.Word // caption words (script text, Whisper timing)
 	Spoken     []transcript.Word // every spoken word, for the mouth of a character
+	Sounds     []lipsync.Sound   // what was heard in the narration; better than Spoken when there is any
 	Theme      *theme.Theme
 	Caption    *theme.CaptionStyle
 	// AssetFile resolves an asset id to an absolute file path (library cache).
@@ -228,7 +229,12 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		}
 	}
 	if len(doc.Characters) > 0 {
-		doc.Mouth = lipsync.Track(in.Spoken, loudness(out.Copies[doc.Narration]))
+		loud := loudness(out.Copies[doc.Narration])
+		if len(in.Sounds) > 0 {
+			doc.Mouth = lipsync.Mouths(in.Sounds, loud)
+		} else {
+			doc.Mouth = lipsync.Track(in.Spoken, loud)
+		}
 	}
 	if p.Audio.Music != "" {
 		if in.AssetFile == nil {

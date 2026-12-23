@@ -305,7 +305,7 @@ function overlayHTML(c: Ctx, o: Overlay, i: number, r: () => number, beatStart: 
       // Without a height it stands on the lower edge, a little cut off.
       const tall = ((w / 100) * L.w * (vh / vw) * 100) / L.h;
       const top = o.y || 101.5 - tall / 2;
-      const left = o.x || (vertical(L) ? 50 : 79);
+      const left = o.x || (vertical(L) ? 50 : 21); // its open arm points to the content
       const mood = o.mood ?? "explaining";
       const from = beatStart + (o.at ?? 0);
       const { there, inMood } = since(c.doc, o.asset, o.mood, from);

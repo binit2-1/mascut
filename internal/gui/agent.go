@@ -190,7 +190,7 @@ func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, 
 		}
 	}
 	if p.Duration() > 0 {
-		if _, _, err := pipeline.StudioBundle(pr, after); err != nil {
+		if _, _, err := pipeline.PreviewBundle(pr, after); err != nil {
 			return fmt.Errorf("the proposed video could not build: %w", err)
 		}
 	}

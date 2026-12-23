@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -226,7 +227,7 @@ func (s *Service) Watch(dir string, changed func()) {
 
 type fileStamp struct {
 	plan   string
-	scenes string
+	scenes string // and what else is drawn from files: the mouths of a character
 }
 
 func stamp(dir string) fileStamp {
@@ -240,5 +241,7 @@ func stamp(dir string) fileStamp {
 			st.scenes += fmt.Sprint(e.Name(), fi.ModTime().UnixNano(), fi.Size(), ";")
 		}
 	}
+	mouths, _ := filepath.Glob(filepath.Join(dir, ".mascut", pipeline.MouthFiles))
+	st.scenes += strings.Join(mouths, ";")
 	return st
 }

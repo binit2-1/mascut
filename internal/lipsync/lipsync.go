@@ -1,7 +1,7 @@
-// Package lipsync decides which of five mouths a talking figure shows when.
-// It is not phonetics: the letters of each word give a rhythm of shapes, and
-// the loudness of the voice closes the mouth in every pause. That is what
-// hand-drawn talking heads do too: few shapes, each held for some frames.
+// Package lipsync decides which of eight mouths a talking figure shows when.
+// Rhubarb Lip Sync hears the sounds (rhubarb.go), and the loudness of the
+// voice closes the mouth in every pause. Until Rhubarb is there, Track guesses
+// a rhythm from the letters of each word, which is only roughly in time.
 package lipsync
 
 import (
@@ -18,6 +18,9 @@ const (
 	Wide
 	Round
 	Teeth
+	Open   // between slight and wide
+	Pucker // "oo", "w"
+	Bite   // "f", "v": teeth on the lower lip
 )
 
 // Cue holds a shape from T until the next cue.
@@ -84,7 +87,7 @@ func shapesOf(word string) (out []int) {
 	return out
 }
 
-// Track gives the mouth for a whole narration. loud holds how loud the voice
+// Track guesses the mouth for a whole narration from its words. loud holds how loud the voice
 // is every Step seconds, 0 to 1; without it the word times decide alone.
 func Track(words []transcript.Word, loud []float64) []Cue {
 	out := []Cue{{0, Closed}}

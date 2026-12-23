@@ -137,7 +137,7 @@ func (s *Service) PreviewDoc(dir string) (string, error) {
 
 // docFor compiles pl into the preview bundle and returns its doc as JSON.
 func (s *Service) docFor(pr *project.Project, pl *plan.Plan) (string, map[string]string, error) {
-	out, doc, err := pipeline.StudioBundle(pr, pl)
+	out, doc, err := pipeline.PreviewBundle(pr, pl)
 	if err != nil {
 		return "", nil, err
 	}

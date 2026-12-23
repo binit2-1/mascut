@@ -13,6 +13,7 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/compile"
 	"github.com/wrenlyte/mascut/internal/compile/studio"
+	"github.com/wrenlyte/mascut/internal/lipsync"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
@@ -25,8 +26,6 @@ import (
 // MASCUT_ENGINE or the CLI's --engine flag.
 var Engine = orDefault(os.Getenv("MASCUT_ENGINE"), "studio")
 
-// StudioBundle compiles the plan for Mascut's renderer. The output is not
-// written anywhere: serve it with Output.Handler (preview and export).
 func hasCharacter(pl *plan.Plan) bool {
 	for _, b := range pl.Beats {
 		for _, o := range b.Overlays {
@@ -38,7 +37,19 @@ func hasCharacter(pl *plan.Plan) bool {
 	return false
 }
 
+// StudioBundle compiles the plan for Mascut's renderer. The output is not
+// written anywhere: serve it with Output.Handler (preview and export).
 func StudioBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.Doc, error) {
+	return bundle(pr, pl, true)
+}
+
+// PreviewBundle is StudioBundle without waiting for slow work: the mouth of a
+// character is roughly in time until the exact one has been worked out.
+func PreviewBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.Doc, error) {
+	return bundle(pr, pl, false)
+}
+
+func bundle(pr *project.Project, pl *plan.Plan, wait bool) (*compile.Output, *studio.Doc, error) {
 	th, err := theme.Load(orDefault(pl.Theme, "catppuccin-mocha"))
 	if err != nil {
 		return nil, nil, err
@@ -58,13 +69,15 @@ func StudioBundle(pr *project.Project, pl *plan.Plan) (*compile.Output, *studio.
 		}
 	}
 	var spoken []transcript.Word
+	var sounds []lipsync.Sound
 	if hasCharacter(pl) {
 		if spoken, err = transcript.Load(pr.Abs(pl.Audio.Transcript)); err != nil {
 			spoken = SyntheticWords(pl)
 		}
+		sounds = Sounds(pr, pl, wait)
 	}
 	return studio.Compile(studio.Input{
-		Plan: pl, ProjectDir: pr.Dir, Words: words, Spoken: spoken, Theme: th, Caption: cs,
+		Plan: pl, ProjectDir: pr.Dir, Words: words, Spoken: spoken, Sounds: sounds, Theme: th, Caption: cs,
 		AssetFile: func(id string) (string, error) {
 			p, err := assetFile(pr, pl, id)
 			if err != nil {

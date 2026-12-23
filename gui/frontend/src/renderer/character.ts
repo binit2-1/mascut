@@ -3,7 +3,8 @@
 // stand in every mood. Everything here is a function of the time, so a frame
 // looks the same in the preview and in the export.
 
-export type Mouth = 0 | 1 | 2 | 3 | 4; // closed, slightly open, wide, round, teeth
+// closed, slightly open, wide, round, teeth, open, puckered, teeth on the lip
+export type Mouth = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export interface Pose {
   rot?: number; // degrees, clockwise
@@ -51,6 +52,11 @@ export interface Character {
   moods: Record<string, Mood>;
 }
 
+// Characters made before a mood existed use the nearest one they have.
+const nearest: Record<string, string> = { open: "explaining", idea: "explaining", worried: "unsure" };
+const moodOf = (c: Character, name: string): Mood =>
+  c.moods[name] ?? c.moods[nearest[name]] ?? c.moods.explaining ?? {};
+
 // What moves along with what. Everything hangs on the body.
 const parents: Record<string, string> = {
   head: "body",
@@ -81,7 +87,7 @@ const about = (p: Pose, [px, py]: [number, number]): M => {
 const css = (m: M) => `matrix(${m.map((v) => +v.toFixed(4)).join(" ")})`;
 const n = (v: number) => +v.toFixed(2);
 
-/** The mouth in one of five shapes, bent by the mood. */
+/** The mouth in one of eight shapes, bent by the mood. */
 export function mouthSVG(shape: Mouth, curve: number, box: number[], ink: string): string {
   const [cx, cy, w] = box;
   const k = Math.max(-1, Math.min(1, curve));
@@ -91,11 +97,12 @@ export function mouthSVG(shape: Mouth, curve: number, box: number[], ink: string
   if (shape === 0) {
     return `<path d="M${n(cx - half)} ${n(cornerY)}Q${n(cx)} ${n(cy + k * w * 0.42)} ${n(cx + half)} ${n(cornerY)}" ${line}/>`;
   }
-  if (shape === 3) {
-    return `<ellipse cx="${n(cx)}" cy="${n(cy + w * 0.06)}" rx="${n(w * 0.23)}" ry="${n(w * 0.29)}" fill="#5b1622" stroke="${ink}" stroke-width="${n(w * 0.085)}"/>`;
+  if (shape === 3 || shape === 6) {
+    const [rx, ry] = shape === 3 ? [0.27, 0.3] : [0.15, 0.18]; // "or" and "oo"
+    return `<ellipse cx="${n(cx)}" cy="${n(cy + w * 0.06)}" rx="${n(w * rx)}" ry="${n(w * ry)}" fill="#5b1622" stroke="${ink}" stroke-width="${n(w * 0.085)}"/>`;
   }
-  const H = w * (shape === 1 ? 0.26 : shape === 2 ? 0.62 : 0.34);
-  const hw = half * (shape === 1 ? 0.8 : shape === 2 ? 0.96 : 1);
+  const H = w * { 1: 0.2, 2: 0.64, 4: 0.32, 5: 0.42, 7: 0.24 }[shape];
+  const hw = half * { 1: 0.78, 2: 0.96, 4: 1, 5: 0.9, 7: 0.74 }[shape];
   const top = cornerY + (k < 0 ? -H * (0.5 - k * 0.7) : -H * 0.12 + k * w * 0.1);
   const bottom = cornerY + (k < 0 ? H * (1.5 + k * 0.7) : H * 1.75 + k * w * 0.1);
   const bow = (y1: number, y2: number) =>
@@ -104,7 +111,9 @@ export function mouthSVG(shape: Mouth, curve: number, box: number[], ink: string
   const inside =
     shape === 4
       ? `<path d="${bow(top, bottom)}" fill="#fff"/><path d="M${n(cx - hw)} ${n(cornerY)}Q${n(cx)} ${n((top + bottom) / 2)} ${n(cx + hw)} ${n(cornerY)}" fill="none" stroke="${ink}" stroke-width="${n(w * 0.04)}"/>`
-      : `<path d="${bow(top, bottom)}" fill="#5b1622"/><path d="${bow(bottom - gap * 0.42, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * (shape === 2 ? 0.3 : 0.36))}" fill="#fff"/>`;
+      : shape === 7
+        ? `<path d="${bow(top, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * 0.62)}" fill="#fff"/>`
+        : `<path d="${bow(top, bottom)}" fill="#5b1622"/><path d="${bow(bottom - gap * 0.42, bottom)}" fill="#e4616a"/><path d="${bow(top, top + gap * (shape === 2 ? 0.3 : 0.36))}" fill="#fff"/>`;
   return `${inside}<path d="${bow(top, bottom)}" ${line}/>`;
 }
 
@@ -126,7 +135,7 @@ const partOf = (c: Character) => {
 
 /** The figure in one mood, as markup. poseFigure moves it. */
 export function figureSVG(c: Character, moodName: string, urls: Record<string, string>): string {
-  const mood = c.moods[moodName] ?? c.moods.explaining ?? {};
+  const mood = moodOf(c, moodName);
   if (mood.art) {
     const [x, y, w, h] = c.view;
     return `<svg class="figure" viewBox="${c.view.join(" ")}" overflow="visible" xmlns="http://www.w3.org/2000/svg"><g data-all=""><image href="${urls[mood.art] ?? ""}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/></g></svg>`;
@@ -200,10 +209,10 @@ function blinking(t: number): boolean {
 
 /** Puts the figure in its place for time t (seconds since the mood began). */
 export function poseFigure(svg: Element, c: Character, moodName: string, t: number, mouth: Mouth, clock = t) {
-  const mood = c.moods[moodName] ?? c.moods.explaining ?? {};
+  const mood = moodOf(c, moodName);
   const [vx, vy, vw, vh] = c.view;
   const foot: [number, number] = [vx + vw / 2, vy + vh];
-  const talk = mouth === 0 ? 0 : mouth === 2 ? 1 : 0.5;
+  const talk = [0, 0.35, 1, 0.6, 0.4, 0.7, 0.35, 0.3][mouth];
   const poses: Record<string, Pose> = {};
   for (const [part, p] of Object.entries(mood.poses ?? {})) {
     poses[part] = { ...p, rot: (p.rot ?? 0) + (p.swing ? Math.sin(t * 7.5) * p.swing : 0) };
