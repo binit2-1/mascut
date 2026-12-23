@@ -102,7 +102,7 @@ func TestThePlanWaitsForApproval(t *testing.T) {
 	if !r.load() || r.board.Approved {
 		t.Fatal("the plan must still wait")
 	}
-	if p := revisePrompt(r.o, r.board, "", "", []string{"needs a meme"}, false); !strings.Contains(p, "just big words") {
+	if p := revisePrompt(r.o, r.board, "", "", []string{"needs a meme"}); !strings.Contains(p, "just big words") {
 		t.Error("a later round does not know what the person asked for")
 	}
 	if err := r.reviewShots(context.Background(), ""); err != nil || !r.board.Approved {

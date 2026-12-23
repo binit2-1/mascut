@@ -26,7 +26,8 @@ how is one of:
 - "stock": a clean photo for a general idea (Unsplash), when nothing literal exists.
 - "page": a screenshot of a real web page. Give "url" instead of "query". Mascut opens it and shows the headline, or the part a "#section" link points at. Documentation, changelogs, repositories, papers: the official, current page, and only a URL you found or are certain of.
 - "record": a public website in use, filmed: a real page scrolls, a button is clicked, the result appears. Give "url" and "do", steps separated by semicolons, from: ` + capture.Help + `. Words are what stands on the page. 2 to 4 seconds in all, and the thing the narration is about happens last. Only for a site the narration is about, when seeing it move says more than a "page". Never log in, send a form or buy anything.
-A key may be used by several shots only if they are far apart. Give 2 "alts" for photo, cutout, footage, meme, sticker and moving.`
+A key may be used by several shots only if they are far apart. Give 2 "alts" for photo, cutout, footage, meme, sticker and moving.
+Searches fail. Give "else" for every cutout, footage, meme, sticker and moving that is not a certain person or product: another picture for the same words and the same place in the frame, a common thing or a famous meme everyone has: "else":{"show":"a toaster on its own","how":"cutout","query":"toaster"}.`
 
 const boardRules = `Rules for the first draft. A program checks them and rejects the draft otherwise:
 - A cut every 2 to 2.5 seconds, on the word it illustrates. No shot over 4 seconds unless it builds (diagram, counter, cards, code).
@@ -65,6 +66,26 @@ func wordTimes(beats []plan.Beat, words []transcript.Word) string {
 	return b.String()
 }
 
+// standing is what stays the same in every question about the shots: the
+// guides, the rules and how shots are written. Agents that keep it between
+// questions read it for a fraction of the price.
+func (o Options) standing() string {
+	guides := o.guides(o.style("shots", "collage", "memes", "motion")...)
+	if o.Engine != "claude" && !o.OwnOnly {
+		guides = append(guides, "examples") // Claude does as well without
+	}
+	return fmt.Sprintf(`%s
+
+%s
+
+%s
+
+How the shots and overlays are written:
+<schema>
+%s
+</schema>`, skill.Guide(o.Dir, guides...), o.rules(), o.media(), schema(o.Dir))
+}
+
 func storyboardPrompt(o Options, spec plan.FormatSpec, times, sources string) string {
 	web := ""
 	if agent.Searches(o.Engine) {
@@ -76,27 +97,17 @@ func storyboardPrompt(o Options, spec plan.FormatSpec, times, sources string) st
 	if sources != "" {
 		web += sources
 	}
-	return clock() + fmt.Sprintf(`%s
-You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, %s. Nothing is downloaded or drawn before it is approved.
+	return clock() + fmt.Sprintf(`You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, %s. Nothing is downloaded or drawn before it is approved.
 %s
 %sThe narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.
 <narration>
 %s</narration>
 The frame is %d×%d (%s).
 
-%s
-
-%s
-
-How the shots and overlays are written:
-<schema>
-%s
-</schema>
-
 Answer with only one JSON object:
 {"title":"short video title","names":[{"say":"DeepSeek","media":"deepseeklogo"}],"beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
 "names" has every company, product, model and person the narration names, spelled as in the word list, with the "media" key that shows it (a "logo" for companies and products, a "photo" or "cutout" for people).
-Include every beat, in order.`, skill.Guide(o.Dir, o.guides(o.style("shots", "collage", "memes", "motion")...)...), o.pieces(), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name, o.rules(), o.media(), schema(o.Dir))
+Include every beat, in order.`, o.pieces(), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name)
 }
 
 func (o Options) pieces() string {
@@ -147,21 +158,29 @@ If the choice you pick has words written in it, say where: "words":"bottom" or "
 Answer with only JSON: {"picks":{"<key>":{"pick":"A","at":0,"words":"","why":"few words"}}}`, b.String())
 }
 
-func revisePrompt(o Options, b *board, times, media string, issues []string, look bool) string {
-	cur, _ := json.MarshalIndent(b.Beats, "", " ")
-	task := "The checker rejected the draft. Fix every problem below, and change nothing else."
-	if look {
-		task = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
-Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, a watermark, two shots that look alike in a row, a joke that falls flat. %s If all is good, return {"beats":[],"media":[]}.`
-		more := "Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character."
-		if o.OwnOnly {
-			more = "Where a frame is only words, build it up with a diagram, code, a number, arrows or stickers."
-		}
-		task = fmt.Sprintf(task, more)
+// watchTask has one question look at the frames and change them. A separate
+// critic was tried and was no better, see DECISIONS.md.
+const watchTask = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
+Fix: a picture that does not fit the words, a wrong person, product or company logo, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, a watermark, two shots that look alike in a row, a joke that falls flat. %s If all is good, return {"beats":[],"media":[]}.`
+
+func watchPrompt(o Options, b *board, times, media string) string {
+	more := "Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character."
+	if o.OwnOnly {
+		more = "Where a frame is only words, build it up with a diagram, code, a number, arrows or stickers."
 	}
-	if len(issues) == 0 && !look {
+	return editPrompt(o, b, times, media, fmt.Sprintf(watchTask, more), nil)
+}
+
+func revisePrompt(o Options, b *board, times, media string, issues []string) string {
+	task := "The checker rejected the draft. Fix every problem below, and change nothing else."
+	if len(issues) == 0 {
 		task = "The person who ordered the video read this plan and asks for the last change in their list. Change every beat it is about, and nothing else."
 	}
+	return editPrompt(o, b, times, media, task, issues)
+}
+
+func editPrompt(o Options, b *board, times, media, task string, issues []string) string {
+	cur, _ := json.Marshal(b.Beats)
 	list := ""
 	if len(o.wishes) > 0 {
 		list = "What the person asked for. This always wins over the style and the checker:\n- " + strings.Join(o.wishes, "\n- ") + "\n"
@@ -169,26 +188,16 @@ Fix: a picture that does not fit the words, a wrong person or product, text cove
 	if len(issues) > 0 {
 		list += "Problems:\n- " + strings.Join(issues, "\n- ") + "\n"
 	}
-	return fmt.Sprintf(`%s
-You are the editor. %s
+	return fmt.Sprintf(`You are the editor. %s
 %s%s
 Words with their time in each beat ("at" is seconds from the start of the beat):
 %s
-%s
-
 Pictures you have:
 %s
-%s
-
 The current beats:
 %s
 
-How shots and overlays are written:
-<schema>
-%s
-</schema>
-
-Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, o.guides(o.style("collage", "memes")...)...), task, languageRule(o.Language), list, times, o.rules(), media, o.media(), cur, schema(o.Dir))
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, task, languageRule(o.Language), list, times, media, cur)
 }
 
 func messages(is []validate.Issue) []string {

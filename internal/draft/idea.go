@@ -2,7 +2,6 @@ package draft
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -144,9 +143,8 @@ It is read by a machine voice: write numbers and symbols the way they are spoken
 		if err != nil {
 			return "", "", err
 		}
-		raw, _ := agent.JSON(answer)
 		var r struct{ Title, Script string }
-		if last = json.Unmarshal([]byte(raw), &r); last == nil && strings.TrimSpace(r.Script) == "" {
+		if last = agent.Read(answer, &r); last == nil && strings.TrimSpace(r.Script) == "" {
 			last = errors.New("the script is empty")
 		}
 		if last == nil {

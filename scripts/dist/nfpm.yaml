@@ -20,5 +20,8 @@ overrides:
     depends: [libgtk-3-0, libwebkit2gtk-4.1-0, libgomp1, ffmpeg, gstreamer1.0-plugins-good]
     # Not Chromium (a snap there) and not yt-dlp (years old there): see INSTALL.md.
     recommends: [git, fontconfig]
+    # To film a program or the screen for a video.
+    suggests: [xvfb, xdotool, gstreamer1.0-tools, gstreamer1.0-pipewire]
   archlinux:
     depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig, gst-plugins-good]
+    suggests: [xorg-server-xvfb, xdotool, gst-plugin-pipewire]

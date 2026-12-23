@@ -41,7 +41,7 @@ func TestOwnOnlyKeepsTheInternetOut(t *testing.T) {
 	if len(b.Media)+len(b.Names) != 0 || !d.pl.OwnOnly {
 		t.Fatalf("%+v", b)
 	}
-	for _, text := range []string{storyboardPrompt(d.o, plan.FormatSpec{}, "", ""), revisePrompt(d.o, b2(), "", "", nil, true)} {
+	for _, text := range []string{d.o.standing() + storyboardPrompt(d.o, plan.FormatSpec{}, "", ""), d.o.standing() + revisePrompt(d.o, b2(), "", "", nil), d.o.standing() + watchPrompt(d.o, b2(), "", "")} {
 		if strings.Contains(text, "Giphy") || strings.Contains(text, "%!") || !strings.Contains(text, "nothing is fetched from the internet") {
 			t.Error("the prompt still talks about memes, or is broken")
 		}

@@ -2,7 +2,6 @@ package media
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -146,9 +145,8 @@ Answer with only JSON: {"files":{"<name without .jpg>":{"shows":"","words":"","p
 			}
 			continue
 		}
-		raw, _ := agent.JSON(answer)
 		var r struct{ Files map[string]Note }
-		if last = json.Unmarshal([]byte(raw), &r); last == nil {
+		if last = agent.Read(answer, &r); last == nil {
 			out := map[string]Note{}
 			for name, n := range r.Files { // it may answer with the name of the picture it saw
 				out[strings.TrimSuffix(filepath.Base(strings.TrimPrefix(name, "@")), ".jpg")] = n

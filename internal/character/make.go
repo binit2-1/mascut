@@ -271,13 +271,12 @@ Answer with only JSON: {"moods":{only the changed moods, each complete}, "parts"
 
 // take reads an answer into the character.
 func (c *Character) take(answer string) error {
-	raw, _ := agent.JSON(answer)
 	var r struct {
 		Ink, Skin string
 		Parts     map[string]Part
 		Moods     map[string]Mood
 	}
-	if err := json.Unmarshal([]byte(raw), &r); err != nil {
+	if err := agent.Read(answer, &r); err != nil {
 		return fmt.Errorf("it is not valid JSON: %w", err)
 	}
 	if r.Ink != "" {

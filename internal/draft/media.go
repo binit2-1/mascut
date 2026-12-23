@@ -25,6 +25,7 @@ type need struct {
 	How   string   `json:"how"` // photo | cutout | logo | footage | meme | sticker | moving | stock | page | record
 	Query string   `json:"query"`
 	Alts  []string `json:"alts,omitempty"`
+	Else  *need    `json:"else,omitempty"`  // taken when nobody finds the first
 	Words string   `json:"words,omitempty"` // where a meme has words of its own: top | bottom
 	URL   string   `json:"url,omitempty"`
 	Do    string   `json:"do,omitempty"` // what happens on a page while it is filmed
@@ -112,7 +113,7 @@ func each[T any](items []T, limit int, fn func(T)) {
 const batchSize = 6
 
 func (d *job) batch(ctx context.Context, needs []*need) {
-	for range 6 { // the first search words, the alternatives, and waiting for a busy source
+	for range 9 { // the first search words, the alternatives, another picture, and waiting for a busy source
 		var open, waiting []*need
 		var until time.Time
 		for _, n := range needs {
@@ -173,7 +174,9 @@ func (d *job) attempt(ctx context.Context, needs []*need) {
 	for _, n := range needs {
 		n.Asset = n.got
 		if n.Asset == "" && n.tried >= max(1, len(n.tries())) {
-			n.Lost = true
+			if !d.instead(n) {
+				n.Lost = true
+			}
 		}
 	}
 	have, all := d.count()
@@ -186,6 +189,21 @@ func (d *job) attempt(ctx context.Context, needs []*need) {
 			d.logf("save: %v", err)
 		}
 	}
+}
+
+// instead goes on with the other picture the storyboard named, so that nobody
+// has to be asked again. The program changes the shot to suit in assemble.
+func (d *job) instead(n *need) bool {
+	e := n.Else
+	n.Else = nil
+	if e == nil || strings.TrimSpace(e.Query) == "" || d.o.OwnOnly || !slices.Contains([]string{"photo", "cutout", "meme", "sticker", "moving", "stock", "footage"}, e.How) {
+		return false
+	}
+	d.logf("%s: %q was not found, looking for %q instead", n.Key, n.Show, e.Show)
+	n.Show, n.How, n.Query, n.Alts = e.Show, e.How, e.Query, e.Alts
+	n.Words, n.URL, n.Do = "", "", ""
+	n.tried, n.waits, n.until = 0, 0, time.Time{}
+	return true
 }
 
 // collect finds, judges and fetches every open need. Pictures nobody could
@@ -299,9 +317,10 @@ func (d *job) search(ctx context.Context, n *need) {
 		}
 	}
 	defer func() {
-		// Nothing was found only because everyone was busy: the same words
-		// again a little later, at most twice.
-		if len(n.found) == 0 && n.got == "" && !soon.IsZero() && n.waits < 2 {
+		// Nothing was found only because someone was busy, and there are no
+		// other words and no other picture to go on with: once more later.
+		last := n.tried >= max(1, len(n.tries())) && n.Else == nil
+		if last && len(n.found) == 0 && n.got == "" && !soon.IsZero() && n.waits < 1 {
 			n.waits++
 			n.tried--
 			n.until = soon.Add(time.Second)
@@ -500,9 +519,8 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 				Words string  `json:"words"`
 			} `json:"picks"`
 		}
-		raw, _ := agent.JSON(answer)
 		if err == nil {
-			err = json.Unmarshal([]byte(raw), &r)
+			err = agent.Read(answer, &r)
 		}
 		if err != nil {
 			mu.Lock()
@@ -513,7 +531,7 @@ func (d *job) judge(ctx context.Context, needs []*need) error {
 		for _, n := range g {
 			p, ok := verdict(r.Picks, n.Key)
 			if !ok {
-				d.logf("%s: no verdict in the answer: %s", n.Key, raw)
+				d.logf("%s: no verdict in the answer: %s", n.Key, answer)
 				continue
 			}
 			d.logf("%s: picked %q at %.1f (%s)", n.Key, p.Pick, p.At, p.Why)

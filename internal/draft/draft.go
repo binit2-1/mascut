@@ -253,6 +253,9 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		d.strip(b)
 		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats, Sounds: o.Sounds, Music: o.Music}
 		d.merge(b)
+		if err := d.complete(ctx, times); err != nil {
+			return nil, err
+		}
 		if err := d.approve(ctx, times); err != nil {
 			return nil, err
 		}
@@ -290,13 +293,15 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), nil, true), Images: images, Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: watchPrompt(d.o, d.board, times, d.inventory()), Images: images, Effort: "medium"})
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if err != nil {
 			d.logf("look: %v", err)
-			break // the draft is good enough to open
+			break
 		}
 		if len(b.Beats) == 0 {
-			d.step("Nothing left to improve")
 			break
 		}
 		// Keep the round only if it still passes the check.
@@ -503,7 +508,7 @@ func (d *job) keep() {
 // ask sends a storyboard question and reads the answer, once more if the
 // JSON is broken.
 func (d *job) ask(ctx context.Context, r agent.Request) (*board, error) {
-	r.Engine = d.o.Engine
+	r.Engine, r.System = d.o.Engine, d.o.standing()
 	var last error
 	for range 2 {
 		answer, err := agent.Ask(ctx, r, func(e agent.Event) {
@@ -514,15 +519,37 @@ func (d *job) ask(ctx context.Context, r agent.Request) (*board, error) {
 		if err != nil {
 			return nil, err
 		}
-		raw, _ := agent.JSON(answer)
 		var b board
-		if last = json.Unmarshal([]byte(raw), &b); last == nil {
+		if last = agent.Read(answer, &b); last == nil {
 			return &b, nil
 		}
 		d.logf("unreadable answer: %v\n%s", last, answer)
 		r.Prompt += fmt.Sprintf("\n\nYour last answer was not valid JSON (%v). Send the whole JSON object again.", last)
 	}
 	return nil, last
+}
+
+// complete asks for the sentences an answer left out or broke off before, and
+// only for those.
+func (d *job) complete(ctx context.Context, times string) error {
+	for range 2 {
+		var open []string
+		for _, b := range d.board.Beats {
+			if b.Visual.Type == "plain" && len(b.Shots)+len(b.Overlays) == 0 {
+				open = append(open, b.ID+" has no shots yet: plan them like the others")
+			}
+		}
+		if len(open) == 0 {
+			return nil
+		}
+		d.step("Planning %d more sentences", len(open))
+		b, err := d.ask(ctx, agent.Request{Prompt: editPrompt(d.o, d.board, times, d.inventory(), "The storyboard is not complete. Write the beats in the list, and change nothing else.", open), Effort: "medium"})
+		if err != nil {
+			return err
+		}
+		d.merge(b)
+	}
+	return nil
 }
 
 // merge takes over changed beats and new pictures. Times stay ours.
@@ -595,7 +622,7 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 			break
 		}
 		d.step("Fixing %d problems the style check found", len(list))
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), list, false), Effort: "low", Tier: agent.Fast})
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), list), Effort: "low", Tier: agent.Fast})
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -727,7 +754,14 @@ func (d *job) assemble() []string {
 				overlays = append(overlays, o)
 				continue
 			}
-			if o.At > length-0.35 || !resolve(&o.Asset, o.Type+" overlay") {
+			if o.At > length-0.35 {
+				continue
+			}
+			if n := ids[strings.TrimPrefix(o.Asset, "@")]; o.Type == "image" && n != nil && n.Lost {
+				d.logf("%s: goes without @%s", b.ID, n.Key) // the check says so if too little is left
+				continue
+			}
+			if !resolve(&o.Asset, o.Type+" overlay") {
 				continue
 			}
 			o.At = d.onWord(b, o)

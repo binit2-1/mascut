@@ -256,15 +256,14 @@ Answer with only JSON: {"pages":["https://..."]}`}, &found)
 func (d *job) small(ctx context.Context, r agent.Request, into any) error {
 	r.Engine = d.o.Engine
 	answer, err := agent.Ask(ctx, r, func(e agent.Event) {
-		if e.Kind == "search" {
+		if e.Kind == "search" || e.Kind == "step" {
 			d.o.On(e)
 		}
 	})
 	if err != nil {
 		return err
 	}
-	raw, _ := agent.JSON(answer)
-	return json.Unmarshal([]byte(raw), into)
+	return agent.Read(answer, into)
 }
 
 // brief tells the AI which articles are real.

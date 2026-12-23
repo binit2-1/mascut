@@ -26,7 +26,7 @@ func (d *job) approve(ctx context.Context, times string) error {
 			break
 		}
 		d.step("Improving the plan: %d things are not in the style yet", len(issues))
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), issues, false), Effort: "low", Tier: agent.Fast})
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), issues), Effort: "low", Tier: agent.Fast})
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()

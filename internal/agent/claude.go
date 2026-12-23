@@ -20,13 +20,18 @@ var claude = Engine{ID: "claude", Name: "Claude", Program: "claude", Web: true, 
 	Login: []string{"claude", "auth", "login"},
 	sees:  always, call: askClaude, read: readClaude, signed: claudeAccount}
 
-func askClaude(r Request, model, _ string) (call, error) {
+func askClaude(r Request, model, work string) (call, error) {
 	tools := ""
 	if r.Web {
 		tools = "WebSearch"
 	}
+	// In a file, because a command line has little room on Windows.
+	guide := filepath.Join(work, "system.txt")
+	if err := os.WriteFile(guide, []byte(strings.TrimSpace(system+"\n\n"+r.System)), 0o600); err != nil {
+		return call{}, err
+	}
 	c := call{stdin: r.Prompt, args: []string{"-p", "--restricted", "--tools", tools, "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
-		"--system-prompt", system,
+		"--system-prompt-file", guide,
 		"--settings", `{"showThinkingSummaries":true}`, "--verbose", "--include-partial-messages", "--output-format", "stream-json"}}
 	if r.Web {
 		c.args = append(c.args, "--allowedTools", tools)
@@ -67,6 +72,8 @@ func askClaude(r Request, model, _ string) (call, error) {
 func readClaude(line []byte, out *reply, on func(Event)) {
 	var e struct {
 		Type    string `json:"type"`
+		Subtype string `json:"subtype"`
+		Attempt int    `json:"attempt"`
 		Result  string `json:"result"`
 		IsError bool   `json:"is_error"`
 		Event   struct {
@@ -88,6 +95,8 @@ func readClaude(line []byte, out *reply, on func(Event)) {
 		return
 	}
 	switch {
+	case e.Subtype == "api_retry" && e.Attempt == 4: // after about 8 s; it goes on for minutes
+		on(Event{"step", "Claude cannot be reached and keeps trying. Is the internet working?"})
 	case e.Type == "result":
 		out.answer = e.Result
 		if e.IsError {

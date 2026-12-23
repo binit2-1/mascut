@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -470,8 +471,28 @@ func (d *job) arrange(ctx context.Context) error {
 			b.Overlays = slices.Delete(b.Overlays, k, k+1)
 		}
 	}
+	for i := range d.pl.Beats {
+		for k := range d.pl.Beats[i].Overlays {
+			if o := &d.pl.Beats[i].Overlays[k]; o.Type == "text" && o.Outline == "" && o.Fill == "" && dark(o.Color) {
+				o.Outline = "#ffffff" // it may lie on the dark stage now
+			}
+		}
+	}
 	d.logf("arranged: moved %d things that covered something, dropped stickers in %d sentences", moved, len(gone))
 	return nil
+}
+
+// dark reports whether letters of this colour vanish on a dark background.
+func dark(colour string) bool {
+	h := strings.TrimPrefix(colour, "#")
+	if len(h) == 3 {
+		h = string([]byte{h[0], h[0], h[1], h[1], h[2], h[2]})
+	}
+	v, err := strconv.ParseUint(h, 16, 32)
+	if err != nil || len(h) != 6 {
+		return colour == "black"
+	}
+	return 0.3*float64(v>>16)+0.59*float64(v>>8&255)+0.11*float64(v&255) < 80
 }
 
 func orElse(v, def float64) float64 {

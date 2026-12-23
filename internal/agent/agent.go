@@ -25,6 +25,7 @@ type Event struct {
 // Request is one question.
 type Request struct {
 	Engine string // the id of one of Engines
+	System string // guides that stay the same from question to question: agents that can keep them, do
 	Prompt string
 	Images []string // PNG or JPEG files to look at
 	Web    bool     // may search the web, if the agent can
@@ -58,6 +59,9 @@ func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
 		return "", err
 	}
 	defer os.RemoveAll(work)
+	if r.System != "" && e.ID != "claude" { // first, so that a provider may recognise it again
+		r.Prompt = r.System + "\n\n" + r.Prompt
+	}
 	c, err := e.call(r, model, work)
 	if err != nil {
 		return "", err

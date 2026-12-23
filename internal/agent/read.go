@@ -15,7 +15,7 @@ import (
 func Read(answer string, into any) error {
 	raw := object(answer)
 	if raw == "" {
-		return errors.New("there is no JSON object in the answer")
+		return errors.New("the AI did not answer in the form Mascut needs")
 	}
 	err := json.Unmarshal([]byte(raw), into)
 	if err == nil {

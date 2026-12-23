@@ -107,6 +107,9 @@ If you install another agent later, run it again. After that, the app keeps the 
   - Windows: `winget install yt-dlp.yt-dlp`
   - Ubuntu: `sudo apt install pipx && pipx install yt-dlp` (the one from `apt` is too old)
   - Arch: `sudo pacman -S yt-dlp`
+- **Filming a program or your screen** (Linux, optional). Websites and your own web projects need nothing extra:
+  - Ubuntu: `sudo apt install xvfb xdotool gstreamer1.0-tools gstreamer1.0-pipewire`
+  - Arch: `sudo pacman -S xorg-server-xvfb xdotool gst-plugin-pipewire`
 - **The free local voice** is the only part that needs Node.js and [uv](https://docs.astral.sh/uv/). Mascut shows the command to set it up.
 - **Update:** install the newer file over the old one. Your videos, characters and settings stay.
 

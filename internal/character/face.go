@@ -305,9 +305,8 @@ Answer with only the JSON of the changed mood.`, mood, moodList([]string{mood}),
 		if err != nil {
 			return err
 		}
-		raw, _ := agent.JSON(answer)
 		next, m := c.copy(), Mood{}
-		if err = json.Unmarshal([]byte(raw), &m); err == nil {
+		if err = agent.Read(answer, &m); err == nil {
 			m.Art = ""
 			next.Moods[mood] = m
 			err = next.Check()

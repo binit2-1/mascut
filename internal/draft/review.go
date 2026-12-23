@@ -126,7 +126,7 @@ func (d *job) reviewShots(ctx context.Context, times string) error {
 			}
 		}
 		note = ""
-		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), nil, false), Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), nil), Effort: "medium"})
 		if err != nil {
 			if ctx.Err() != nil {
 				return err
