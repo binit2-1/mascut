@@ -16,13 +16,28 @@ import (
 // get timings interpolated from their neighbours.
 func Words(script string, heard []transcript.Word) []transcript.Word {
 	tokens := strings.Fields(script)
+	if len(tokens) == 0 || len(heard) == 0 {
+		return nil
+	}
+	match := Match(script, heard)
+	out := make([]transcript.Word, len(tokens))
+	for i, t := range tokens {
+		out[i].Text = t
+		if match[i] >= 0 {
+			out[i].Start, out[i].End = heard[match[i]].Start, heard[match[i]].End
+		} else {
+			out[i].Start, out[i].End = -1, -1
+		}
+	}
+	interpolate(out, heard[len(heard)-1].End)
+	return out
+}
+
+// Match says which heard word stands for each word of the script; -1 for a
+// word that was not heard.
+func Match(script string, heard []transcript.Word) []int {
+	tokens := strings.Fields(script)
 	n, m := len(tokens), len(heard)
-	if n == 0 {
-		return nil
-	}
-	if m == 0 {
-		return nil
-	}
 	a := make([]string, n)
 	for i, t := range tokens {
 		a[i] = transcript.Norm(t)
@@ -36,18 +51,15 @@ func Words(script string, heard []transcript.Word) []transcript.Word {
 	cost := make([][]int, n+1)
 	for i := range cost {
 		cost[i] = make([]int, m+1)
-		cost[i][0] = i
+		cost[i][0] = 2 * i
 	}
 	for j := 0; j <= m; j++ {
-		cost[0][j] = j
+		cost[0][j] = 2 * j
 	}
 	for i := 1; i <= n; i++ {
 		for j := 1; j <= m; j++ {
-			sub := 1
-			if a[i-1] == b[j-1] {
-				sub = 0
-			}
-			cost[i][j] = min(cost[i-1][j-1]+sub, cost[i-1][j]+1, cost[i][j-1]+1)
+			sub := swap(a[i-1], b[j-1])
+			cost[i][j] = min(cost[i-1][j-1]+sub, cost[i-1][j]+2, cost[i][j-1]+2)
 		}
 	}
 
@@ -58,32 +70,55 @@ func Words(script string, heard []transcript.Word) []transcript.Word {
 	}
 	i, j := n, m
 	for i > 0 && j > 0 {
-		sub := 1
-		if a[i-1] == b[j-1] {
-			sub = 0
-		}
+		sub := swap(a[i-1], b[j-1])
 		switch {
 		case cost[i][j] == cost[i-1][j-1]+sub:
 			match[i-1] = j - 1
 			i, j = i-1, j-1
-		case cost[i][j] == cost[i-1][j]+1:
+		case cost[i][j] == cost[i-1][j]+2:
 			i-- // script word not heard
 		default:
 			j-- // extra heard word
 		}
 	}
 
-	out := make([]transcript.Word, n)
-	for i, t := range tokens {
-		out[i].Text = t
-		if match[i] >= 0 {
-			out[i].Start, out[i].End = heard[match[i]].Start, heard[match[i]].End
-		} else {
-			out[i].Start, out[i].End = -1, -1
+	return match
+}
+
+// swap is the cost of hearing b where a was written: a word that is nearly
+// the same fits better than any other. Leaving a word out costs 2.
+func swap(a, b string) int {
+	switch {
+	case a == b:
+		return 0
+	case Differ(a, b) < 0.5:
+		return 1
+	}
+	return 2
+}
+
+// Differ is the share of letters that are different, from 0 to 1.
+func Differ(a, b string) float64 {
+	x, y := []rune(a), []rune(b)
+	if len(x) == 0 || len(y) == 0 {
+		return 1
+	}
+	row := make([]int, len(y)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := range x {
+		diag := row[0]
+		row[0] = i + 1
+		for j := range y {
+			cost := 1
+			if x[i] == y[j] {
+				cost = 0
+			}
+			diag, row[j+1] = row[j+1], min(row[j+1]+1, row[j]+1, diag+cost)
 		}
 	}
-	interpolate(out, heard[m-1].End)
-	return out
+	return float64(row[len(y)]) / float64(max(len(x), len(y)))
 }
 
 // interpolate fills words with Start < 0 by splitting the gap between the

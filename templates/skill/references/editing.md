@@ -58,6 +58,34 @@ Shots fill their beat end to end, with no gaps. Moving or inserting a shot overw
 was under it, and a split's second half keeps playing the clip from where it was.
 Overlays and sounds move into whichever beat holds their new start.
 
+## A person's own voice
+
+Use this whenever someone sends a recording of the narration. Two commands do all of it. Do not clean
+with FFmpeg yourself, do not place pictures again, and do not make a new plan.
+
+| They recorded | Command |
+|---|---|
+| The whole script | `mascut voice <dir> --from recording.mp4` |
+| Only one sentence | `mascut voice <dir> --from line.mp4 --line b08` |
+| One sentence with other words | the same, with `--text "The new words."` |
+
+The first one cleans the sound (echo, noise, boxy tone), finds every word, takes out sentences that were
+not said, and moves pictures, cuts and faces with their words. Then:
+
+1. Read what it prints. `Taken out` names dropped sentences. `Please listen` names words that may be
+   unclear: tell the person the line and the time, and offer to replace only that line. Names are often
+   flagged although they are fine.
+2. Run `mascut render <dir>`.
+3. Look at a frame on each key word. Fix a mood only where the new voice says the line with another feeling.
+   Redraw a picture only if it shows the old voice, such as a sound wave.
+
+If they still hear the room, use `--clean strong` on the original file, never on a cleaned one. It can
+sound a little thin. `mascut edit undo` brings the old voice back. If a recording is refused because it does not say
+the script, ask which words are right before you change anything. Find ids with `mascut timeline <dir>`.
+
+Tips for the person: 15 to 20 cm from the phone, a room with soft things in it, fan off, and send the file as
+a document.
+
 ## Markers
 
 `mascut timeline` lists markers first. The human drops them on the timeline (M) to point at a

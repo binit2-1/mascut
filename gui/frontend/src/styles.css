@@ -1649,3 +1649,7 @@ textarea:not([data-slot]) {
 .np-dialog.create > footer {
   flex: none;
 }
+
+.setup-or {
+  margin-top: 14px;
+}

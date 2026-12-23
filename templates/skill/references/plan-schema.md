@@ -17,6 +17,9 @@
 }
 ```
 
+`"ownOnly": true` means that nothing in the video may come from the internet. The check refuses such files, quoted
+headlines and posts. Draw the idea instead, or ask the person for a file of their own.
+
 ## Beat (one narrated sentence)
 
 ```jsonc

@@ -66,12 +66,15 @@ func storyboardPrompt(o Options, spec plan.FormatSpec, times, sources string) st
 	web := ""
 	if o.Engine == "claude" {
 		web = "You can search the web. Do it first, a few times: learn the story, the right spelling of every name, and find one or two real headlines with their links.\n"
+		if o.OwnOnly {
+			web = "You can search the web to get names, numbers and code right.\n"
+		}
 	}
 	if sources != "" {
 		web += sources
 	}
 	return clock() + fmt.Sprintf(`%s
-You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, GIF, meme, cutout and joke. Nothing is downloaded or drawn before it is approved.
+You are the editor. Turn this narration into a storyboard: the complete plan of every shot, cut, %s. Nothing is downloaded or drawn before it is approved.
 %s
 %sThe narration was transcribed by a machine, so names may be misspelled. Each beat lists its words with seconds from the start of that beat. All "at" values you write are seconds from the start of the beat.
 <narration>
@@ -90,7 +93,14 @@ How the shots and overlays are written:
 Answer with only one JSON object:
 {"title":"short video title","names":[{"say":"DeepSeek","media":"deepseeklogo"}],"beats":[{"id":"b01","text":"the narration of this beat with names spelled right and no other change","visual":{...},"shots":[{"at":2.1,"visual":{...}}],"overlays":[...],"notes":"source links"}],"media":[...]}
 "names" has every company, product, model and person the narration names, spelled as in the word list, with the "media" key that shows it (a "logo" for companies and products, a "photo" or "cutout" for people).
-Include every beat, in order.`, skill.Guide(o.Dir, o.guides("shots", "collage", "memes", "motion")...), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name, boardRules, mediaHelp+o.narrator(), schema(o.Dir))
+Include every beat, in order.`, skill.Guide(o.Dir, o.guides(o.style("shots", "collage", "memes", "motion")...)...), o.pieces(), web, languageRule(o.Language), times, spec.Width, spec.Height, spec.Name, o.rules(), o.media(), schema(o.Dir))
+}
+
+func (o Options) pieces() string {
+	if o.OwnOnly {
+		return "drawing, text and joke"
+	}
+	return "GIF, meme, cutout and joke"
 }
 
 func schema(dir string) string { return skill.Guide(dir, "plan-schema") }
@@ -122,7 +132,12 @@ func revisePrompt(o Options, b *board, times, media string, issues []string, loo
 	task := "The checker rejected the draft. Fix every problem below, and change nothing else."
 	if look {
 		task = `The images show the finished draft: one frame per shot, with the beat and time in the corner. Look at every frame like a strict editor, next to the words spoken then.
-Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, a watermark, two shots that look alike in a row, a joke that falls flat. Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character. If all is good, return {"beats":[],"media":[]}.`
+Fix: a picture that does not fit the words, a wrong person or product, text covering a face or other text, text cut off or too small, an empty or ugly frame, a diagram box with nothing in it, a repeated picture where a new one is needed, a cutout with leftovers of its background, a watermark, two shots that look alike in a row, a joke that falls flat. %s If all is good, return {"beats":[],"media":[]}.`
+		more := "Where a frame is only a plain picture or only words, build it up with a collage recipe: a cutout, a GIF sticker, a moving character."
+		if o.OwnOnly {
+			more = "Where a frame is only words, build it up with a diagram, code, a number, arrows or stickers."
+		}
+		task = fmt.Sprintf(task, more)
 	}
 	if len(issues) == 0 && !look {
 		task = "The person who ordered the video read this plan and asks for the last change in their list. Change every beat it is about, and nothing else."
@@ -153,7 +168,7 @@ How shots and overlays are written:
 %s
 </schema>
 
-Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, o.guides("collage", "memes")...), task, languageRule(o.Language), list, times, boardRules, media, mediaHelp+o.narrator(), cur, schema(o.Dir))
+Answer with only JSON: {"beats":[the changed beats, complete, with id, text, visual, shots, overlays, notes],"media":[only new pictures]}`, skill.Guide(o.Dir, o.guides(o.style("collage", "memes")...)...), task, languageRule(o.Language), list, times, o.rules(), media, o.media(), cur, schema(o.Dir))
 }
 
 func messages(is []validate.Issue) []string {
@@ -166,6 +181,15 @@ func messages(is []validate.Issue) []string {
 		out = append(out, m)
 	}
 	return out
+}
+
+// style is the usual guides, or only the one on motion: the others are about
+// photos and memes.
+func (o Options) style(names ...string) []string {
+	if o.OwnOnly {
+		return []string{"motion"}
+	}
+	return names
 }
 
 // guides adds the one on characters when the video has one.

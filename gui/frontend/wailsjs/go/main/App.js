@@ -122,8 +122,8 @@ export function ImportMedia(arg1, arg2, arg3) {
   return window['go']['main']['App']['ImportMedia'](arg1, arg2, arg3);
 }
 
-export function ImportNarration(arg1) {
-  return window['go']['main']['App']['ImportNarration'](arg1);
+export function ImportNarration(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ImportNarration'](arg1, arg2, arg3);
 }
 
 export function LoadEditor(arg1) {

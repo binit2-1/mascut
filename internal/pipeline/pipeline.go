@@ -40,6 +40,7 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 		return fmt.Errorf("narration %s not found: %w", narr, err)
 	}
 	want := pr.Abs(pl.Audio.Transcript)
+	KeepTimes(pr, pl)
 	if err := transcribeExact(narr, want, model, language); !errors.Is(err, errNoWhisper) {
 		return err
 	}
@@ -66,17 +67,19 @@ func Transcribe(pr *project.Project, pl *plan.Plan, model string) error {
 }
 
 // ImportNarration turns any audio or video file into clean narration at the
-// usual loudness.
-func ImportNarration(file, out string) error {
+// usual loudness. clean is audio.Natural, audio.Strong or "" for off.
+func ImportNarration(file, out, clean string) error {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
 	tmp := out + ".import.wav"
 	defer os.Remove(tmp)
-	if err := run.FFmpeg("-i", file, "-vn", "-ac", "1", "-ar", "48000", tmp); err != nil {
+	if err := run.FFmpeg("-i", file, "-vn", "-ar", "48000", tmp); err != nil {
 		return fmt.Errorf("could not read %s: %w", filepath.Base(file), err)
 	}
-	return audio.Process(tmp, out, audio.Defaults())
+	o := audio.Defaults()
+	o.Clean = clean
+	return audio.Process(tmp, out, o)
 }
 
 // Words returns caption words: the script's spelling with Whisper's timing.
@@ -92,12 +95,26 @@ func Words(pr *project.Project, pl *plan.Plan) ([]transcript.Word, error) {
 	return words, nil
 }
 
-// Sync sets beat timings from the transcript and saves the plan.
+// Sync sets beat timings from the transcript and saves the plan. After a new
+// recording, pictures and faces move with the words they were placed on.
 func Sync(pr *project.Project, pl *plan.Plan) error {
 	words, err := Words(pr, pl)
 	if err != nil {
 		return err
 	}
+	if before, err := transcript.Load(beforePath(pr)); err == nil {
+		follow(pl, before, words)
+	}
+	fit(pr, pl, words)
+	if err := pr.Save(pl); err != nil {
+		return err
+	}
+	_ = os.Remove(beforePath(pr))
+	return nil
+}
+
+// fit sets the sentences to the words and the last one to the recording's end.
+func fit(pr *project.Project, pl *plan.Plan, words []transcript.Word) {
 	align.Beats(pl, words, 0.6)
 	if narr := pr.Abs(pl.Audio.Narration); fileExists(narr) {
 		if d, err := run.Duration(narr); err == nil && len(pl.Beats) > 0 {
@@ -105,7 +122,6 @@ func Sync(pr *project.Project, pl *plan.Plan) error {
 			last.End = max(last.End, float64(int(d*1000))/1000)
 		}
 	}
-	return pr.Save(pl)
 }
 
 // Build compiles the plan into build/. It refuses to overwrite hand edits

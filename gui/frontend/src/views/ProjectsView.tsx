@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import wails from "../../../wails.json";
 import type { Tab } from "../App";
 import { Api, errorText, type gui, type plan } from "../lib/api";
 import { showCharacters } from "../lib/characters";
@@ -399,7 +400,7 @@ export default function ProjectsView({
           <button type="button" className="home-nav-item" onClick={() => onNavigate("settings")}>
             <GearSix size={19} /> <span>Preferences</span>
           </button>
-          <span className="home-version">v0.1.0</span>
+          <span className="home-version">v{wails.info.productVersion}</span>
         </div>
       </aside>
 

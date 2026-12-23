@@ -76,6 +76,8 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
 | `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list`. Voices you cloned at Sarvam are listed first |
+| `mascut create ... --own-media` | Nothing from the internet: no memes, photos, logos or clips. Writing "no memes" in the idea does the same |
+| `mascut voice [dir] --from recording.mp4` | Your own voice: cleans echo, noise and a boxy sound (`--clean natural\|strong\|off`), then moves every picture and face with its word. `--line b08` replaces only one sentence |
 | `mascut audio <in> -o <out>` | Clean narration: -14 LUFS, de-esser, compressor, `--denoise`, `--tighten 0.6` |
 | `mascut transcribe [dir]` | Word timings with local whisper.cpp |
 | `mascut plan init\|sync\|freeze\|validate\|credits` | Work with plan.json |

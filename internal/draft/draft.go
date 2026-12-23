@@ -22,6 +22,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/align"
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/audio"
 	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/lipsync"
 	"github.com/wrenlyte/mascut/internal/news"
@@ -51,6 +52,7 @@ type Options struct {
 	Background     plan.Background
 	BackgroundFile string
 	Character      string   // id of a saved character that tells the story; empty: none
+	OwnOnly        bool     // nothing from the internet: no memes, photos, logos or clips
 	Resume         bool     // carry on with a draft that was stopped in Dir
 	Looks          int      // how often to look at the finished frames and improve them
 	Sources        []string // links to articles the video must be built on
@@ -160,8 +162,13 @@ func begin(o Options) (*job, error) {
 		if d.pr, err = project.Open(o.Dir); err == nil {
 			if d.pl, err = d.pr.Plan(); err == nil {
 				o.Language = d.pl.Audio.Language
+				own := o.OwnOnly
+				o.OwnOnly = d.pl.OwnOnly
 				d.o = o
 				d.spec, err = plan.LookupFormat(d.pl.Format)
+				if own {
+					d.ownOnly("")
+				}
 			}
 		}
 	} else {
@@ -226,10 +233,11 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			}
 		}
 		d.step("Planning the shots for %d sentences, %.0f seconds", len(pl.Beats), total)
-		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(o, spec, times, d.brief(false)), Web: true, Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(d.o, spec, times, d.brief(false)), Web: true, Effort: "medium"})
 		if err != nil {
 			return nil, fmt.Errorf("the storyboard failed: %w", err)
 		}
+		d.strip(b)
 		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats}
 		d.merge(b)
 		if err := d.approve(ctx, times); err != nil {
@@ -304,7 +312,7 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 	}
 	pace := validate.PaceOf(d.pl)
 	if len(issues) == 0 {
-		d.step("Passed the Fireship check: %d shots, a cut every %.1fs", pace.Shots, pace.Cut)
+		d.step("Passed the style check: %d shots, a change every %.1fs", pace.Shots, pace.Change)
 	} else {
 		d.step("Draft ready, with %d things to check by hand", len(issues))
 	}
@@ -328,6 +336,16 @@ func (d *job) create() error {
 	var err error
 	if d.pr, d.pl, err = project.Create(d.o.Dir, name, d.o.Format, ""); err != nil {
 		return err
+	}
+	if d.pl.OwnOnly = d.o.OwnOnly; d.o.OwnOnly {
+		if err := d.pr.Save(d.pl); err != nil {
+			return err
+		}
+	} else if WantsOwnOnly(d.o.Idea) && d.o.Script == "" {
+		d.ownOnly("As you asked")
+		if err := d.pr.Save(d.pl); err != nil {
+			return err
+		}
 	}
 	if err := d.setBackground(); err != nil {
 		return err
@@ -373,7 +391,7 @@ func (d *job) listen() error {
 	d.step("Cleaning up the voice")
 	a := &d.pl.Audio
 	a.Narration, a.Transcript, a.Language = "audio/narration.wav", "audio/transcript.json", d.o.Language
-	if err := pipeline.ImportNarration(d.o.Audio, d.pr.Abs(a.Narration)); err != nil {
+	if err := pipeline.ImportNarration(d.o.Audio, d.pr.Abs(a.Narration), audio.Natural); err != nil {
 		return err
 	}
 	d.step("Writing down every word")
@@ -431,6 +449,9 @@ func (d *job) load() bool {
 		return false
 	}
 	d.board, d.needs, d.sources = &b, b.Media, b.Sources
+	if d.o.OwnOnly {
+		d.needs, d.board.Names = nil, nil
+	}
 	d.o.wishes = b.Wishes
 	b.Approved = b.Approved || d.begun()
 	for _, n := range d.needs {
@@ -477,6 +498,7 @@ func (d *job) ask(ctx context.Context, r agent.Request) (*board, error) {
 
 // merge takes over changed beats and new pictures. Times stay ours.
 func (d *job) merge(b *board) {
+	d.strip(b)
 	for _, nb := range b.Beats {
 		for i := range d.board.Beats {
 			old := &d.board.Beats[i]

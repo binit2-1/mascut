@@ -321,6 +321,33 @@ func stand(a rect, others []item) (rect, bool, bool) {
 	return best, best != a, least <= 0.45
 }
 
+// outsideOf leaves out the empty diagram box that r was put into on purpose.
+func outsideOf(r rect, v plan.Visual, fixed []item) []item {
+	if v.Type != "diagram" {
+		return fixed
+	}
+	for _, it := range v.Items {
+		w, h := orElse(it.W, 18), orElse(it.H, 16) // as the renderer draws it
+		if it.Kind != "box" && it.Kind != "" {
+			continue
+		}
+		box := rect{it.X - w/2, it.Y - h/2, w, h}
+		const slack = 1.0
+		if r.x < box.x-slack || r.y < box.y-slack || r.x+r.w > box.x+box.w+slack || r.y+r.h > box.y+box.h+slack {
+			continue
+		}
+		var rest []item
+		for _, f := range fixed {
+			// The drawn box may be measured with its label.
+			if box.shared(f.rect) < 0.8*box.w*box.h {
+				rest = append(rest, f)
+			}
+		}
+		return rest
+	}
+	return fixed
+}
+
 // arrange measures every shot as drawn and moves whatever covers something
 // else. Stickers that fit nowhere go: they are only decoration.
 func (d *job) arrange(ctx context.Context) error {
@@ -412,7 +439,7 @@ func (d *job) arrange(ctx context.Context) error {
 			o := &b.Overlays[m.Overlay]
 			was := item{rect{m.X, m.Y, m.W, m.H}, m.Kind}
 			settled[[2]int{l.beat, m.Overlay}] = true
-			if clash(was, fixed) == 0 {
+			if clash(was, outsideOf(was.rect, l.v, fixed)) == 0 { // free, or inside an empty box of a diagram
 				fixed = append(fixed, was)
 				continue
 			}

@@ -18,9 +18,16 @@ import (
 type Setup struct {
 	Script      string `json:"script"`
 	Beats       int    `json:"beats"`
+	Lines       []Line `json:"lines"`       // the sentences, to record one again
 	Narration   bool   `json:"narration"`   // audio/narration.* exists
 	Transcribed bool   `json:"transcribed"` // word timings exist
 	Timed       bool   `json:"timed"`       // beats have start/end (estimated or synced)
+}
+
+// Line is one sentence of the narration.
+type Line struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
 }
 
 func (s *Service) Setup(dir string) (Setup, error) {
@@ -30,6 +37,10 @@ func (s *Service) Setup(dir string) (Setup, error) {
 	}
 	text, _ := os.ReadFile(pr.ScriptPath())
 	st := Setup{Script: string(text), Beats: len(pl.Beats), Timed: pl.Duration() > 0}
+	st.Lines = []Line{}
+	for _, b := range pl.Beats {
+		st.Lines = append(st.Lines, Line{b.ID, b.Text})
+	}
 	st.Narration = pl.Audio.Narration != "" && exists(pr.Abs(pl.Audio.Narration))
 	st.Transcribed = pl.Audio.Transcript != "" && exists(pr.Abs(pl.Audio.Transcript))
 	return st, nil
@@ -55,6 +66,7 @@ func (s *Service) SaveScript(dir, text string) error {
 	pl.Captions.Words = nil
 	EstimateTiming(pl)
 	if pl.Audio.Transcript != "" {
+		pipeline.KeepTimes(pr, pl)                 // Sync moves the pictures from these to the new ones
 		_ = os.Remove(pr.Abs(pl.Audio.Transcript)) // old timings no longer match the script
 	}
 	return pr.Save(pl)
@@ -71,19 +83,36 @@ func EstimateTiming(pl *plan.Plan) {
 	}
 }
 
-// ImportNarration copies an audio (or video) file into audio/narration.wav,
-// cleaned and normalised to -14 LUFS.
-func (s *Service) ImportNarration(dir, file string) error {
+// ImportNarration cleans a person's recording and puts it into the project:
+// the whole script, or only the sentence line. In a timed video the pictures
+// move along with their words. It returns what changed, in plain words.
+func (s *Service) ImportNarration(ctx context.Context, dir, file, clean, line string) (string, error) {
 	pr, pl, err := load(dir)
 	if err != nil {
-		return err
+		return "", err
+	}
+	if clean == "off" {
+		clean = ""
+	}
+	if line != "" {
+		if err := pipeline.NewLine(ctx, pr, line, "", file, clean); err != nil {
+			return "", err
+		}
+		return "Only this line was replaced. What comes after it moved along.", nil
+	}
+	if pl.Audio.Transcript != "" && exists(pr.Abs(pl.Audio.Transcript)) && len(pl.Beats) > 0 {
+		rep, err := pipeline.NewRecording(pr, file, clean)
+		if err != nil {
+			return "", err
+		}
+		return rep.String(), nil
 	}
 	out := narrationPath(pr, pl)
-	if err := pipeline.ImportNarration(file, out); err != nil {
-		return err
+	if err := pipeline.ImportNarration(file, out, clean); err != nil {
+		return "", err
 	}
 	pl.Audio.Voice = nil // a person
-	return s.useNarration(pr, pl, out)
+	return "", s.useNarration(pr, pl, out)
 }
 
 // GenerateVoice reads script.txt aloud with the chosen voice.

@@ -70,7 +70,7 @@ export function GenerateVoice(arg1:string,arg2:voice.Choice):Promise<void>;
 
 export function ImportMedia(arg1:string,arg2:string,arg3:Array<string>):Promise<gui.EditResult>;
 
-export function ImportNarration(arg1:string):Promise<void>;
+export function ImportNarration(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 

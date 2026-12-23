@@ -421,14 +421,15 @@ func (a *App) GenerateVoice(dir string, c voice.Choice) error {
 	return a.svc.GenerateVoice(a.ctx, dir, c)
 }
 
-// ImportNarration asks for a recording and copies it into the project.
-func (a *App) ImportNarration(dir string) error {
+// ImportNarration asks for a recording of the script, or of one line, and
+// puts it into the project. It returns what changed.
+func (a *App) ImportNarration(dir, clean, line string) (string, error) {
 	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Choose your narration recording",
 		Filters: audioFiles,
 	})
 	if err != nil || file == "" {
-		return fmt.Errorf("no file chosen")
+		return "", fmt.Errorf("no file chosen")
 	}
-	return a.svc.ImportNarration(dir, file)
+	return a.svc.ImportNarration(a.ctx, dir, file, clean, line)
 }

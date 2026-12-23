@@ -12,20 +12,23 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/audio"
+	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 func init() {
-	register("audio", "<in> -o <out.wav> [--denoise] [--tighten 0.6] [--no-deess]  clean narration to -14 LUFS", cmdAudio)
-	register("voice", "[dir] [--engine local|elevenlabs|sarvam|espeak] [--voice-id ID] [--lang en|hi] [--yes] | --list  narration from script.txt", cmdVoice)
+	register("audio", "<in> -o <out.wav> [--clean natural|strong] [--denoise] [--tighten 0.6] [--no-deess]  clean narration to -14 LUFS", cmdAudio)
+	register("voice", "[dir] [--engine local|elevenlabs|sarvam|espeak] [--voice-id ID] [--lang en|hi] [--yes] | --list | --from recording.mp4 [--line b08 [--text \"new words\"]] [--clean natural|strong|off]  narration from script.txt, or your own recording", cmdVoice)
 	register("thumbnail", "[dir] [--at 1.5] [-o thumb.png]  export a frame of the render as a thumbnail", cmdThumbnail)
 }
 
 func cmdAudio(args []string) error {
 	fs := flags("audio")
 	out := fs.String("o", "", "output WAV (may be the same as the input)")
+	clean := fs.String("clean", "off", "for a person's recording: natural (echo, noise, boxy sound), strong, or off")
 	denoise := fs.Bool("denoise", false, "reduce steady background noise (fans, hum)")
 	tighten := fs.Float64("tighten", 0, "shorten pauses longer than this many seconds, e.g. 0.6 (do it before transcribing)")
 	noDeess := fs.Bool("no-deess", false, "skip the de-esser")
@@ -39,6 +42,9 @@ func cmdAudio(args []string) error {
 	}
 	o := audio.Defaults()
 	o.Denoise, o.Tighten, o.DeEss, o.Target = *denoise, *tighten, !*noDeess, *target
+	if *clean != "off" {
+		o.Clean = *clean
+	}
 	before, _ := run.Duration(pos[0])
 	if err := audio.Process(pos[0], *out, o); err != nil {
 		return err
@@ -84,6 +90,10 @@ func cmdVoice(args []string) error {
 	c := voiceFlags(fs)
 	list := fs.Bool("list", false, "list the voices of --engine")
 	yes := fs.Bool("yes", false, "confirm spending credit without a prompt")
+	from := fs.String("from", "", "use this recording of a person (audio or video) and move the pictures with its words")
+	line := fs.String("line", "", "with --from: replace only this sentence, e.g. b08")
+	text := fs.String("text", "", "with --line: what the sentence says now, if the words changed")
+	clean := fs.String("clean", audio.Natural, "with --from: natural, strong or off")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -101,20 +111,26 @@ func cmdVoice(args []string) error {
 	if err != nil {
 		return err
 	}
-	text, err := os.ReadFile(pr.ScriptPath())
-	if err != nil || strings.TrimSpace(string(text)) == "" {
+	if *from != "" {
+		return ownVoice(ctx, pr, *from, *line, *text, *clean)
+	}
+	if *line != "" || *text != "" {
+		return errors.New("--line and --text need --from <recording>")
+	}
+	words, err := os.ReadFile(pr.ScriptPath())
+	if err != nil || strings.TrimSpace(string(words)) == "" {
 		return errors.New("script.txt is empty: write the narration first")
 	}
 	if err := voice.Ready(*c); err != nil {
 		return err
 	}
-	if err := spend(*c, len([]rune(string(text))), *yes); err != nil {
+	if err := spend(*c, len([]rune(string(words))), *yes); err != nil {
 		return err
 	}
 	out := pr.Abs(pl.Audio.Narration)
 	raw := out + ".voice.wav"
 	defer os.Remove(raw)
-	if err := voice.Say(ctx, *c, string(text), raw, 0); err != nil {
+	if err := voice.Say(ctx, *c, string(words), raw, 0); err != nil {
 		return err
 	}
 	if err := audio.Process(raw, out, audio.Defaults()); err != nil {
@@ -126,6 +142,29 @@ func cmdVoice(args []string) error {
 		return err
 	}
 	fmt.Println("wrote", pl.Audio.Narration, "(normalised to -14 LUFS)\nnext: mascut transcribe && mascut plan sync")
+	return nil
+}
+
+// ownVoice puts a person's recording into the video and says what changed.
+func ownVoice(ctx context.Context, pr *project.Project, file, line, text, clean string) error {
+	if clean == "off" {
+		clean = ""
+	}
+	if line != "" {
+		if err := pipeline.NewLine(ctx, pr, line, text, file, clean); err != nil {
+			return err
+		}
+		fmt.Printf("Only %s was replaced. What comes after it moved along.\nnext: mascut render (undo: mascut edit undo)\n", line)
+		return nil
+	}
+	if text != "" {
+		return errors.New("--text needs --line")
+	}
+	rep, err := pipeline.NewRecording(pr, file, clean)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s\nnext: mascut render (undo: mascut edit undo)\n", rep)
 	return nil
 }
 

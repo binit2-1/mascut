@@ -129,7 +129,7 @@ func figures(p *plan.Plan, add func(beat, f string, a ...any)) {
 			last, mood, before, face = to, o.Mood, o.Mood, look
 		}
 	}
-	if s := seen / p.Duration(); s < figureLeast || s > figureMost {
+	if s := seen / p.Duration(); s < figureLeast || s > figureMost && !p.OwnOnly {
 		add("", "the character is on screen %.0f%% of the time: it must be 50 to 75%%", s*100)
 	}
 	if most := 1 + int(p.Duration()/figureStrong); len(outbursts) > most {
@@ -162,6 +162,16 @@ func shotsOf(p *plan.Plan) []shot {
 		}
 	}
 	return out
+}
+
+// laid counts everything put on the shot.
+func (s shot) laid() (n int) {
+	for _, o := range s.beat.Overlays {
+		if t := s.beat.Start + o.At; t >= s.start-0.05 && t < s.end {
+			n++
+		}
+	}
+	return n
 }
 
 // PaceOf measures the cutting.
@@ -240,7 +250,11 @@ func Fireship(p *plan.Plan) []Issue {
 			piles++
 		}
 		if s.v.Type == "plain" {
-			if len(pieces) < 2 && !s.figure() {
+			if p.OwnOnly {
+				if !s.figure() && s.laid() < 2 {
+					add(id, "%s has %d things on it: it needs at least 2 texts, stickers or arrows, each on its own word", where, s.laid())
+				}
+			} else if len(pieces) < 2 && !s.figure() {
 				add(id, "%s has %d pictures on it: a collage needs 2 to 5 image overlays, each landing on its own word", where, len(pieces))
 			}
 			if d > fsCollage {
@@ -316,6 +330,12 @@ func Fireship(p *plan.Plan) []Issue {
 	}
 	figures(p, add)
 	n := float64(len(shots))
+	if p.OwnOnly { // the shares of photos, memes and words do not apply
+		if p.Duration() > 40 && builds == 0 {
+			add("", "there is no diagram: a video this long needs one \"how it works\" build")
+		}
+		return out
+	}
 	if float64(real)/n < fsReal {
 		add("", "only %d of %d shots show something real: at least half must be footage, photos, cutouts, memes or real headlines", real, len(shots))
 	}

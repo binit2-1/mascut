@@ -30,6 +30,8 @@ type NewVideo struct {
 
 	Character string `json:"character"` // id of a saved character that tells the story
 
+	OwnOnly bool `json:"ownOnly"` // no memes, photos, logos or clips from the internet
+
 	Approve bool `json:"approve"` // stop for a person to approve the script and the shots
 }
 
@@ -46,7 +48,7 @@ func (s *Service) CreateVideo(ctx context.Context, v NewVideo, on func(agent.Eve
 		return ProjectInfo{}, err
 	}
 	o := draft.Options{Audio: v.Audio, Idea: v.Idea, Seconds: v.Seconds, Voice: v.Voice, Language: v.Language, Dir: dir, Format: v.Format, Engine: v.Engine, Looks: 1,
-		Background: v.Background, BackgroundFile: v.BackgroundFile, Character: v.Character, On: on, Ask: s.asker(on)}
+		Background: v.Background, BackgroundFile: v.BackgroundFile, Character: v.Character, OwnOnly: v.OwnOnly, On: on, Ask: s.asker(on)}
 	if v.Approve {
 		o.Review = s.reviewer(on)
 	}

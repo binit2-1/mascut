@@ -322,6 +322,33 @@ func longestStill(b plan.Beat, from, to float64) float64 {
 	return longest
 }
 
+// outside finds what breaks the promise of a video with only own material.
+func outside(p *plan.Plan) []Issue {
+	var out []Issue
+	say := func(beat, id string) {
+		if a, ok := p.Assets[id]; ok && a.Outside() {
+			out = append(out, Issue{Error, beat, fmt.Sprintf("%q comes from the internet (%s), but this video uses only own material: draw it instead, or use a file of your own", id, a.Source)})
+		}
+	}
+	for _, b := range p.Beats {
+		for _, id := range b.Assets() {
+			say(b.ID, id)
+		}
+		for _, s := range b.Visuals() {
+			for _, c := range s.Visual.Cards {
+				if c.Style != "" {
+					out = append(out, Issue{Error, b.ID, fmt.Sprintf("a %s card quotes something from the internet, but this video uses only own material", c.Style)})
+				}
+			}
+		}
+	}
+	if p.Background != nil {
+		say("", p.Background.Asset)
+	}
+	say("", p.Audio.Music)
+	return out
+}
+
 func checkAssets(p *plan.Plan, r Rules) []Issue {
 	var out []Issue
 	used := p.SecondsUsed()
@@ -366,6 +393,9 @@ func checkAssets(p *plan.Plan, r Rules) []Issue {
 		if a.Source != "own" && a.SourceURL == "" {
 			out = append(out, Issue{Warning, "", fmt.Sprintf("asset %q has no source URL: credits.md will not list where it came from", id)})
 		}
+	}
+	if p.OwnOnly {
+		out = append(out, outside(p)...)
 	}
 	if b := p.Background; b != nil && b.Asset != "" {
 		if _, ok := p.Assets[b.Asset]; !ok {

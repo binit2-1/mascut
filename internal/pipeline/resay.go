@@ -31,6 +31,12 @@ var listen = transcribeExact // replaced in tests
 //
 // say reads text into a file, in about the given number of seconds.
 func Resay(ctx context.Context, pr *project.Project, pl *plan.Plan, beat, text string, say func(ctx context.Context, text, out string, seconds float64) error) error {
+	return resay(ctx, pr, pl, beat, text, say, false)
+}
+
+// resay with person set takes a cleaned recording: only its volume is matched
+// to the sentence it replaces, and it has to say the words.
+func resay(ctx context.Context, pr *project.Project, pl *plan.Plan, beat, text string, say func(ctx context.Context, text, out string, seconds float64) error, person bool) error {
 	text = strings.Join(strings.Fields(text), " ")
 	at := -1
 	for i, b := range pl.Beats {
@@ -71,7 +77,9 @@ func Resay(ctx context.Context, pr *project.Project, pl *plan.Plan, beat, text s
 	if err := say(ctx, text, raw, max(0.5, seconds)); err != nil {
 		return err
 	}
-	if err := audio.Process(raw, clean, audio.Defaults()); err != nil {
+	if person {
+		clean = raw
+	} else if err := audio.Process(raw, clean, audio.Defaults()); err != nil {
 		return err
 	}
 	old, err := pcm(pr.Abs(pl.Audio.Narration))
@@ -83,6 +91,9 @@ func Resay(ctx context.Context, pr *project.Project, pl *plan.Plan, beat, text s
 		return err
 	}
 	piece = voiced(piece)
+	if person {
+		match(piece, old[int(words[first].Start*rate):min(len(old), int(words[end-1].End*rate))])
+	}
 
 	// Cut in the pauses around the sentence, where nothing is heard.
 	from, to := 0.0, float64(len(old))/rate
@@ -125,6 +136,10 @@ func Resay(ctx context.Context, pr *project.Project, pl *plan.Plan, beat, text s
 	if listen(piecewav, heard, whisperModels[language], language) == nil {
 		if ws, err := transcript.Load(heard); err == nil && len(ws) > 0 {
 			said = ws
+			if person && !says(text, ws) {
+				_ = os.Remove(pr.Abs(narration))
+				return fmt.Errorf("this recording says %q, not %q. Nothing was changed", join(ws), text)
+			}
 		}
 	}
 	fresh := spread(text, said, float64(len(piece))/rate)

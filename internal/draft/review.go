@@ -60,6 +60,9 @@ func (d *job) reviewScript(ctx context.Context, title, script string) (string, s
 			return title, script, nil
 		}
 		d.step("Changing the script")
+		if WantsOwnOnly(a.Change) {
+			d.ownOnly("As you asked")
+		}
 		note = ""
 		t, s, err := d.rewrite(ctx, title, script, a.Change)
 		if err != nil {
@@ -116,6 +119,12 @@ func (d *job) reviewShots(ctx context.Context, times string) error {
 		d.board.Wishes = append(d.board.Wishes, a.Change)
 		d.o.wishes = d.board.Wishes
 		d.step("Changing the plan")
+		if WantsOwnOnly(a.Change) && !d.pl.OwnOnly {
+			d.ownOnly("As you asked")
+			if err := d.pr.Save(d.pl); err != nil {
+				return err
+			}
+		}
 		note = ""
 		b, err := d.ask(ctx, agent.Request{Prompt: revisePrompt(d.o, d.board, times, d.inventory(), nil, false), Effort: "medium"})
 		if err != nil {

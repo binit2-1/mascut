@@ -140,6 +140,10 @@ func newVideo(u *user, url string) {
 	u.click(`document.querySelector(".create-idea textarea")`)
 	u.write("the chip news in 20 seconds")
 	time.Sleep(200 * time.Millisecond)
+	u.js(`(()=>{const s=document.querySelector("dialog select[aria-label=Pictures]");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"own");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
+	time.Sleep(200 * time.Millisecond)
+	u.expect("a video without anything from the internet can be asked for", strings.Contains(u.js(`document.querySelector("dialog").innerText`), "Only text, code, diagrams"))
+	u.shot("own-material")
 	u.click(`document.querySelector("dialog .np-foot button")`)
 	time.Sleep(900 * time.Millisecond)
 	u.expect("the editor opens at once", u.js(`!!document.querySelector(".editor .build") && !document.querySelector("dialog[open]")`) == "true")
@@ -247,6 +251,8 @@ func newScreens(u *user, url string) {
 	time.Sleep(1500 * time.Millisecond)
 	voices := `document.querySelector(".setup select[aria-label=Voice]")`
 	u.expect("the free voices are listed", u.js(voices+`.options.length>3`) == "true")
+	u.expect("a recording can be cleaned in three ways", u.js(`document.querySelector(".setup select[aria-label='Clean the recording']").options.length`) == "3")
+	u.expect("one line can be recorded again", u.js(`document.querySelector(".setup select[aria-label='What you recorded']").options.length>1`) == "true")
 	u.shot("script-voice")
 	choose := func(sel, v string) {
 		u.js(`(()=>{const s=` + sel + `;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"` + v + `");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)

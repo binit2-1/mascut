@@ -18,7 +18,7 @@ import (
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--own-media] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // keyboard reads the lines typed by the person at the terminal, or is nil when
@@ -123,6 +123,7 @@ func cmdCreate(args []string) error {
 	figure := fs.String("character", "", "the saved character that tells the story: see mascut character")
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
 	words := fs.String("script", "", "a text file with your finished script; Mascut reads it aloud as it is")
+	own := fs.Bool("own-media", false, "nothing from the internet: no memes, GIFs, photos, logos or clips, only text, code, diagrams and your character")
 	planOnly := fs.Bool("plan-only", false, "stop when the plan of shots is ready: read storyboard.md, then --resume to make it")
 	change := fs.String("change", "", "with --resume: change the plan first, in plain words, and stop again")
 	var sources []string
@@ -155,6 +156,9 @@ func cmdCreate(args []string) error {
 	if len(pos) != 2 {
 		return errors.New("usage: mascut create <audio> <new project folder>")
 	}
+	if *own && len(sources) > 0 {
+		return errors.New("--source shows a page from the internet, so it does not go with --own-media")
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	from := draft.FromAudio
@@ -184,7 +188,7 @@ func cmdCreate(args []string) error {
 		}
 		*figure = c.ID
 	}
-	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, Sources: sources,
+	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, OwnOnly: *own, Sources: sources,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":

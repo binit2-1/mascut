@@ -104,6 +104,13 @@ func (d *job) summary() string {
 			photos++
 		}
 	}
+	if d.o.OwnOnly {
+		s := fmt.Sprintf("%d shots, all drawn by Mascut, nothing from the internet", shots)
+		if figure > 0 {
+			s += fmt.Sprintf(", and the character %d times", figure)
+		}
+		return s
+	}
 	s := fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos)
 	if figure > 0 {
 		s += fmt.Sprintf(", and the character %d times", figure)
@@ -260,7 +267,7 @@ func (d *job) fill() {
 			}
 			bare := v.Type == "plain"
 			for _, o := range b.Overlays {
-				if (o.Type == "image" || o.Type == "character") && o.At >= vs[j].At-0.05 && o.At < end {
+				if (o.Type == "image" || o.Type == "character" || d.o.OwnOnly) && o.At >= vs[j].At-0.05 && o.At < end {
 					bare = false
 				}
 			}

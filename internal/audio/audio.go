@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/proc"
@@ -15,6 +16,7 @@ import (
 
 // Options for Process. Zero values mean "off" except Target/Peak.
 type Options struct {
+	Clean    string  // Natural or Strong: a recording of a person, echo included ("" = off)
 	Denoise  bool    // FFT noise reduction (afftdn); use for noisy rooms
 	Tighten  float64 // shorten pauses longer than this many seconds (0 = off)
 	DeEss    bool    // tame harsh "s" sounds
@@ -33,8 +35,7 @@ func Filters(o Options) []string {
 		f = append(f, "afftdn=nr=12:nf=-40")
 	}
 	if o.Tighten > 0 {
-		keep := min(0.25, o.Tighten)
-		f = append(f, fmt.Sprintf("silenceremove=stop_periods=-1:stop_duration=%.2f:stop_threshold=-42dB:stop_silence=%.2f", o.Tighten, keep))
+		f = append(f, tighten(o.Tighten))
 	}
 	if o.DeEss {
 		f = append(f, "deesser=i=0.4:m=0.5:f=0.5:s=o")
@@ -43,6 +44,10 @@ func Filters(o Options) []string {
 		f = append(f, "acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=2", "alimiter=limit=0.8:level=false")
 	}
 	return f
+}
+
+func tighten(longest float64) string {
+	return fmt.Sprintf("silenceremove=stop_periods=-1:stop_duration=%.2f:stop_threshold=-42dB:stop_silence=%.2f", longest, min(0.25, longest))
 }
 
 type loudStats struct {
@@ -64,7 +69,10 @@ func Process(in, out string, o Options) error {
 	if o.Peak == 0 {
 		o.Peak = -1.5
 	}
-	pre := strings.Join(Filters(o), ",")
+	if o.Clean != "" {
+		return restore(in, out, o)
+	}
+	pre := strings.Join(append([]string{Mono(in)}, Filters(o)...), ",")
 	// Pass 1: measure.
 	measure := fmt.Sprintf("%s,loudnorm=I=%g:TP=%g:LRA=11:print_format=json", pre, o.Target, o.Peak)
 	res, err := proc.Command("ffmpeg", "-hide_banner", "-nostats", "-i", in, "-af", measure, "-f", "null", "-").CombinedOutput()
@@ -87,6 +95,23 @@ func Process(in, out string, o Options) error {
 		return err
 	}
 	return os.Rename(tmp, out)
+}
+
+// loudness reads the integrated loudness from what loudnorm printed.
+func loudness(printed []byte) (float64, error) {
+	var s loudStats
+	m := jsonBlock.Find(printed)
+	if m == nil {
+		return 0, fmt.Errorf("ffmpeg loudnorm printed no stats")
+	}
+	if err := json.Unmarshal(m, &s); err != nil {
+		return 0, err
+	}
+	v, err := strconv.ParseFloat(s.InputI, 64)
+	if err != nil || v < -70 {
+		return 0, fmt.Errorf("the recording is silent")
+	}
+	return v, nil
 }
 
 func encode(in, filter, out string) error {

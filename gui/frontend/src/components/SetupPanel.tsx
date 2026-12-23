@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Api, errorText, type gui, type voice as VoiceModel } from "../lib/api";
 import VoicePicker, { useVoice } from "./VoicePicker";
@@ -32,6 +33,9 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
   const [voice, setVoice] = useVoice();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [clean, setClean] = useState("natural");
+  const [line, setLine] = useState("");
+  const [report, setReport] = useState("");
 
   const refresh = async () => {
     const s = await Api.Setup(dir);
@@ -48,6 +52,7 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
 
   const step = async (label: string, fn: () => Promise<unknown>) => {
     setError("");
+    setReport("");
     setBusy(label);
     try {
       await fn();
@@ -114,10 +119,50 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
             variant="outline"
             size="sm"
             disabled={busy !== ""}
-            onClick={() => step("import", () => Api.ImportNarration(dir))}
+            onClick={() =>
+              step("import", async () => {
+                setReport(await Api.ImportNarration(dir, clean, line));
+                setLine("");
+              })
+            }
           >
             <MicrophoneStage size={16} /> {busy === "import" ? "Importing…" : "Import recording…"}
           </Button>
+          <NativeSelect
+            aria-label="Clean the recording"
+            size="sm"
+            value={clean}
+            disabled={busy !== ""}
+            onChange={(e) => setClean(e.target.value)}
+          >
+            <NativeSelectOption value="natural">Clean: natural</NativeSelectOption>
+            <NativeSelectOption value="strong">Clean: strong (echo, noisy room)</NativeSelectOption>
+            <NativeSelectOption value="off">Only even out the volume</NativeSelectOption>
+          </NativeSelect>
+          {st.transcribed && st.lines.length > 0 && (
+            <NativeSelect
+              aria-label="What you recorded"
+              size="sm"
+              value={line}
+              disabled={busy !== ""}
+              onChange={(e) => setLine(e.target.value)}
+            >
+              <NativeSelectOption value="">I recorded the whole script</NativeSelectOption>
+              {st.lines.map((l) => (
+                <NativeSelectOption key={l.id} value={l.id}>
+                  Only: {l.text.length > 60 ? `${l.text.slice(0, 57)}…` : l.text}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          )}
+        </div>
+        {st.transcribed && (
+          <p className="muted">
+            In a finished video, pictures and faces move along with your words. You don't need to sync again.
+          </p>
+        )}
+        {report && <pre className="notice">{report}</pre>}
+        <div className="row setup-or">
           <Button
             type="button"
             variant="outline"
@@ -127,7 +172,6 @@ export default function SetupPanel({ dir, onChanged, onDone }: Props) {
           >
             <SpeakerHigh size={16} /> {busy === "voice" ? "Reading…" : "Read the script aloud"}
           </Button>
-          {st.narration && <span className="muted">Cleaned to -14 LUFS</span>}
         </div>
         <VoicePicker
           value={voice}

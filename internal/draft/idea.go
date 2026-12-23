@@ -77,7 +77,7 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	title, script := "", given
 	if given == "" {
 		d.step("Writing the script for %.0f seconds", o.Seconds)
-		if title, script, err = writeScript(ctx, o, d.brief(true)); err != nil {
+		if title, script, err = writeScript(ctx, d.o, d.brief(true)); err != nil {
 			return nil, err
 		}
 	}
@@ -127,10 +127,10 @@ Write the narration for a video from this request:
 %s
 </request>
 The request may be vague. Then choose the angle yourself: the most surprising true story, conflict or absurd fact about the topic. Never an encyclopedia entry.
-%sLength: %.0f seconds, so %d words, give or take 8. Every sentence must give the editor something real to show: a person, a product, a logo, a place, a number, or a joke with a known meme.
+%sLength: %.0f seconds, so %d words, give or take 8. %s
 It is read by a machine voice: write numbers and symbols the way they are spoken when it would stumble ("C plus plus"), no headings, no stage directions, no emoji.
 %sAnswer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"the whole narration"}`,
-		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target, languageRule(o.Language))
+		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target, ownScript(o.OwnOnly), languageRule(o.Language))
 	var last error
 	for range 2 {
 		answer, err := agent.Ask(ctx, agent.Request{Engine: o.Engine, Prompt: prompt, Web: true, Effort: "medium"}, func(e agent.Event) {

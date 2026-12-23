@@ -224,6 +224,9 @@ func sayable(p *plan.Plan, q AgentRequest, r *AgentProposal) error {
 // find gets the new pictures and puts their ids where the edits say "@key".
 // found keeps them between two attempts.
 func (s *Service) find(ctx context.Context, pr *project.Project, p *plan.Plan, engine string, r *AgentProposal, found map[string]plan.Asset, on func(agent.Event)) error {
+	if p.OwnOnly {
+		r.Media = nil
+	}
 	var open []*draft.Need
 	ids := map[string]string{}
 	for _, n := range r.Media {
@@ -383,6 +386,10 @@ func proposePrompt(dir string, p *plan.Plan, q AgentRequest) (string, error) {
 	if p.Audio.Voice != nil {
 		say = `To change the words of the narration, add "say":[{"beat":"b01","text":"the whole new sentence"}]. The same voice reads it again and the rest of the video moves along. Never change a beat's "text" with an edit.`
 	}
+	help := draft.MediaHelp
+	if p.OwnOnly {
+		help = draft.OwnMediaHelp + "\nThis overrides what is said about new media above. If the person asks for a meme or photo, tell them that this video is set to use only own material."
+	}
 	return fmt.Sprintf(`%s
 You are proposing edits for a video in Mascut.
 Return only JSON in this shape: {"summary":"your chat reply","edits":[...]}, with "media" and "say" when you need them.
@@ -414,7 +421,7 @@ Earlier chat (oldest first): %s
 User request: %s
 Project plan%s:
 %s
-`, skill.Guide(dir, "shots", "collage", "plan-schema"), draft.MediaHelp, say, scope, q.At, refs, strings.Join(media, ", "), chat, q.Text,
+`, skill.Guide(dir, "shots", "collage", "plan-schema"), help, say, scope, q.At, refs, strings.Join(media, ", "), chat, q.Text,
 		map[bool]string{true: ", only the sentences around the selection"}[q.Only], data), nil
 }
 

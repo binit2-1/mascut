@@ -44,6 +44,7 @@ export default function CreateDialog({
   const [backgroundFile, setBackgroundFile] = useState("");
   const characters = useCharacters();
   const [character, setCharacter] = useState("");
+  const [ownOnly, setOwnOnly] = useState(false);
   const [approve, setApprove] = useState(() => localStorage.getItem("approve") !== "no");
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [accounts, setAccounts] = useState<agent.Account[]>([]);
@@ -96,6 +97,7 @@ export default function CreateDialog({
             background: background ?? {},
             backgroundFile,
             character: characters.some((c) => c.id === character) ? character : "",
+            ownOnly,
             approve,
           } as unknown as gui.NewVideo),
         onCreated,
@@ -169,6 +171,19 @@ export default function CreateDialog({
               </Button>
             </div>
           )}
+          <div className="create-ai">
+            <span>Pictures</span>
+            <NativeSelect
+              size="sm"
+              value={ownOnly ? "own" : "web"}
+              aria-label="Pictures"
+              onChange={(e) => setOwnOnly(e.target.value === "own")}
+            >
+              <NativeSelectOption value="web">Memes, photos and clips from the internet</NativeSelectOption>
+              <NativeSelectOption value="own">Nothing from the internet</NativeSelectOption>
+            </NativeSelect>
+            {ownOnly && <small>Only text, code, diagrams, numbers and your character.</small>}
+          </div>
           <fieldset className="create-shapes">
             <legend>Shape</legend>
             {["landscape", "vertical", "portrait", "square"]
@@ -243,7 +258,9 @@ export default function CreateDialog({
             <small>
               {account && !account.signedIn
                 ? "Not signed in yet. Sign in from the AI tab of any project."
-                : "Your words go to it. Pictures are searched for online."}
+                : ownOnly
+                  ? "Your words go to it."
+                  : "Your words go to it. Pictures are searched for online."}
             </small>
           </div>
         </>

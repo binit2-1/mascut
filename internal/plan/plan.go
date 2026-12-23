@@ -31,6 +31,14 @@ type Plan struct {
 	Markers  []Marker         `json:"markers,omitempty"` // notes pinned to a time, by the human or an agent
 
 	Background *Background `json:"background,omitempty"` // nil: the built-in stage
+
+	// OwnOnly: nothing from the internet. The checks refuse such media.
+	OwnOnly bool `json:"ownOnly,omitempty"`
+}
+
+// Outside reports whether the file came from the internet.
+func (a Asset) Outside() bool {
+	return a.Kind != "character" && a.Source != "own" && a.Source != "local-file"
 }
 
 // Marker is a note at a time in the video ("make this punchier"). Markers

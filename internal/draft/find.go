@@ -17,6 +17,9 @@ type Need = need
 // MediaHelp tells an AI how to ask for one.
 const MediaHelp = mediaHelp
 
+// OwnMediaHelp is for a video that uses nothing from the internet.
+const OwnMediaHelp = ownMedia
+
 // Find gets a few new pictures for a video that is already made, the way a
 // draft does. It returns their entries by key; the plan is not touched. What
 // nobody could find is not in the result.
