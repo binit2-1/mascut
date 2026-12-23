@@ -19,6 +19,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/project"
+	"github.com/wrenlyte/mascut/internal/publish"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/sound"
 	"github.com/wrenlyte/mascut/internal/theme"
@@ -191,6 +192,30 @@ func (a *App) startAgent() (context.Context, func(), error) {
 		a.agentMu.Unlock()
 	}, nil
 }
+
+// The publish kit: titles, description, tags, subtitles and thumbnails.
+func (a *App) PublishKit(dir string) (*publish.Ready, error) { return a.svc.PublishKit(dir) }
+func (a *App) SaveKit(dir string, k publish.Kit) (*publish.Ready, error) {
+	return a.svc.SaveKit(dir, k)
+}
+func (a *App) MakeKit(dir, engine, change string) (*publish.Ready, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return a.svc.MakeKit(ctx, dir, engine, change, a.publishEvent)
+}
+func (a *App) Thumbnails(dir string) ([]gui.Thumb, error) { return a.svc.Thumbnails(a.ctx, dir) }
+func (a *App) MakeThumbnails(dir string, o publish.ThumbOptions) ([]gui.Thumb, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return a.svc.MakeThumbnails(ctx, dir, o, a.publishEvent)
+}
+func (a *App) publishEvent(e agent.Event) { runtime.EventsEmit(a.ctx, "publish:event", e) }
 
 // AgentModels lists the models of an agent, AgentChoice and ChooseModels say
 // which of them Mascut uses.

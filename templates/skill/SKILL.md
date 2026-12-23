@@ -44,7 +44,10 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
 5. **Look:** `mascut frame <dir> --every 2`, open the picture, and fix single things with `mascut edit` (`editing.md`).
 6. **Export:** `mascut render <dir> --quality final -o <dir>/<name>.mp4`. If it refuses because of pictures nobody has cleared, tell the human
    which ones and let them decide about `--allow-unverified`.
-7. **Report** the path of the MP4, what is unverified in the credits, and anything that still looks wrong. Never publish it.
+7. **What goes next to it**, when they want to publish: `mascut thumbnail <dir>` makes three thumbnails, `mascut publish-kit <dir>` writes titles,
+   description, tags and subtitles into `<dir>/publish/`. Look at the thumbnails; to change one, `mascut edit <dir>/publish/thumbnail-2 …` like any
+   project, then `mascut thumbnail <dir> --refresh`. Without an AI: `--words "2 TO 4 WORDS"`.
+8. **Report** the path of the MP4, what is unverified in the credits, and anything that still looks wrong. Never publish it.
 
 **In a sandbox** (Codex, or Claude Code with one): `mascut create`, `render` and `frame` start an AI, Chrome and FFmpeg and use the network, so
 ask to run them outside of the sandbox. "Could not answer" or a Chrome that does not start means you are still inside. Do not write a
@@ -139,6 +142,7 @@ A project with its own talking character (an asset of kind `character`)? Read `c
 - `references/plan-schema.md`: every field of plan.json.
 - `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.
 - `references/motion.md`: zooms, transitions, pops, and custom GSAP scenes.
+- `references/examples.md`: finished sentences from good videos, as JSON. Read it before writing shots yourself.
 - `references/audio.md`: voice, music that any video may use, sound effects, loudness.
 - `references/sound-study.md`: the measurements behind the sound rules: how many, how loud, and when.
 - `references/formats.md`: sizes, safe zones, captions per format.

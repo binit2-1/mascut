@@ -124,6 +124,7 @@ export namespace draft {
 	    how: string;
 	    query: string;
 	    alts?: string[];
+	    else?: need;
 	    words?: string;
 	    url?: string;
 	    do?: string;
@@ -142,6 +143,7 @@ export namespace draft {
 	        this.how = source["how"];
 	        this.query = source["query"];
 	        this.alts = source["alts"];
+	        this.else = this.convertValues(source["else"], need);
 	        this.words = source["words"];
 	        this.url = source["url"];
 	        this.do = source["do"];
@@ -149,6 +151,24 @@ export namespace draft {
 	        this.asset = source["asset"];
 	        this.lost = source["lost"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -650,6 +670,7 @@ export namespace gui {
 	    hasDraft: boolean;
 	    modified: number;
 	    skillDir: string;
+	    thumbnailOf?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectInfo(source);
@@ -667,6 +688,7 @@ export namespace gui {
 	        this.hasDraft = source["hasDraft"];
 	        this.modified = source["modified"];
 	        this.skillDir = source["skillDir"];
+	        this.thumbnailOf = source["thumbnailOf"];
 	    }
 	}
 	export class RecordWays {
@@ -882,6 +904,24 @@ export namespace gui {
 	        this.source = source["source"];
 	        this.colors = source["colors"];
 	        this.aaFailures = source["aaFailures"];
+	    }
+	}
+	export class Thumb {
+	    dir: string;
+	    picture: string;
+	    words: string;
+	    data: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Thumb(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.picture = source["picture"];
+	        this.words = source["words"];
+	        this.data = source["data"];
 	    }
 	}
 	export class UsedAudio {
@@ -1521,6 +1561,127 @@ export namespace project {
 	        this.step = source["step"];
 	        this.have = source["have"];
 	        this.need = source["need"];
+	    }
+	}
+
+}
+
+export namespace publish {
+	
+	export class Chapter {
+	    beat?: string;
+	    at: number;
+	    title: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Chapter(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.beat = source["beat"];
+	        this.at = source["at"];
+	        this.title = source["title"];
+	    }
+	}
+	export class Kit {
+	    titles: string[];
+	    description: string;
+	    tags: string[];
+	    chapters?: Chapter[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Kit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.titles = source["titles"];
+	        this.description = source["description"];
+	        this.tags = source["tags"];
+	        this.chapters = this.convertValues(source["chapters"], Chapter);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Ready {
+	    titles: string[];
+	    description: string;
+	    tags: string[];
+	    chapters?: Chapter[];
+	    dir: string;
+	    full: string;
+	    subtitles: string;
+	    notes: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Ready(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.titles = source["titles"];
+	        this.description = source["description"];
+	        this.tags = source["tags"];
+	        this.chapters = this.convertValues(source["chapters"], Chapter);
+	        this.dir = source["dir"];
+	        this.full = source["full"];
+	        this.subtitles = source["subtitles"];
+	        this.notes = source["notes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ThumbOptions {
+	    Engine: string;
+	    Words: string;
+	    Picture: string;
+	    Character: string;
+	    Change: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ThumbOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Engine = source["Engine"];
+	        this.Words = source["Words"];
+	        this.Picture = source["Picture"];
+	        this.Character = source["Character"];
+	        this.Change = source["Change"];
 	    }
 	}
 

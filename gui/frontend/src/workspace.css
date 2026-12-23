@@ -2012,3 +2012,60 @@
   gap: 4px;
   font-size: 12px;
 }
+
+/* The publish kit */
+.publish {
+  width: min(760px, 94vw);
+}
+.publish-body {
+  display: grid;
+  gap: 18px;
+  max-height: 78vh;
+  overflow: auto;
+  padding: 0 18px 18px;
+}
+.publish-body section,
+.publish-body .kit {
+  display: grid;
+  gap: 8px;
+}
+.publish-body h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.publish-body > p,
+.publish-row,
+.publish-busy,
+.publish-body label,
+.thumbs li > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.publish-body > p {
+  justify-content: space-between;
+}
+.publish-row > input {
+  flex: 1;
+}
+.publish-body label {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.publish-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thumbs img {
+  width: 100%;
+  display: block;
+}

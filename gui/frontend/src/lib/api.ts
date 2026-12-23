@@ -6,6 +6,7 @@ export {
   media,
   plan,
   project,
+  publish,
   theme,
   transcript,
   update,

@@ -161,6 +161,11 @@ export default function App() {
             onChanged={reload}
             onBack={() => setTab("projects")}
             onCreateVideo={create}
+            onOpen={(dir) =>
+              void Api.OpenProject(dir)
+                .then(open)
+                .catch((e) => setError(errorText(e)))
+            }
           />
         </main>
       </div>

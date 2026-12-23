@@ -162,6 +162,14 @@ export function LoadEditor(arg1) {
   return window['go']['main']['App']['LoadEditor'](arg1);
 }
 
+export function MakeKit(arg1, arg2, arg3) {
+  return window['go']['main']['App']['MakeKit'](arg1, arg2, arg3);
+}
+
+export function MakeThumbnails(arg1, arg2) {
+  return window['go']['main']['App']['MakeThumbnails'](arg1, arg2);
+}
+
 export function MediaBase() {
   return window['go']['main']['App']['MediaBase']();
 }
@@ -254,6 +262,10 @@ export function ProposeEdits(arg1, arg2) {
   return window['go']['main']['App']['ProposeEdits'](arg1, arg2);
 }
 
+export function PublishKit(arg1) {
+  return window['go']['main']['App']['PublishKit'](arg1);
+}
+
 export function RecentProjects() {
   return window['go']['main']['App']['RecentProjects']();
 }
@@ -300,6 +312,10 @@ export function SaveCaptionWords(arg1, arg2, arg3) {
 
 export function SaveKey(arg1, arg2) {
   return window['go']['main']['App']['SaveKey'](arg1, arg2);
+}
+
+export function SaveKit(arg1, arg2) {
+  return window['go']['main']['App']['SaveKit'](arg1, arg2);
 }
 
 export function SaveScript(arg1, arg2) {
@@ -376,6 +392,10 @@ export function SyncToNarration(arg1) {
 
 export function Themes() {
   return window['go']['main']['App']['Themes']();
+}
+
+export function Thumbnails(arg1) {
+  return window['go']['main']['App']['Thumbnails'](arg1);
 }
 
 export function UpdateNotice() {

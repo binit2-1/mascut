@@ -35,6 +35,7 @@ var owned = map[string]bool{
 	"references/assets.md":          true,
 	"references/plan-schema.md":     true,
 	"references/motion.md":          true,
+	"references/examples.md":        true,
 	"references/audio.md":           true,
 	"references/sound-study.md":     true,
 	"references/formats.md":         true,

@@ -8,6 +8,7 @@ import {character} from '../models';
 import {project} from '../models';
 import {voice} from '../models';
 import {sound} from '../models';
+import {publish} from '../models';
 import {media} from '../models';
 import {update} from '../models';
 import {draft} from '../models';
@@ -93,6 +94,10 @@ export function KeepSound(arg1:string,arg2:string,arg3:string):Promise<sound.Ent
 
 export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 
+export function MakeKit(arg1:string,arg2:string,arg3:string):Promise<publish.Ready>;
+
+export function MakeThumbnails(arg1:string,arg2:publish.ThumbOptions):Promise<Array<gui.Thumb>>;
+
 export function MediaBase():Promise<string>;
 
 export function MediaNotes(arg1:string):Promise<Array<media.File>>;
@@ -139,6 +144,8 @@ export function ProjectPoster(arg1:string):Promise<string>;
 
 export function ProposeEdits(arg1:string,arg2:gui.AgentRequest):Promise<gui.AgentProposal>;
 
+export function PublishKit(arg1:string):Promise<publish.Ready>;
+
 export function RecentProjects():Promise<Array<gui.ProjectInfo>>;
 
 export function Record(arg1:gui.Recording):Promise<Array<string>>;
@@ -162,6 +169,8 @@ export function SampleCharacter():Promise<gui.CharacterInfo>;
 export function SaveCaptionWords(arg1:string,arg2:string,arg3:Array<transcript.Word>):Promise<gui.EditResult>;
 
 export function SaveKey(arg1:string,arg2:string):Promise<Array<gui.Connection>>;
+
+export function SaveKit(arg1:string,arg2:publish.Kit):Promise<publish.Ready>;
 
 export function SaveScript(arg1:string,arg2:string):Promise<void>;
 
@@ -200,6 +209,8 @@ export function StopRecording():Promise<void>;
 export function SyncToNarration(arg1:string):Promise<void>;
 
 export function Themes():Promise<Array<gui.ThemeInfo>>;
+
+export function Thumbnails(arg1:string):Promise<Array<gui.Thumb>>;
 
 export function UpdateNotice():Promise<boolean>;
 

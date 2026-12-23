@@ -93,7 +93,9 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut create --script text.txt <dir>` | The same from a finished script, read aloud as it is |
 | `mascut skill install [ws]`, `mascut golden [ws]` | Skill pack (`--global` for every folder, `--upgrade` refreshes the guides), regression check |
 | `mascut learn [dir]` | Lessons from your corrections (`--propose --json`, `--apply keys` for agents/GUI) |
-| `mascut thumbnail`, `mascut themes` | Thumbnail PNG; list themes and caption styles |
+| `mascut publish-kit [dir]` | What goes next to the video: 3 titles, a description with chapters and credits, tags and a subtitle file, in `publish/`. Posts nothing. `--change "funnier titles"`, or edit `kit.json` and `--refresh` |
+| `mascut thumbnail [dir]` | Three thumbnails in `publish/`: big words, your character with a strong face, one picture. Each is a small project you can open in the editor. `--words "IT SAID NO"` needs no AI, `--picture FILE`, `--character NAME`, `--refresh` after an edit. `--at 1.5` saves a frame of the exported video instead |
+| `mascut themes` | List themes and caption styles |
 
 ## Desktop app (optional)
 

@@ -22,7 +22,6 @@ import (
 func init() {
 	register("audio", "<in> -o <out.wav> [--clean natural|strong] [--denoise] [--tighten 0.6] [--no-deess]  clean narration to -14 LUFS", cmdAudio)
 	register("voice", "[dir] [--engine local|elevenlabs|sarvam|espeak] [--voice-id ID] [--lang en|hi] [--yes] | --list | --from recording.mp4 [--line b08 [--text \"new words\"]] [--clean natural|strong|off]  narration from script.txt, or your own recording", cmdVoice)
-	register("thumbnail", "[dir] [--at 1.5] [-o thumb.png]  export a frame of the render as a thumbnail", cmdThumbnail)
 }
 
 func cmdAudio(args []string) error {
@@ -168,32 +167,22 @@ func ownVoice(ctx context.Context, pr *project.Project, file, line, text, clean 
 	return nil
 }
 
-func cmdThumbnail(args []string) error {
-	fs := flags("thumbnail")
-	at := fs.Float64("at", 0, "time in seconds (default: middle of the first beat)")
-	out := fs.String("o", "", "output PNG (default renders/thumbnail.png)")
-	pos, err := parse(fs, args)
-	if err != nil {
-		return err
-	}
-	pr, pl, err := open(dirArg(pos))
-	if err != nil {
-		return err
-	}
+// frameOf saves one moment of the exported video as a picture.
+func frameOf(pr *project.Project, pl *plan.Plan, at float64, out string) error {
 	videos, _ := filepath.Glob(filepath.Join(pr.RendersDir(), "*.mp4"))
 	if len(videos) == 0 {
 		return errors.New("no render yet: run `mascut render` first")
 	}
-	t := *at
+	t := at
 	if t == 0 && len(pl.Beats) > 0 {
 		t = (pl.Beats[0].Start + pl.Beats[0].End) * 0.6
 	}
-	if *out == "" {
-		*out = filepath.Join(pr.RendersDir(), "thumbnail.png")
+	if out == "" {
+		out = filepath.Join(pr.RendersDir(), "thumbnail.png")
 	}
-	if err := run.FFmpeg("-ss", fmt.Sprintf("%.3f", t), "-i", videos[0], "-frames:v", "1", *out); err != nil {
+	if err := run.FFmpeg("-ss", fmt.Sprintf("%.3f", t), "-i", videos[0], "-frames:v", "1", out); err != nil {
 		return err
 	}
-	fmt.Println("wrote", *out)
+	fmt.Println("wrote", out)
 	return nil
 }

@@ -7,6 +7,7 @@ import {
   ClosedCaptioning,
   Export,
   FilmStrip,
+  Megaphone,
   MusicNote,
   Notepad,
   Sparkle,
@@ -30,6 +31,7 @@ import { CaptionsPanel } from "../components/CaptionsPanel";
 import Inspector from "../components/Inspector";
 import MediaBin from "../components/MediaBin";
 import Player, { type Transport } from "../components/Player";
+import PublishDialog from "../components/PublishDialog";
 import SetupPanel from "../components/SetupPanel";
 import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
@@ -71,9 +73,10 @@ type Props = {
   project: gui.ProjectInfo | null;
   formats: plan.FormatSpec[];
   onChanged: () => void;
+  onOpen: (dir: string) => void;
 };
 
-export default function EditorView({ project, formats, onChanged, onBack, onCreateVideo }: Props) {
+export default function EditorView({ project, formats, onChanged, onBack, onCreateVideo, onOpen }: Props) {
   const made = useCreation();
   const creation = made && made.dir === project?.dir ? made : null;
   const making = !!creation?.running;
@@ -99,6 +102,8 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     return () => clearInterval(timer);
   }, [openDir]);
   const [quality, setQuality] = useState("final");
+  const [publishing, setPublishing] = useState(false);
+  const video = project?.thumbnailOf ?? ""; // this is a thumbnail of that video
   const [importing, setImporting] = useState(false);
   const importingRef = useRef(false);
   const [result, setResult] = useState("");
@@ -398,10 +403,10 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           variant="ghost"
           size="sm"
           data-back
-          onClick={onBack}
-          title="Back to all projects"
+          onClick={video ? () => onOpen(video) : onBack}
+          title={video ? "Back to the video. The thumbnail is saved." : "Back to all projects"}
         >
-          <ArrowLeft size={16} /> Projects
+          <ArrowLeft size={16} /> {video ? "Back to the video" : "Projects"}
         </Button>
         <div className="editor-title">
           <h1 className="title" title={project.title}>
@@ -442,18 +447,32 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-            <NativeSelect
-              size="sm"
-              aria-label="Export quality"
-              value={quality}
-              onChange={(e) => setQuality(e.target.value)}
-            >
-              <NativeSelectOption value="draft">Quick draft</NativeSelectOption>
-              <NativeSelectOption value="final">Best quality</NativeSelectOption>
-            </NativeSelect>
-            <Button type="button" size="sm" onClick={exportVideo} disabled={!ed.doc || locked}>
-              <Export size={16} /> Export
-            </Button>
+            {!video && (
+              <>
+                <NativeSelect
+                  size="sm"
+                  aria-label="Export quality"
+                  value={quality}
+                  onChange={(e) => setQuality(e.target.value)}
+                >
+                  <NativeSelectOption value="draft">Quick draft</NativeSelectOption>
+                  <NativeSelectOption value="final">Best quality</NativeSelectOption>
+                </NativeSelect>
+                <Button type="button" size="sm" onClick={exportVideo} disabled={!ed.doc || locked}>
+                  <Export size={16} /> Export
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPublishing(true)}
+                  disabled={!ed.doc || locked}
+                  title="Thumbnail, titles, description, subtitles"
+                >
+                  <Megaphone size={16} /> Publish kit
+                </Button>
+              </>
+            )}
           </div>
         )}
       </header>
@@ -465,6 +484,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           </Button>
         </div>
       )}
+      {publishing && <PublishDialog dir={dir} onOpen={onOpen} onClose={() => setPublishing(false)} />}
       {result && (
         <p className="notice ok">
           Saved <code>{result}</code>{" "}

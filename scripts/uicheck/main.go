@@ -1,7 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
 // A third argument "media" checks the voices, keys and online search instead,
-// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, "own" a person's own pictures and clips, "record" filming something from the app, "update" the note about a newer version, and "create" checks how a new video is made, with a pretend draft.
+// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, "own" a person's own pictures and clips, "record" filming something from the app, "update" the note about a newer version, "publish" the kit and the thumbnails, and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -589,6 +589,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	}
 	if mode == "audio" {
 		hearing(u, dir, work, srv.URL)
+		u.finish()
+		return
+	}
+	if mode == "publish" {
+		publishing(u, dir, work)
 		u.finish()
 		return
 	}

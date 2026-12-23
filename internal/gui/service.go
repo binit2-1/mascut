@@ -115,6 +115,7 @@ type ProjectInfo struct {
 	HasDraft     bool    `json:"hasDraft"`
 	Modified     int64   `json:"modified"` // plan modification time in milliseconds
 	SkillDir     string  `json:"skillDir"`
+	ThumbnailOf  string  `json:"thumbnailOf,omitempty"` // the video it was made for
 }
 
 // OpenPath opens a project from what the person picked: the project folder,
@@ -145,6 +146,9 @@ func (s *Service) OpenProject(dir string) (ProjectInfo, error) {
 	if err != nil {
 		return info, err
 	}
+	if info.ThumbnailOf != "" {
+		return info, nil // it belongs to its video, not among the projects
+	}
 	st := s.Settings()
 	st.LastProject = info.Dir
 	st.Recent = remember(st.Recent, info.Dir)
@@ -170,6 +174,7 @@ func describe(dir string) (ProjectInfo, error) {
 	_, err = os.Stat(pr.DraftPath())
 	info.HasDraft = err == nil
 	info.SkillDir, _ = skill.Dir(pr.Dir)
+	info.ThumbnailOf = thumbnailOf(pr.Dir)
 	return info, nil
 }
 
