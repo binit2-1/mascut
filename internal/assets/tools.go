@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -12,9 +13,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/proc"
@@ -31,12 +34,9 @@ func (l *Library) Logo(name string, o AddOptions) (Entry, error) {
 	if id == "" {
 		id = l.MakeID(name + "-logo")
 	}
-	svg, src, page, err := svglLogo(name)
+	svg, src, page, err := findLogo(name)
 	if err != nil {
-		var err2 error
-		if svg, src, page, err2 = simpleIcon(name); err2 != nil {
-			return Entry{}, fmt.Errorf("no logo for %q (svgl: %v; simple icons: %v)", name, err, err2)
-		}
+		return Entry{}, err
 	}
 	svg = sizedSVG(svg, 1024)
 	rel := filepath.Join("files", id+".svg")
@@ -50,25 +50,74 @@ func (l *Library) Logo(name string, o AddOptions) (Entry, error) {
 	return e, l.Put(e)
 }
 
-func svglLogo(name string) ([]byte, string, string, error) {
-	var items []struct {
+// findLogo looks for the exact name in both collections, then for the same
+// name written longer. A logo that is only similar is worse than none: a search
+// for "intel" answers with IntelliJ, and one for "go" with Google Classroom.
+func findLogo(name string) (svg []byte, src, page string, err error) {
+	if full := logoNames[plainLogo(name)]; full != "" {
+		name = full
+	}
+	svg, src, page, err = svglLogo(name, func(title string) bool { return plainLogo(title) == plainLogo(name) })
+	if err == nil {
+		return svg, src, page, nil
+	}
+	svg, src, page, err2 := simpleIcon(name)
+	if err2 == nil {
+		return svg, src, page, nil
+	}
+	svg, src, page, err3 := svglLogo(name, func(title string) bool { return sameBrand(title, name) })
+	if err3 == nil {
+		return svg, src, page, nil
+	}
+	return nil, "", "", fmt.Errorf("no logo for %q (svgl: %v; simple icons: %v)", name, err, err2)
+}
+
+// logoNames are short forms people say, with the name the collections use.
+var logoNames = map[string]string{
+	"js": "JavaScript", "ts": "TypeScript", "golang": "Go", "node": "Node.js", "nodejs": "Node.js", "next": "Next.js", "nextjs": "Next.js",
+	"vuejs": "Vue", "reactjs": "React", "postgres": "PostgreSQL", "k8s": "Kubernetes", "aws": "Amazon Web Services", "gcp": "Google Cloud",
+	"vscode": "Visual Studio Code", "chatgpt": "OpenAI", "gpt": "OpenAI", "claude": "Claude AI", "mongo": "MongoDB", "tailwind": "Tailwind CSS",
+	"twitter": "X", "cpp": "C++", "csharp": "C#",
+}
+
+func plainLogo(name string) string {
+	return strings.TrimSuffix(strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '+' || r == '#' {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, name), "logo")
+}
+
+// sameBrand reports whether a title is the name with only its maker in front
+// or a word like "AI" or ".js" behind it.
+func sameBrand(title, name string) bool {
+	t, n := plainLogo(title), plainLogo(name)
+	if n == "" || t == n {
+		return n != ""
+	}
+	if rest, ok := strings.CutPrefix(t, n); ok {
+		return slices.Contains([]string{"js", "ai", "sql", "db", "lang", "css", "icon", "app", "language"}, rest)
+	}
+	rest, ok := strings.CutSuffix(t, n)
+	return ok && slices.Contains([]string{"google", "microsoft", "apple", "adobe", "amazon", "aws", "jetbrains", "apache", "meta"}, rest)
+}
+
+func svglLogo(name string, fits func(title string) bool) ([]byte, string, string, error) {
+	type item struct {
 		Title string          `json:"title"`
 		Route json.RawMessage `json:"route"`
 		URL   string          `json:"url"`
 	}
+	var items []item
 	if err := getJSON("https://api.svgl.app?search="+url.QueryEscape(name), &items); err != nil {
 		return nil, "", "", err
 	}
-	if len(items) == 0 {
-		return nil, "", "", fmt.Errorf("not found")
+	k := slices.IndexFunc(items, func(it item) bool { return fits(it.Title) })
+	if k < 0 {
+		return nil, "", "", errors.New("not found")
 	}
-	pick := items[0]
-	for _, it := range items {
-		if strings.EqualFold(it.Title, name) {
-			pick = it
-			break
-		}
-	}
+	pick := items[k]
 	// route is a URL, or {light, dark}; the dark variant is drawn for dark backgrounds.
 	var route string
 	if json.Unmarshal(pick.Route, &route) != nil {
