@@ -29,7 +29,8 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
 3. **Plan first:** add `--plan-only`. It takes 2 to 5 minutes and stops before anything is downloaded. Read `<dir>/storyboard.md` next to the
    narration: does every picture show what is said, and does the character's mood fit what the speaker is *doing*
    (`character.md`)? Fix with `mascut create --resume <dir> --change "what should be different"`. If the human wants to
-   approve it, show it to them now.
+   approve it, show it to them now. `--change` changes the shots and moods, not the spoken words: for other words or
+   another length, save the new text and start again in a new folder with `--script` (about 3.3 words a second).
 4. **Make it:** `mascut create --resume <dir> --yes`. This takes 5 to 15 minutes for a minute of video.
    Wait for it: run it in the background only if you are told when it ends, and otherwise with the longest timeout you have.
    One video at a time on one computer: two at once can use up its memory. If it was cut off, the same `--resume` command carries on where it stopped.
