@@ -15,6 +15,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/gui"
+	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/project"
@@ -223,12 +224,39 @@ func (a *App) PickFont(dir, revision string, target plan.Ref) (gui.FontImport, e
 func (a *App) PickMedia(dir, revision string) (gui.EditResult, error) {
 	files, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Import project media",
-		Filters: []runtime.FileFilter{{DisplayName: "Images, video and audio", Pattern: "*.png;*.jpg;*.jpeg;*.webp;*.svg;*.gif;*.mp4;*.mov;*.m4v;*.webm;*.mp3;*.wav;*.m4a;*.ogg;*.flac"}},
+		Filters: []runtime.FileFilter{{DisplayName: "Images, video and audio", Pattern: picturesAndClips + ";*.mp3;*.wav;*.m4a;*.ogg;*.flac"}},
 	})
 	if err != nil {
 		return gui.EditResult{}, err
 	}
 	return a.ImportMedia(dir, revision, files)
+}
+
+const picturesAndClips = "*.png;*.jpg;*.jpeg;*.webp;*.svg;*.heic;*.avif;*.gif;*.mp4;*.mov;*.m4v;*.webm;*.mkv"
+
+// PickOwn chooses pictures and clips for a new video, or a folder of them.
+func (a *App) PickOwn(folder bool) ([]string, error) {
+	if folder {
+		dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder with your pictures and clips"})
+		if dir == "" {
+			return []string{}, err
+		}
+		return []string{dir}, err
+	}
+	files, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose your pictures and clips",
+		Filters: []runtime.FileFilter{{DisplayName: "Pictures and clips", Pattern: picturesAndClips}}})
+	return append([]string{}, files...), err
+}
+func (a *App) OwnFiles(paths []string) gui.OwnFiles         { return a.svc.OwnFiles(paths) }
+func (a *App) MediaNotes(dir string) ([]*media.File, error) { return a.svc.MediaNotes(dir) }
+func (a *App) SetMediaNote(dir, id string, n gui.MediaNote) ([]*media.File, error) {
+	return a.svc.SetMediaNote(dir, id, n)
+}
+
+// PickAttachment chooses something to send with a message to the AI.
+func (a *App) PickAttachment() (string, error) {
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Attach a picture, a clip, a recording or a song",
+		Filters: []runtime.FileFilter{{DisplayName: "Pictures, video and audio", Pattern: picturesAndClips + ";*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.aac;*.opus"}}})
 }
 
 // UseBackground puts a file behind the whole video, or behind one shot.

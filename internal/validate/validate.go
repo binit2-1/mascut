@@ -211,6 +211,14 @@ func checkVisual(add func(Level, string, string, ...any), id string, v plan.Visu
 		if v.Asset == "" {
 			add(Error, id, "%s visual needs an asset id", v.Type)
 		}
+		for _, f := range []*float64{v.FocusX, v.FocusY} {
+			if f != nil && (*f < 0 || *f > 100) {
+				add(Error, id, "focusX and focusY are a point in the picture, in %% from 0 to 100")
+			}
+		}
+		if v.Closer != 0 && (v.Closer < 1 || v.Closer > 6) {
+			add(Error, id, "closer is 1 to 6")
+		}
 		if len(v.Trim) != 0 && (len(v.Trim) != 2 || v.Trim[1] <= v.Trim[0]) {
 			add(Error, id, "trim must be [from, to] with to > from")
 		}

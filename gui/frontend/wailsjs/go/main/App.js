@@ -154,6 +154,10 @@ export function MediaBase() {
   return window['go']['main']['App']['MediaBase']();
 }
 
+export function MediaNotes(arg1) {
+  return window['go']['main']['App']['MediaNotes'](arg1);
+}
+
 export function MoodPicture(arg1, arg2, arg3) {
   return window['go']['main']['App']['MoodPicture'](arg1, arg2, arg3);
 }
@@ -178,6 +182,14 @@ export function OpenProject(arg1) {
   return window['go']['main']['App']['OpenProject'](arg1);
 }
 
+export function OwnFiles(arg1) {
+  return window['go']['main']['App']['OwnFiles'](arg1);
+}
+
+export function PickAttachment() {
+  return window['go']['main']['App']['PickAttachment']();
+}
+
 export function PickAudio() {
   return window['go']['main']['App']['PickAudio']();
 }
@@ -196,6 +208,10 @@ export function PickFont(arg1, arg2, arg3) {
 
 export function PickMedia(arg1, arg2) {
   return window['go']['main']['App']['PickMedia'](arg1, arg2);
+}
+
+export function PickOwn(arg1) {
+  return window['go']['main']['App']['PickOwn'](arg1);
 }
 
 export function PickProject() {
@@ -276,6 +292,10 @@ export function SetCaptionStyle(arg1, arg2) {
 
 export function SetFormat(arg1, arg2) {
   return window['go']['main']['App']['SetFormat'](arg1, arg2);
+}
+
+export function SetMediaNote(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetMediaNote'](arg1, arg2, arg3);
 }
 
 export function SetMusic(arg1, arg2) {

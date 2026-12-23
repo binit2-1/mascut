@@ -14,6 +14,7 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/draft"
+	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/project"
@@ -31,6 +32,7 @@ type AgentRequest struct {
 	Frame    bool        `json:"frame"` // show it the picture at the playhead
 	History  []AgentTurn `json:"history"`
 	Files    []string    `json:"files,omitempty"` // audio the person attached to the message
+	Own      []string    `json:"own,omitempty"`   // names of their pictures and clips they attached
 }
 
 // AgentProposal is what the AI wants to change. Nothing is changed before
@@ -95,6 +97,14 @@ func (s *Service) Propose(ctx context.Context, dir string, q AgentRequest, on fu
 			q.At, q.Frame = t, true
 		}
 	}
+	mine, err := s.lookAtMine(ctx, dir, p, q, on)
+	if err != nil {
+		return none, err
+	}
+	if q.Frame && hiddenAt(p, mine, q.At) {
+		on(agent.Event{Kind: "step", Text: "Did not show it the frame, because one of your private files is in it"})
+		q.Frame = false
+	}
 	if q.Frame {
 		work, err := os.MkdirTemp("", "mascut-frame-")
 		if err != nil {
@@ -108,7 +118,7 @@ func (s *Service) Propose(ctx context.Context, dir string, q AgentRequest, on fu
 		images = []string{frame}
 		on(agent.Event{Kind: "step", Text: fmt.Sprintf("Looked at the frame at %.1f seconds", q.At)})
 	}
-	prompt, err := proposePrompt(dir, p, q)
+	prompt, err := proposePrompt(dir, p, q, mine)
 	if err != nil {
 		return none, err
 	}
@@ -302,6 +312,9 @@ func (s *Service) find(ctx context.Context, pr *project.Project, p *plan.Plan, e
 		return err
 	}
 	text := string(raw)
+	for id := range p.Assets { // "@id" is how files are named while planning
+		text = strings.ReplaceAll(text, `"@`+id+`"`, `"`+id+`"`)
+	}
 	for key, id := range ids {
 		text = strings.ReplaceAll(text, `"@`+key+`"`, `"`+id+`"`)
 	}
@@ -395,7 +408,7 @@ func part(p *plan.Plan, selected []plan.Ref) *plan.Plan {
 	return &c
 }
 
-func proposePrompt(dir string, p *plan.Plan, q AgentRequest) (string, error) {
+func proposePrompt(dir string, p *plan.Plan, q AgentRequest, mine media.List) (string, error) {
 	shown, scope := p, ""
 	if q.Only {
 		shown = part(p, q.Selected)
@@ -407,11 +420,11 @@ func proposePrompt(dir string, p *plan.Plan, q AgentRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var media []string
+	var there []string
 	for id, a := range p.Assets {
-		media = append(media, id+" ("+a.Kind+")")
+		there = append(there, id+" ("+a.Kind+")")
 	}
-	slices.Sort(media)
+	slices.Sort(there)
 	refs, err := json.Marshal(q.Selected)
 	if err != nil {
 		return "", err
@@ -455,11 +468,11 @@ Use media from the list below by its id, or ask for new media. Mascut looks for 
 %s%s
 %sPlayhead: %.3fs (an attached image is the frame at that time). Selected items: %s. ("music" is the background music, "beat" is a whole sentence.)
 Media in the project: %s
-Earlier chat (oldest first): %s
+%sEarlier chat (oldest first): %s
 User request: %s
 Project plan%s:
 %s
-`, skill.Guide(dir, "shots", "collage", "plan-schema"), help, soundHelp(p, q), say, scope, q.At, refs, strings.Join(media, ", "), chat, q.Text,
+`, skill.Guide(dir, "shots", "collage", "plan-schema"), help, soundHelp(p, q), say, scope, q.At, refs, strings.Join(there, ", "), mineHelp(mine, q), chat, q.Text,
 		map[bool]string{true: ", only the sentences around the selection"}[q.Only], data), nil
 }
 

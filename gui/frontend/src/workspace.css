@@ -1890,3 +1890,42 @@
   font-size: 12px;
   opacity: 0.8;
 }
+
+/* Notes on the person's own files */
+.bin-note {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bin-note:hover,
+.bin-note[aria-expanded="true"] {
+  color: var(--fg);
+}
+.bin-note svg {
+  display: inline;
+  vertical-align: -1px;
+}
+.media-note {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.media-note label {
+  display: grid;
+  gap: 4px;
+  color: var(--fg-muted);
+}
+.media-note .media-note-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: inherit;
+}

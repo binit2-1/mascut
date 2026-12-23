@@ -15,6 +15,7 @@ import {
   FileAudio,
   FilmSlate,
   FrameCorners,
+  Image as ImageIcon,
   NotePencil,
   Paperclip,
   Sparkle,
@@ -49,6 +50,10 @@ type Props = {
   /** Audio attached to the next message. */
   files: string[];
   onFiles: (files: string[]) => void;
+  /** Names of their pictures and clips attached to it. */
+  own: string[];
+  onOwn: (names: string[]) => void;
+  onAttach: (path: string) => void;
 };
 
 type Message = {
@@ -208,6 +213,9 @@ export default function AgentPanel({
   onCreateVideo,
   files,
   onFiles,
+  own,
+  onOwn,
+  onAttach,
 }: Props) {
   const [engine, setEngine] = useState(() => localStorage.getItem("agent-engine") ?? "claude");
   const [attachFrame, setAttachFrame] = useState(false);
@@ -282,7 +290,7 @@ export default function AgentPanel({
     const startedAt = Date.now();
     setMessages((list) => [
       ...list,
-      { id: crypto.randomUUID(), role: "user", text, files },
+      { id: crypto.randomUUID(), role: "user", text, files: [...new Set([...own, ...files.map(fileName)])] },
       { id, role: "assistant", text: "", running: true, steps: [], startedAt },
     ]);
     setBusy(true);
@@ -308,6 +316,7 @@ export default function AgentPanel({
           frame: attachFrame,
           history,
           files,
+          own,
         }),
       );
       const edits = proposal.edits ?? [];
@@ -315,7 +324,10 @@ export default function AgentPanel({
       const voice = proposal.voice;
       const useful = edits.length > 0 || say.length > 0 || !!voice;
       // A question back is about the same files, so they stay attached.
-      if (useful) onFiles([]);
+      if (useful) {
+        onFiles([]);
+        onOwn([]);
+      }
       finish({
         text: proposal.summary || (useful ? "Here is what I would change." : "Nothing to change."),
         proposal: useful ? proposal : undefined,
@@ -437,30 +449,52 @@ export default function AgentPanel({
                 </Button>
               </p>
             )}
-            {files.map((f) => (
-              <p key={f} className="chat-context">
-                <FileAudio size={14} />
-                <span>{fileName(f)}</span>
+            {own.map((name) => (
+              <p key={name} className="chat-context">
+                <ImageIcon size={14} />
+                <span>{name}</span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove ${fileName(f)}`}
-                  onClick={() => onFiles(files.filter((x) => x !== f))}
+                  aria-label={`Remove ${name}`}
+                  onClick={() => {
+                    onOwn(own.filter((x) => x !== name));
+                    onFiles(files.filter((x) => fileName(x) !== name));
+                  }}
                 >
                   <X size={12} />
                 </Button>
               </p>
             ))}
+            {files
+              .filter((f) => !own.includes(fileName(f)))
+              .map((f) => (
+                <p key={f} className="chat-context">
+                  <FileAudio size={14} />
+                  <span>{fileName(f)}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${fileName(f)}`}
+                    onClick={() => onFiles(files.filter((x) => x !== f))}
+                  >
+                    <X size={12} />
+                  </Button>
+                </p>
+              ))}
             <ComposerPrimitive.Input
               rows={1}
               maxRows={8}
               placeholder={
-                files.length
-                  ? "What is it for? Your voice, music, a sound…"
-                  : about.length
-                    ? "What should change here?"
-                    : "Ask for a change…"
+                own.length
+                  ? "Where does it go? For example: where I say login"
+                  : files.length
+                    ? "What is it for? Your voice, music, a sound…"
+                    : about.length
+                      ? "What should change here?"
+                      : "Ask for a change…"
               }
               aria-label="Message to the AI"
             />
@@ -501,11 +535,11 @@ export default function AgentPanel({
                 variant="ghost"
                 size="icon-sm"
                 disabled={busy}
-                aria-label="Attach audio"
-                title="Attach a recording, a song or a sound. You can also drop it here."
+                aria-label="Attach a file"
+                title="Attach a picture, a clip, a recording, a song or a sound. You can also drop it here."
                 onClick={() =>
-                  void Api.PickAudio()
-                    .then((f) => f && !files.includes(f) && onFiles([...files, f]))
+                  void Api.PickAttachment()
+                    .then((f) => f && onAttach(f))
                     .catch(() => {})
                 }
               >

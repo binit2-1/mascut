@@ -32,6 +32,8 @@ type NewVideo struct {
 
 	OwnOnly bool `json:"ownOnly"` // no memes, photos, logos or clips from the internet
 
+	Mine []draft.Mine `json:"mine"` // the person's own pictures and clips
+
 	Sounds bool   `json:"sounds"` // a few sound effects
 	Music  string `json:"music"`  // a mood; empty: none
 
@@ -51,7 +53,7 @@ func (s *Service) CreateVideo(ctx context.Context, v NewVideo, on func(agent.Eve
 		return ProjectInfo{}, err
 	}
 	o := draft.Options{Audio: v.Audio, Idea: v.Idea, Seconds: v.Seconds, Voice: v.Voice, Language: v.Language, Dir: dir, Format: v.Format, Engine: v.Engine, Looks: 1,
-		Background: v.Background, BackgroundFile: v.BackgroundFile, Character: v.Character, OwnOnly: v.OwnOnly, Sounds: v.Sounds, Music: v.Music, On: on, Ask: s.asker(on)}
+		Background: v.Background, BackgroundFile: v.BackgroundFile, Character: v.Character, OwnOnly: v.OwnOnly, Mine: v.Mine, Sounds: v.Sounds, Music: v.Music, On: on, Ask: s.asker(on)}
 	if v.Approve {
 		o.Review = s.reviewer(on)
 	}

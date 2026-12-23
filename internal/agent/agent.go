@@ -175,6 +175,9 @@ type event struct {
 	} `json:"item"`
 }
 
+// Name is what people call an agent.
+func Name(engine string) string { return name(engine) }
+
 func name(engine string) string {
 	if engine == "codex" {
 		return "Codex"

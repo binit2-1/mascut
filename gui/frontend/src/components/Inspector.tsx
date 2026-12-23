@@ -64,6 +64,9 @@ const motion: Field[] = [
 const media: Field[] = [
   { k: "asset", label: "Media", kind: "asset" },
   { k: "fit", label: "Fit", kind: "select", options: ["", "cover", "contain"] },
+  { k: "focusX", label: "Look at, across (%)", kind: "number" },
+  { k: "focusY", label: "Look at, down (%)", kind: "number" },
+  { k: "closer", label: "Closer (×)", kind: "number" },
 ];
 
 const at: Field = { k: "at", label: "Appears at (s)", kind: "number" };

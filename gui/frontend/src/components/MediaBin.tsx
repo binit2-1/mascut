@@ -1,8 +1,10 @@
 import {
+  EyeSlash,
   FilmStrip,
   Image as ImageIcon,
   MagnifyingGlass,
   MusicNote,
+  NotePencil,
   Plus,
   Stack,
 } from "@phosphor-icons/react";
@@ -13,6 +15,7 @@ import type { gui } from "../lib/api";
 import type { EditInput, PPlan } from "../lib/editor";
 import type { Playhead } from "../lib/playhead";
 import FindMedia from "./FindMedia";
+import { MediaNoteEditor, useMediaNotes } from "./OwnMedia";
 
 export const mediaDragType = "application/x-mascut-media";
 export const videoExt = /\.(mp4|webm|mov|m4v|gif)$/i;
@@ -63,13 +66,18 @@ export default function MediaBin(props: Props) {
   );
 }
 
-function ProjectMedia({ plan, playhead, onEdit, onImport, onMusic, importing, thumbnails }: Props) {
+function ProjectMedia({ dir, plan, playhead, onEdit, onImport, onMusic, importing, thumbnails }: Props) {
   const [query, setQuery] = useState("");
   const assets = Object.entries(plan.assets ?? {});
+  const [notes, setNotes] = useMediaNotes(dir, Object.keys(plan.assets ?? {}).join());
+  const [noting, setNoting] = useState("");
+  const noted = notes.find((n) => n.id === noting);
   const words = query.toLowerCase().trim().split(/\s+/);
-  const shown = assets.filter(([id, a]) =>
-    words.every((q) => `${id} ${a.file} ${a.source ?? ""}`.toLowerCase().includes(q)),
-  );
+  // Their own files first, the newest at the top.
+  const place = (id: string) => notes.findIndex((n) => n.id === id);
+  const shown = [...assets]
+    .sort(([a], [b]) => place(b) - place(a))
+    .filter(([id, a]) => words.every((q) => `${id} ${a.file} ${a.source ?? ""}`.toLowerCase().includes(q)));
   const insert = (id: string, overlay: boolean) => {
     const edit = mediaEdit(plan, id, playhead.time, overlay);
     if (edit) onEdit(edit);
@@ -97,11 +105,21 @@ function ProjectMedia({ plan, playhead, onEdit, onImport, onMusic, importing, th
           {assets.length ? "No matching media." : "Drop photos, videos or music here."}
         </p>
       )}
+      {noted && (
+        <MediaNoteEditor
+          key={noted.id}
+          dir={dir}
+          note={noted}
+          onSaved={setNotes}
+          onClose={() => setNoting("")}
+        />
+      )}
       <ul className="bin-grid">
         {shown.map(([id, a]) => {
           const video = a.kind === "video" || videoExt.test(a.file);
           const audio = audioExt.test(a.file);
           const name = a.file.split("/").pop() ?? id;
+          const note = notes.find((n) => n.id === id);
           const Icon = audio ? MusicNote : video ? FilmStrip : ImageIcon;
           return (
             <li
@@ -140,7 +158,19 @@ function ProjectMedia({ plan, playhead, onEdit, onImport, onMusic, importing, th
                   <Stack size={14} weight="bold" />
                 </button>
               )}
-              <span className="bin-name">{name}</span>
+              {note ? (
+                <button
+                  type="button"
+                  className="bin-name bin-note"
+                  aria-expanded={noting === id}
+                  title={note.shows || "Say what it shows and when to use it"}
+                  onClick={() => setNoting(noting === id ? "" : id)}
+                >
+                  {note.hidden ? <EyeSlash size={12} /> : <NotePencil size={12} />} {note.name}
+                </button>
+              ) : (
+                <span className="bin-name">{name}</span>
+              )}
             </li>
           );
         })}

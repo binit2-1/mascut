@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/plan"
 )
 
@@ -15,10 +16,16 @@ func (s *Service) ImportMedia(dir, revision string, paths []string) (EditResult,
 	if len(paths) == 0 {
 		return EditResult{}, nil
 	}
+	var pictures, sounds []string
 	for _, path := range paths {
 		switch strings.ToLower(filepath.Ext(path)) {
-		case ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".mp4", ".mov", ".m4v", ".webm", ".mp3", ".wav", ".m4a", ".ogg", ".flac":
+		case ".mp3", ".wav", ".m4a", ".ogg", ".flac":
+			sounds = append(sounds, path)
 		default:
+			if info, err := os.Stat(path); media.Is(path) || err == nil && info.IsDir() {
+				pictures = append(pictures, path)
+				continue
+			}
 			return EditResult{}, fmt.Errorf("%s is not a supported media file", filepath.Base(path))
 		}
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
@@ -30,14 +37,21 @@ func (s *Service) ImportMedia(dir, revision string, paths []string) (EditResult,
 		if err != nil {
 			return plan.Ref{}, err
 		}
-		for _, path := range paths {
+		for _, path := range sounds {
 			entry, err := library.AddFile(path, assets.AddOptions{})
 			if err != nil {
 				return plan.Ref{}, err
 			}
 			assets.Keep(pl, entry)
 		}
-		return plan.Ref{}, nil
+		if len(pictures) == 0 {
+			return plan.Ref{}, nil
+		}
+		added, skipped, err := media.Add(dir, pl, pictures, media.Options{})
+		if err == nil && len(added) == 0 && len(skipped) > 0 {
+			err = fmt.Errorf("%s", skipped[0])
+		}
+		return plan.Ref{}, err
 	})
 }
 

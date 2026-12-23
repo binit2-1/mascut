@@ -7,7 +7,7 @@ import CreateDialog from "./components/CreateDialog";
 import { UpdateSwitch } from "./components/UpdateNotice";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { useCreation } from "./lib/creation";
-import { isRecording, useFileDrop } from "./lib/drop";
+import { isAudio, isRecording, useFileDrop } from "./lib/drop";
 import { applyTheme } from "./lib/theme";
 import EditorView from "./views/EditorView";
 import ProjectsView from "./views/ProjectsView";
@@ -90,20 +90,23 @@ export default function App() {
 
   const [idea, setIdea] = useState("");
   const [recording, setRecording] = useState("");
-  const create = useCallback((text = "", file = "") => {
+  const [pictures, setPictures] = useState<string[]>([]);
+  const create = useCallback((text = "", file = "", own: string[] = []) => {
     setError("");
     setIdea(text);
     setRecording(file);
+    setPictures(own);
     setCreating(true);
   }, []);
-  // A recording dropped on the start screen becomes a new video.
+  // What is dropped on the start screen becomes a new video: a voice alone, or
+  // pictures and clips to use in it.
   useFileDrop(tab === "projects" && !creating, (paths) => {
-    const voice = paths.find(isRecording);
-    if (voice) create("", voice);
-    else
-      setError(
-        "Drop a recording of your voice here to make a video from it. Pictures go into an open project.",
-      );
+    const voice = paths.find(isAudio) ?? (paths.length === 1 ? paths.find(isRecording) : undefined);
+    create(
+      "",
+      voice,
+      paths.filter((p) => p !== voice),
+    );
   });
   const dialog = (
     <>
@@ -111,6 +114,7 @@ export default function App() {
         open={creating}
         idea={idea}
         recording={recording}
+        pictures={pictures}
         formats={formats}
         onClose={() => setCreating(false)}
         onCreated={(p) => {

@@ -379,13 +379,23 @@ var MascutRender = (function(exports) {
 		if (m.kind === "video") return `<video class="${cls}" src="${src}" playsinline muted preload="auto" data-from="${from}"${m.loop ? " data-loop" : ""}></video>`;
 		return `<img class="${cls}" src="${src}" alt="" />`;
 	}
+	var clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+	function closeUp(v, near, tag) {
+		if (!near) return tag;
+		const x = clamp(v.focusX ?? 50, 0, 100);
+		const y = clamp(v.focusY ?? 50, 0, 100);
+		const k = clamp(v.closer || 1, 1, 6);
+		const from = (p) => k > 1 ? clamp((p / 100 - .5 / k) / (1 - 1 / k), 0, 1) * 100 : 50;
+		return `<div class="near" style="--at: ${x}% ${y}%; transform-origin: ${from(x)}% ${from(y)}%; transform: scale(${k})">${tag}</div>`;
+	}
 	function mediaScene(c, v) {
 		const m = v.asset ? c.doc.media[v.asset] : void 0;
 		if (!m || !v.asset) return missing(v.asset);
-		const fit = v.fit ?? (v.type === "footage" && !vertical$1(c.L) ? "cover" : "contain");
+		const near = v.focusX !== void 0 || v.focusY !== void 0 || (v.closer ?? 1) > 1;
+		const fit = v.fit || (near || v.type === "footage" && !vertical$1(c.L) ? "cover" : "contain");
 		const from = v.trim?.[0] ?? 0;
 		return {
-			html: `<div class="full">${fit !== "contain" || m.kind !== "image" ? "" : m.blur ? `<img class="bgblur soft" src="${esc(c.url(m.blur))}" alt="" />` : mediaTag(c, v.asset, "bgblur")}${mediaTag(c, v.asset, `fg fit-${fit}`, from)}</div>`,
+			html: `<div class="full">${fit !== "contain" || m.kind !== "image" ? "" : m.blur ? `<img class="bgblur soft" src="${esc(c.url(m.blur))}" alt="" />` : mediaTag(c, v.asset, "bgblur")}${closeUp(v, near, mediaTag(c, v.asset, `fg fit-${fit}`, from))}</div>`,
 			animate(q, tl) {
 				if (v.type === "clip") tl.from(q(".fg"), {
 					scale: .92,
@@ -924,6 +934,7 @@ ${r} .place { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .txt span { display: block; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.12; font-family: var(--font-display); paint-order: stroke fill; }
 ${r} .full { position: absolute; inset: 0; overflow: hidden; }
 ${r} .fg { position: absolute; inset: 0; width: 100%; height: 100%; }
+${r} .near { position: absolute; inset: 0; overflow: hidden; } ${r} .near .fg { object-position: var(--at); }
 ${r} .fit-cover { object-fit: cover; } ${r} .fit-contain { object-fit: contain; }
 ${r} .bgblur { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(40px) brightness(0.45) saturate(1.2); }
 ${r} .bgblur.soft { filter: none; }

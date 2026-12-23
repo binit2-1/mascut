@@ -189,21 +189,27 @@ type DiagramArrow struct {
 //
 // Every visual also takes Zoom, ZoomAt and Transition (see plan-schema.md).
 type Visual struct {
-	Type       string         `json:"type"`
-	Text       string         `json:"text,omitempty"`
-	Subtitle   string         `json:"subtitle,omitempty"`
-	Title      string         `json:"title,omitempty"`
-	Emoji      string         `json:"emoji,omitempty"`
-	Code       string         `json:"code,omitempty"`
-	Lang       string         `json:"lang,omitempty"`
-	Reveal     string         `json:"reveal,omitempty"`
-	Highlight  []int          `json:"highlight,omitempty"`
-	Asset      string         `json:"asset,omitempty"`
-	Trim       []float64      `json:"trim,omitempty"`
-	Muted      *bool          `json:"muted,omitempty"`
-	Typeface   string         `json:"typeface,omitempty"`
-	Font       string         `json:"font,omitempty"`
-	Fit        string         `json:"fit,omitempty"` // cover | contain (default depends on type and format)
+	Type      string    `json:"type"`
+	Text      string    `json:"text,omitempty"`
+	Subtitle  string    `json:"subtitle,omitempty"`
+	Title     string    `json:"title,omitempty"`
+	Emoji     string    `json:"emoji,omitempty"`
+	Code      string    `json:"code,omitempty"`
+	Lang      string    `json:"lang,omitempty"`
+	Reveal    string    `json:"reveal,omitempty"`
+	Highlight []int     `json:"highlight,omitempty"`
+	Asset     string    `json:"asset,omitempty"`
+	Trim      []float64 `json:"trim,omitempty"`
+	Muted     *bool     `json:"muted,omitempty"`
+	Typeface  string    `json:"typeface,omitempty"`
+	Font      string    `json:"font,omitempty"`
+	Fit       string    `json:"fit,omitempty"` // cover | contain (default depends on type and format)
+	// FocusX and FocusY are the point of the picture that matters, in % of it,
+	// and Closer how many times bigger it is shown (1 to 6). With any of them
+	// the picture fills the frame.
+	FocusX     *float64       `json:"focusX,omitempty"`
+	FocusY     *float64       `json:"focusY,omitempty"`
+	Closer     float64        `json:"closer,omitempty"`
 	Bg         string         `json:"bg,omitempty"`
 	Enter      string         `json:"enter,omitempty"`
 	Vs         string         `json:"vs,omitempty"`

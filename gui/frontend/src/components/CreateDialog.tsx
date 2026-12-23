@@ -1,7 +1,7 @@
 // Say what the video is about, or choose a recording. The project opens in the
 // editor straight away, and the first draft is made there.
 import { FileAudio, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -9,10 +9,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Api, type agent, errorText, type gui, type plan, type voice as VoiceModel } from "../lib/api";
 import { showCharacters, useCharacters } from "../lib/characters";
 import { startCreation } from "../lib/creation";
-import { fileName, isRecording, useFileDrop } from "../lib/drop";
+import { fileName, isAudio, isRecording, useFileDrop } from "../lib/drop";
 import type { Background } from "../renderer/types";
 import BackgroundPicker from "./BackgroundPicker";
 import Figure from "./Figure";
+import { type Mine, OwnMediaPicker, takeIn } from "./OwnMedia";
 import VoicePicker, { LanguageSelect, useVoice } from "./VoicePicker";
 
 const shapes: Record<string, string> = {
@@ -26,6 +27,7 @@ export default function CreateDialog({
   open,
   idea: asked,
   recording,
+  pictures,
   formats,
   onClose,
   onCreated,
@@ -34,6 +36,8 @@ export default function CreateDialog({
   idea: string;
   /** A recording that was dropped on the window. */
   recording: string;
+  /** Pictures and clips that were dropped on the window. */
+  pictures: string[];
   formats: plan.FormatSpec[];
   onClose: () => void;
   onCreated: (p: gui.ProjectInfo) => void;
@@ -49,6 +53,17 @@ export default function CreateDialog({
   const characters = useCharacters();
   const [character, setCharacter] = useState("");
   const [ownOnly, setOwnOnly] = useState(false);
+  const [mine, setMine] = useState<Mine[]>([]);
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+  const addMine = useCallback((paths: string[]) => {
+    takeIn(mineRef.current, paths)
+      .then(({ list, left }) => {
+        setMine(list);
+        setError(left ? `Left out: ${left}` : "");
+      })
+      .catch((e) => setError(errorText(e)));
+  }, []);
   const [sounds, setSounds] = useState(false);
   const [music, setMusic] = useState("");
   const [approve, setApprove] = useState(() => localStorage.getItem("approve") !== "no");
@@ -67,17 +82,20 @@ export default function CreateDialog({
         setFile("");
       }
       if (recording) setFile(recording);
+      if (pictures.length) addMine(pictures);
       d.showModal();
       Api.AgentAccounts()
         .then((a) => setAccounts(a ?? []))
         .catch(() => {});
     }
     if (!open && d.open) d.close();
-  }, [open, asked, recording]);
+  }, [open, asked, recording, pictures, addMine]);
   useFileDrop(open && !running, (paths) => {
-    const voice = paths.find(isRecording);
-    setError(voice ? "" : "Drop a recording here: an audio or video file with your voice.");
+    const voice = paths.find(isAudio);
     if (voice) setFile(voice);
+    const rest = paths.filter((p) => !isAudio(p));
+    if (rest.length) addMine(rest);
+    else setError("");
   });
 
   const account = accounts.find((a) => a.engine === engine);
@@ -110,6 +128,7 @@ export default function CreateDialog({
             backgroundFile,
             character: characters.some((c) => c.id === character) ? character : "",
             ownOnly,
+            mine: mine.map(({ path, use, must, hidden }) => ({ path, use, must, hidden })),
             sounds,
             music: ownOnly ? "" : music,
             approve,
@@ -118,6 +137,7 @@ export default function CreateDialog({
       );
       setFile("");
       setIdea("");
+      setMine([]);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -185,8 +205,14 @@ export default function CreateDialog({
               </Button>
             </div>
           )}
+          <OwnMediaPicker
+            list={mine}
+            onAdd={addMine}
+            onList={setMine}
+            engineName={engine === "codex" ? "Codex" : "Claude"}
+          />
           <div className="create-ai">
-            <span>Pictures</span>
+            <span>{mine.length ? "Other pictures" : "Pictures"}</span>
             <NativeSelect
               size="sm"
               value={ownOnly ? "own" : "web"}
@@ -196,7 +222,13 @@ export default function CreateDialog({
               <NativeSelectOption value="web">Memes, photos and clips from the internet</NativeSelectOption>
               <NativeSelectOption value="own">Nothing from the internet</NativeSelectOption>
             </NativeSelect>
-            {ownOnly && <small>Only text, code, diagrams, numbers and your character.</small>}
+            {ownOnly && (
+              <small>
+                {mine.length
+                  ? "Only your files, text, code, diagrams and your character."
+                  : "Only text, code, diagrams, numbers and your character."}
+              </small>
+            )}
           </div>
           <div className="create-ai">
             <span>Sound</span>

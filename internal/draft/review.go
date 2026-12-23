@@ -90,7 +90,7 @@ The person who ordered it asks for this change:
 </change>
 Make exactly that change, also where the style above says otherwise, and keep every other sentence as it is. Keep the facts right.
 %s%sAnswer with only JSON: {"title":"...","script":"the whole narration"}`,
-		skill.Guide(d.o.Dir, "script"), title, script, change, d.brief(true), languageRule(d.o.Language))}, &r)
+		skill.Guide(d.o.Dir, "script"), title, script, change, d.brief(true)+d.mineFor(), languageRule(d.o.Language))}, &r)
 	if err == nil && strings.TrimSpace(r.Script) == "" {
 		err = errors.New("the script came back empty")
 	}

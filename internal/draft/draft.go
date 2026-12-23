@@ -25,6 +25,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/audio"
 	"github.com/wrenlyte/mascut/internal/character"
 	"github.com/wrenlyte/mascut/internal/lipsync"
+	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/news"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -57,6 +58,7 @@ type Options struct {
 	OwnOnly        bool     // nothing from the internet: no memes, photos, logos or clips
 	Resume         bool     // carry on with a draft that was stopped in Dir
 	Looks          int      // how often to look at the finished frames and improve them
+	Mine           []Mine   // the person's own pictures, clips and folders
 	Sources        []string // links to articles the video must be built on
 	On             func(agent.Event)
 	// Ask puts a question to the person, such as for a link to an article that
@@ -66,6 +68,7 @@ type Options struct {
 	// Review stops for a person's approval; nil goes straight on.
 	Review func(context.Context, Review) (Decision, error)
 
+	files  bool     // the person gave files of their own
 	wishes []string // changes the person asked for, which later rounds must keep
 	figure string   // the character as an asset of this video
 	script string   // FromIdea: what the voice was given to read
@@ -77,6 +80,7 @@ type Result struct {
 	Title  string
 	Pace   validate.Pace
 	Issues []validate.Issue // what the strict check still finds; empty is a pass
+	Unused []string         // files of the person that fit nowhere
 }
 
 type board struct {
@@ -101,6 +105,8 @@ type job struct {
 	words     []transcript.Word
 	board     *board
 	needs     []*need
+	mine      media.List // the person's own files
+	knows     bool       // they were looked at
 	slug      string
 	work      string
 	videos    sync.Map // online videos already looked at
@@ -226,6 +232,9 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 	}
 
 	times := wordTimes(pl.Beats, d.words)
+	if err := d.know(ctx); err != nil {
+		return nil, err
+	}
 	if !d.load() {
 		if o.Idea == "" { // an idea was looked up before its script was written
 			var said []string
@@ -237,7 +246,7 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			}
 		}
 		d.step("Planning the shots for %d sentences, %.0f seconds", len(pl.Beats), total)
-		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(d.o, spec, times, d.brief(false)), Web: true, Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(d.o, spec, times, d.brief(false)+d.mineText()), Web: true, Effort: "medium"})
 		if err != nil {
 			return nil, fmt.Errorf("the storyboard failed: %w", err)
 		}
@@ -315,13 +324,17 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		return nil, err
 	}
 	d.finish(ctx)
+	unused := d.unusedMine()
+	if len(unused) > 0 {
+		d.step("Not used, because nothing in the video is about it: %s", strings.Join(unused, ", "))
+	}
 	pace := validate.PaceOf(d.pl)
 	if len(issues) == 0 {
 		d.step("Passed the style check: %d shots, a change every %.1fs", pace.Shots, pace.Change)
 	} else {
 		d.step("Draft ready, with %d things to check by hand", len(issues))
 	}
-	return &Result{Dir: pr.Dir, Title: d.pl.Title, Pace: pace, Issues: issues}, nil
+	return &Result{Dir: pr.Dir, Title: d.pl.Title, Pace: pace, Issues: issues, Unused: unused}, nil
 }
 
 // create makes the project folder.
@@ -353,6 +366,9 @@ func (d *job) create() error {
 		}
 	}
 	if err := d.setBackground(); err != nil {
+		return err
+	}
+	if err := d.takeIn(); err != nil {
 		return err
 	}
 	if d.o.Character != "" {
@@ -454,8 +470,10 @@ func (d *job) load() bool {
 		return false
 	}
 	d.board, d.needs, d.sources = &b, b.Media, b.Sources
+	d.lendMine()
 	if d.o.OwnOnly {
-		d.needs, d.board.Names = nil, nil
+		d.board.Names = nil
+		d.drawnOnly()
 	}
 	d.o.wishes = b.Wishes
 	b.Approved = b.Approved || d.begun()
@@ -520,6 +538,9 @@ func (d *job) merge(b *board) {
 	}
 	for _, n := range b.Media {
 		n.Key = strings.TrimPrefix(n.Key, "@")
+		if n.How == own { // listed although it is there already
+			continue
+		}
 		known := false
 		for i, o := range d.needs {
 			if o.Key == n.Key {
@@ -547,6 +568,7 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 		}
 		missing := d.assemble()
 		missing = append(missing, d.showNames()...)
+		missing = append(missing, d.wantedMine()...)
 		d.fill()
 		if err := d.arrange(ctx); err != nil {
 			return nil, err
@@ -646,6 +668,8 @@ func (d *job) assemble() []string {
 			}
 			if n := d.byAsset(v.Asset); n != nil {
 				switch {
+				case n.How == own:
+					d.fitMine(v, n, length)
 				case n.clear() && v.Type != "logo":
 					v.Type, v.Trim = "cutout", nil
 				case n.How == "footage" || n.How == "meme":
@@ -801,6 +825,9 @@ func (d *job) frames(ctx context.Context) ([]string, error) {
 	var ts []float64
 	var outs, labels []string
 	for _, b := range d.pl.Beats {
+		if d.hides(b) {
+			continue
+		}
 		vs := b.Visuals()
 		for i, s := range vs {
 			end := b.End - b.Start

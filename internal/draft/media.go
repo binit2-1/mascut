@@ -27,6 +27,7 @@ type need struct {
 	Alts  []string `json:"alts,omitempty"`
 	Words string   `json:"words,omitempty"` // where a meme has words of its own: top | bottom
 	URL   string   `json:"url,omitempty"`
+	Of    string   `json:"of,omitempty"` // one of the person's own pictures, to be cut out
 
 	found []candidate
 	sheet string // the picture the AI judges
@@ -35,6 +36,7 @@ type need struct {
 	got   string // library id, before it is placed
 	Asset string `json:"asset,omitempty"` // library id once fetched
 	Lost  bool   `json:"lost,omitempty"`  // nobody could find it
+	bare  bool   // a picture of the person without a background
 	tried int
 	waits int       // times a busy source was waited for
 	until time.Time // look again then
@@ -73,7 +75,9 @@ type candidate struct {
 func (n *need) gif() bool { return n.How == "meme" || n.How == "sticker" || n.How == "moving" }
 
 // clear reports whether it comes without a background.
-func (n *need) clear() bool { return n.How == "cutout" || n.How == "sticker" || n.How == "moving" }
+func (n *need) clear() bool {
+	return n.bare || n.How == "cutout" || n.How == "sticker" || n.How == "moving"
+}
 
 // tries are the search words, best first.
 func (n *need) tries() []string {
@@ -196,7 +200,7 @@ func (d *job) collect(ctx context.Context) error {
 		if len(open) == 0 || ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if !online() {
+		if !online() && slices.ContainsFunc(open, func(n *need) bool { return n.Of == "" }) {
 			if d.single {
 				return errors.New("there is no internet connection, so no new pictures can be found")
 			}
@@ -219,7 +223,7 @@ func (d *job) collect(ctx context.Context) error {
 // count says how many of the pictures the storyboard uses have been found.
 func (d *job) count() (have, all int) {
 	for _, n := range d.needs {
-		if !d.wanted(n) {
+		if n.How == own || !d.wanted(n) {
 			continue
 		}
 		all++
@@ -271,6 +275,13 @@ func sources(how string) [][2]string {
 
 func (d *job) search(ctx context.Context, n *need) {
 	n.found, n.pick = nil, nil
+	if n.Of != "" {
+		n.tried = 9 // there is only this one
+		if err := d.cutMine(ctx, n); err != nil {
+			d.logf("%s: %v", n.Key, err)
+		}
+		return
+	}
 	q := ""
 	if t := n.tries(); n.tried < len(t) {
 		q = t[n.tried]
@@ -599,12 +610,16 @@ func (d *job) recut() {
 func (d *job) inventory() string {
 	var b strings.Builder
 	for _, n := range d.needs {
+		if n.How == own {
+			continue // listed on their own
+		}
 		state := n.How
 		if n.Lost {
 			state = "NOT FOUND, do not use"
 		}
 		fmt.Fprintf(&b, "@%s (%s): %s\n", n.Key, state, n.Show)
 	}
+	b.WriteString(d.mineText())
 	if d.noYouTube.Load() {
 		b.WriteString("Online video could not be downloaded today. Ask for footage only where a free video on Wikimedia Commons is likely (government, space, factories, history). Otherwise use photos, cutouts and memes.\n")
 	}

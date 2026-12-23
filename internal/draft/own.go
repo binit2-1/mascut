@@ -2,6 +2,7 @@ package draft
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,9 +30,7 @@ func (d *job) ownOnly(why string) {
 		return
 	}
 	d.pl.OwnOnly, d.o.OwnOnly = true, true
-	if d.board != nil {
-		d.needs = nil
-	}
+	d.drawnOnly()
 	if why != "" {
 		d.step("%s: only own material, nothing from the internet", why)
 	}
@@ -61,7 +60,15 @@ const ownRules = `Rules for the first draft. A program checks them and rejects t
 - Keep overlays apart from each other and inside x 12-88, y 10-85.
 - Leave out sounds and music: they are added at the end. No captions. Nothing sexual or degrading about a real person.`
 
+// ownFiles is what changes in such a video when the person gave files.
+const ownFiles = `
+
+The person's own files are allowed, and only those: "image", "footage", "clip" and "cutout" shots and "image" overlays with one of the files listed under <own-files>. This overrides what is said against pictures here. "media" holds only cutouts "of" those files.`
+
 func (o Options) rules() string {
+	if o.OwnOnly && o.files {
+		return ownRules + ownFiles
+	}
 	if o.OwnOnly {
 		return ownRules
 	}
@@ -78,11 +85,15 @@ func (o Options) media() string {
 // strip takes out what an AI asked for although only own material is allowed.
 func (d *job) strip(b *board) {
 	if d.o.OwnOnly {
-		b.Media, b.Names = nil, nil
+		b.Names = nil
+		b.Media = slices.DeleteFunc(b.Media, func(n *need) bool { return n.Of == "" })
 	}
 }
 
-func ownScript(own bool) string {
+func ownScript(own, files bool) string {
+	if own && files {
+		return "The video shows the person's own pictures and clips listed above, and drawings: numbers, comparisons, steps, code, one strong word. Nothing else can be shown. Do not mention that."
+	}
 	if !own {
 		return "Every sentence must give the editor something real to show: a person, a product, a logo, a place, a number, or a joke with a known meme."
 	}

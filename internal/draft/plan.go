@@ -69,6 +69,7 @@ func (d *job) rehearse() []validate.Issue {
 	d.pl = &sham
 	missing := d.assemble()
 	missing = append(missing, d.showNames()...)
+	missing = append(missing, d.wantedMine()...)
 	issues := validate.Fireship(&sham)
 	d.pl = real
 	for _, n := range lent {
@@ -91,6 +92,9 @@ func (d *job) summary() string {
 		}
 	}
 	for _, n := range d.needs {
+		if n.How == own {
+			continue
+		}
 		switch {
 		case n.gif():
 			gifs++
@@ -104,6 +108,13 @@ func (d *job) summary() string {
 			photos++
 		}
 	}
+	mine := ""
+	if used := d.plannedMine(); used > 0 {
+		mine = fmt.Sprintf(", %d of your own files", used)
+	}
+	if d.o.OwnOnly && mine != "" {
+		return fmt.Sprintf("%d shots%s, the rest drawn by Mascut, nothing from the internet", shots, mine)
+	}
 	if d.o.OwnOnly {
 		s := fmt.Sprintf("%d shots, all drawn by Mascut, nothing from the internet", shots)
 		if figure > 0 {
@@ -111,7 +122,7 @@ func (d *job) summary() string {
 		}
 		return s
 	}
-	s := fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos)
+	s := fmt.Sprintf("%d shots with %d GIFs and memes, %d cutouts, %d video clips, %d photos and %d logos", shots, gifs, cuts, clips, photos, logos) + mine
 	if figure > 0 {
 		s += fmt.Sprintf(", and the character %d times", figure)
 	}

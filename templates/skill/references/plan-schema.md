@@ -64,6 +64,8 @@ headlines and posts. Draw the idea instead, or ask the person for a file of thei
 | `plain` | – | An empty black stage. Put 2–5 `image`, `text` and `sticker` overlays on it (`collage.md`) |
 | `screen` | `asset`, `trim` | The human's own screen recording |
 
+`image`, `footage`, `clip` and `screen` can go close: **`focusX`**, **`focusY`** (the point that matters, in % of the picture from the left and the top) and **`closer`** (1 to 6, how many times bigger). With any of them the picture fills the frame. Use them for a tall or crowded screenshot, on the part the words are about.
+
 Fields every visual takes:
 - **`zoom`:** one of the following.
   - `push`: a slow 100→108 % push; the default for image, footage and cutout.

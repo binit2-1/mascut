@@ -3,6 +3,7 @@ export * as Api from "../../wailsjs/go/main/App";
 export {
   agent,
   gui,
+  media,
   plan,
   project,
   theme,

@@ -58,6 +58,24 @@ export namespace draft {
 	        this.change = source["change"];
 	    }
 	}
+	export class Mine {
+	    path: string;
+	    use?: string;
+	    must?: boolean;
+	    hidden?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Mine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.use = source["use"];
+	        this.must = source["must"];
+	        this.hidden = source["hidden"];
+	    }
+	}
 	export class need {
 	    key: string;
 	    show: string;
@@ -66,6 +84,7 @@ export namespace draft {
 	    alts?: string[];
 	    words?: string;
 	    url?: string;
+	    of?: string;
 	    asset?: string;
 	    lost?: boolean;
 	
@@ -82,6 +101,7 @@ export namespace draft {
 	        this.alts = source["alts"];
 	        this.words = source["words"];
 	        this.url = source["url"];
+	        this.of = source["of"];
 	        this.asset = source["asset"];
 	        this.lost = source["lost"];
 	    }
@@ -188,6 +208,7 @@ export namespace gui {
 	    frame: boolean;
 	    history: AgentTurn[];
 	    files?: string[];
+	    own?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new AgentRequest(source);
@@ -203,6 +224,7 @@ export namespace gui {
 	        this.frame = source["frame"];
 	        this.history = this.convertValues(source["history"], AgentTurn);
 	        this.files = source["files"];
+	        this.own = source["own"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -428,6 +450,24 @@ export namespace gui {
 	        this.text = source["text"];
 	    }
 	}
+	export class MediaNote {
+	    shows: string;
+	    use: string;
+	    must: boolean;
+	    hidden: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new MediaNote(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.shows = source["shows"];
+	        this.use = source["use"];
+	        this.must = source["must"];
+	        this.hidden = source["hidden"];
+	    }
+	}
 	export class NewVideo {
 	    audio: string;
 	    idea: string;
@@ -440,6 +480,7 @@ export namespace gui {
 	    backgroundFile: string;
 	    character: string;
 	    ownOnly: boolean;
+	    mine: draft.Mine[];
 	    sounds: boolean;
 	    music: string;
 	    approve: boolean;
@@ -461,9 +502,60 @@ export namespace gui {
 	        this.backgroundFile = source["backgroundFile"];
 	        this.character = source["character"];
 	        this.ownOnly = source["ownOnly"];
+	        this.mine = this.convertValues(source["mine"], draft.Mine);
 	        this.sounds = source["sounds"];
 	        this.music = source["music"];
 	        this.approve = source["approve"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class OwnFile {
+	    path: string;
+	    name: string;
+	    video: boolean;
+	    thumb?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OwnFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.name = source["name"];
+	        this.video = source["video"];
+	        this.thumb = source["thumb"];
+	    }
+	}
+	export class OwnFiles {
+	    files: OwnFile[];
+	    skipped: media.Skipped[];
+	
+	    static createFrom(source: any = {}) {
+	        return new OwnFiles(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.files = this.convertValues(source["files"], OwnFile);
+	        this.skipped = this.convertValues(source["skipped"], media.Skipped);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -753,6 +845,121 @@ export namespace gui {
 
 }
 
+export namespace media {
+	
+	export class Moment {
+	    from: number;
+	    to: number;
+	    shows: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Moment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.shows = source["shows"];
+	    }
+	}
+	export class Part {
+	    shows: string;
+	    x: number;
+	    y: number;
+	    closer?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Part(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.shows = source["shows"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.closer = source["closer"];
+	    }
+	}
+	export class File {
+	    id: string;
+	    name: string;
+	    kind: string;
+	    width?: number;
+	    height?: number;
+	    duration?: number;
+	    clear?: boolean;
+	    sum?: string;
+	    shows?: string;
+	    words?: string;
+	    parts?: Part[];
+	    moments?: Moment[];
+	    poor?: string;
+	    byHand?: boolean;
+	    use?: string;
+	    must?: boolean;
+	    hidden?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new File(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.duration = source["duration"];
+	        this.clear = source["clear"];
+	        this.sum = source["sum"];
+	        this.shows = source["shows"];
+	        this.words = source["words"];
+	        this.parts = this.convertValues(source["parts"], Part);
+	        this.moments = this.convertValues(source["moments"], Moment);
+	        this.poor = source["poor"];
+	        this.byHand = source["byHand"];
+	        this.use = source["use"];
+	        this.must = source["must"];
+	        this.hidden = source["hidden"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Skipped {
+	    name: string;
+	    why: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Skipped(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.why = source["why"];
+	    }
+	}
+
+}
+
 export namespace plan {
 	
 	export class Asset {
@@ -1011,6 +1218,9 @@ export namespace plan {
 	    typeface?: string;
 	    font?: string;
 	    fit?: string;
+	    focusX?: number;
+	    focusY?: number;
+	    closer?: number;
 	    bg?: string;
 	    enter?: string;
 	    vs?: string;
@@ -1052,6 +1262,9 @@ export namespace plan {
 	        this.typeface = source["typeface"];
 	        this.font = source["font"];
 	        this.fit = source["fit"];
+	        this.focusX = source["focusX"];
+	        this.focusY = source["focusY"];
+	        this.closer = source["closer"];
 	        this.bg = source["bg"];
 	        this.enter = source["enter"];
 	        this.vs = source["vs"];

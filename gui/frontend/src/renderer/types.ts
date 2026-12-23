@@ -108,6 +108,9 @@ export interface Visual {
   suffix?: string;
   zoom?: string;
   zoomAt?: number;
+  focusX?: number;
+  focusY?: number;
+  closer?: number;
   transition?: string;
   backdrop?: Background; // this shot's own background
   // Offset from the centre (% of the frame), size (%) and rotation of a text shot.

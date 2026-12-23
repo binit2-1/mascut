@@ -736,3 +736,51 @@ button.home-status-block:hover strong {
   max-width: 1120px;
   margin: 24px auto 0;
 }
+
+/* The person's own pictures and clips */
+.own-media ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.own-media li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.own-thumb {
+  display: grid;
+  width: 56px;
+  height: 35px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--panel-raised);
+  place-items: center;
+}
+.own-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.own-thumb[data-hidden] img {
+  filter: blur(4px);
+}
+.own-name {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.own-media [aria-pressed="true"] {
+  color: var(--accent);
+}
+.own-add {
+  display: flex;
+  gap: 8px;
+}
+.own-media > small {
+  color: var(--fg-muted);
+}

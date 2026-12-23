@@ -13,12 +13,13 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/draft"
+	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
 
 func init() {
-	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--own-media] [--sounds] [--music fun|song.mp3] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
+	register("create", "<audio> <dir> | --idea \"a video on Go in 30 seconds\" <dir> | --script text.txt <dir>  [--title T] [--format landscape|vertical|portrait|square] [--engine local|elevenlabs|sarvam] [--voice-id ID] [--lang en|hi] [--with claude|codex] [--looks 2] [--source URL]... [--background black|#rrggbb|file] [--character NAME] [--media FILE|FOLDER]... [--use \"file=when\"]... [--own-media] [--sounds] [--music fun|song.mp3] [--plan-only] [--yes]  a whole first draft from only a recording or an idea", cmdCreate)
 }
 
 // keyboard reads the lines typed by the person at the terminal, or is nil when
@@ -123,7 +124,7 @@ func cmdCreate(args []string) error {
 	figure := fs.String("character", "", "the saved character that tells the story: see mascut character")
 	idea := fs.String("idea", "", "what the video is about; Mascut writes the script and reads it aloud")
 	words := fs.String("script", "", "a text file with your finished script; Mascut reads it aloud as it is")
-	own := fs.Bool("own-media", false, "nothing from the internet: no memes, GIFs, photos, logos or clips, only text, code, diagrams and your character")
+	own := fs.Bool("own-media", false, "nothing from the internet: no memes, GIFs, photos, logos or clips, only text, code, diagrams, your character and your --media")
 	sounds := fs.Bool("sounds", false, "add a few sound effects at the strongest jokes and reveals")
 	music := fs.String("music", "", "quiet background music: a mood (fun, upbeat, groovy, chill, warm, adventure, tense, sad) or an audio file")
 	planOnly := fs.Bool("plan-only", false, "stop when the plan of shots is ready: read storyboard.md, then --resume to make it")
@@ -133,6 +134,21 @@ func cmdCreate(args []string) error {
 		sources = append(sources, s)
 		return nil
 	})
+	var mine []string
+	fs.Func("media", "your own picture, clip or folder of them to use in the video (may be given more than once)", func(s string) error {
+		mine = append(mine, s)
+		return nil
+	})
+	uses := map[string]string{}
+	fs.Func("use", "when one of them must be seen: --use \"login.png=when I talk about signing in\"", func(s string) error {
+		name, when, ok := strings.Cut(s, "=")
+		if !ok || strings.TrimSpace(when) == "" {
+			return errors.New(`write it as "file name=when to show it"`)
+		}
+		uses[strings.TrimSpace(name)] = strings.TrimSpace(when)
+		return nil
+	})
+	private := fs.Bool("private", false, "with --media: no AI may see these files; they are placed by --use and their names")
 	c := voiceFlags(fs)
 	yes := fs.Bool("yes", false, "do not stop: no approval of the script and the plan, and no question before spending voice credit")
 	pos, err := parse(fs, args)
@@ -160,6 +176,10 @@ func cmdCreate(args []string) error {
 	}
 	if *own && len(sources) > 0 {
 		return errors.New("--source shows a page from the internet, so it does not go with --own-media")
+	}
+	files, err := given(mine, uses, *private)
+	if err != nil {
+		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -190,7 +210,7 @@ func cmdCreate(args []string) error {
 		}
 		*figure = c.ID
 	}
-	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, OwnOnly: *own, Sounds: *sounds, Music: *music, Sources: sources,
+	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, OwnOnly: *own, Sounds: *sounds, Music: *music, Sources: sources, Mine: files,
 		On: func(e agent.Event) {
 			switch e.Kind {
 			case "step":
@@ -201,6 +221,9 @@ func cmdCreate(args []string) error {
 				fmt.Printf("\n%s\n\n", e.Text)
 			}
 		}}
+	if len(files) > 0 && !*private {
+		o.On(draft.Private(*with))
+	}
 	questions(&o, !*yes)
 	if *planOnly || *change != "" {
 		o.Review = planning(*change)
@@ -220,4 +243,30 @@ func cmdCreate(args []string) error {
 	}
 	fmt.Printf("next: open it in the Mascut app, or `mascut render %s`\n", r.Dir)
 	return nil
+}
+
+// given turns --media and --use into the files of the video.
+func given(paths []string, uses map[string]string, private bool) ([]draft.Mine, error) {
+	files, skipped := media.Expand(paths)
+	for _, s := range skipped {
+		fmt.Println("left out", s)
+	}
+	if len(paths) > 0 && len(files) == 0 {
+		return nil, errors.New("--media: there is no picture or video in what you gave")
+	}
+	var out []draft.Mine
+	for _, f := range files {
+		m := draft.Mine{Path: f, Hidden: private}
+		for name, when := range uses {
+			if strings.EqualFold(filepath.Base(name), filepath.Base(f)) {
+				m.Use, m.Must = when, true
+				delete(uses, name)
+			}
+		}
+		out = append(out, m)
+	}
+	for name := range uses {
+		return nil, fmt.Errorf("--use: %q is not among the --media files", name)
+	}
+	return out, nil
 }

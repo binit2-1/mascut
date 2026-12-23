@@ -35,7 +35,7 @@ import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan, type project as projectModels } from "../lib/api";
 import { useCreation } from "../lib/creation";
-import { isAudio, useFileDrop } from "../lib/drop";
+import { fileName, isAudio, isRecording, useFileDrop } from "../lib/drop";
 import {
   copyOf,
   deletesFor,
@@ -164,8 +164,10 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           ? await Api.ImportMedia(dir, revision, paths)
           : await Api.PickMedia(dir, revision);
         if (saved.revision) accept(saved);
+        return !!saved.revision;
       } catch (err) {
         setError(errorText(err));
+        return false;
       } finally {
         importingRef.current = false;
         setImporting(false);
@@ -178,15 +180,27 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
   // be many things: over the chat it joins the message, elsewhere we ask.
   const [audio, setAudio] = useState<{ file: string; as?: string }[]>([]);
   const [attached, setAttached] = useState<string[]>([]);
+  const [attachedOwn, setAttachedOwn] = useState<string[]>([]);
+  // Something for the AI: a picture goes into the project first. A clip may be
+  // a recording of the voice as well, so the AI is told about both.
+  const attach = useCallback(
+    async (paths: string[]) => {
+      const voices = paths.filter((p) => isRecording(p));
+      const pictures = paths.filter((p) => !isAudio(p));
+      if (pictures.length && (await importMedia(pictures)))
+        setAttachedOwn((list) => [...new Set([...list, ...pictures.map(fileName)])]);
+      if (voices.length) setAttached((list) => [...new Set([...list, ...voices])]);
+    },
+    [importMedia],
+  );
   useFileDrop(!!dir, (paths, x, y) => {
     if (locked) return;
+    if (document.elementFromPoint(x, y)?.closest(".chat") && ed.doc) return void attach(paths);
     const sounds = paths.filter(isAudio);
     const rest = paths.filter((p) => !isAudio(p));
     if (rest.length) void importMedia(rest);
     if (!sounds.length) return;
     if (!ed.doc) onCreateVideo("", sounds[0]);
-    else if (document.elementFromPoint(x, y)?.closest(".chat"))
-      setAttached((list) => [...new Set([...list, ...sounds])]);
     else setAudio(sounds.map((file) => ({ file })));
   });
 
@@ -597,6 +611,9 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                     onCreateVideo={onCreateVideo}
                     files={attached}
                     onFiles={setAttached}
+                    own={attachedOwn}
+                    onOwn={setAttachedOwn}
+                    onAttach={(f) => void attach([f])}
                   />
                 )}
               </TabsContent>

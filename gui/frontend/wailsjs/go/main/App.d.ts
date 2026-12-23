@@ -8,6 +8,7 @@ import {character} from '../models';
 import {project} from '../models';
 import {voice} from '../models';
 import {sound} from '../models';
+import {media} from '../models';
 import {update} from '../models';
 import {draft} from '../models';
 import {transcript} from '../models';
@@ -88,6 +89,8 @@ export function LoadEditor(arg1:string):Promise<gui.EditResult>;
 
 export function MediaBase():Promise<string>;
 
+export function MediaNotes(arg1:string):Promise<Array<media.File>>;
+
 export function MoodPicture(arg1:string,arg2:string,arg3:string):Promise<gui.CharacterInfo>;
 
 export function NewCharacter(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<gui.CharacterInfo>;
@@ -100,6 +103,10 @@ export function OpenKeyPage(arg1:string):Promise<void>;
 
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 
+export function OwnFiles(arg1:Array<string>):Promise<gui.OwnFiles>;
+
+export function PickAttachment():Promise<string>;
+
 export function PickAudio():Promise<string>;
 
 export function PickBackground():Promise<string>;
@@ -109,6 +116,8 @@ export function PickDrawing():Promise<string>;
 export function PickFont(arg1:string,arg2:string,arg3:plan.Ref):Promise<gui.FontImport>;
 
 export function PickMedia(arg1:string,arg2:string):Promise<gui.EditResult>;
+
+export function PickOwn(arg1:boolean):Promise<Array<string>>;
 
 export function PickProject():Promise<gui.ProjectInfo>;
 
@@ -149,6 +158,8 @@ export function SaveSettings(arg1:gui.Settings):Promise<void>;
 export function SetCaptionStyle(arg1:string,arg2:string):Promise<void>;
 
 export function SetFormat(arg1:string,arg2:string):Promise<void>;
+
+export function SetMediaNote(arg1:string,arg2:string,arg3:gui.MediaNote):Promise<Array<media.File>>;
 
 export function SetMusic(arg1:string,arg2:string):Promise<gui.EditResult>;
 

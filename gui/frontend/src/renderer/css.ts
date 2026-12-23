@@ -34,6 +34,7 @@ ${r} .place { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .txt span { display: block; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.12; font-family: var(--font-display); paint-order: stroke fill; }
 ${r} .full { position: absolute; inset: 0; overflow: hidden; }
 ${r} .fg { position: absolute; inset: 0; width: 100%; height: 100%; }
+${r} .near { position: absolute; inset: 0; overflow: hidden; } ${r} .near .fg { object-position: var(--at); }
 ${r} .fit-cover { object-fit: cover; } ${r} .fit-contain { object-fit: contain; }
 ${r} .bgblur { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(40px) brightness(0.45) saturate(1.2); }
 ${r} .bgblur.soft { filter: none; }

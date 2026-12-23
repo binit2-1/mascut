@@ -348,12 +348,27 @@ export function mediaTag(c: Ctx, id: string, cls: string, from = 0): string {
   return `<img class="${cls}" src="${src}" alt="" />`;
 }
 
+const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
+
+// closeUp shows the part of a picture that matters: that point stays in the
+// frame when the edges are cut off, and is centred when it is shown bigger.
+function closeUp(v: Visual, near: boolean, tag: string): string {
+  if (!near) return tag;
+  const x = clamp(v.focusX ?? 50, 0, 100);
+  const y = clamp(v.focusY ?? 50, 0, 100);
+  const k = clamp(v.closer || 1, 1, 6);
+  // The origin that puts the point in the middle, without showing an edge.
+  const from = (p: number) => (k > 1 ? clamp((p / 100 - 0.5 / k) / (1 - 1 / k), 0, 1) * 100 : 50);
+  return `<div class="near" style="--at: ${x}% ${y}%; transform-origin: ${from(x)}% ${from(y)}%; transform: scale(${k})">${tag}</div>`;
+}
+
 function mediaScene(c: Ctx, v: Visual): Scene {
   const m = v.asset ? c.doc.media[v.asset] : undefined;
   if (!m || !v.asset) return missing(v.asset);
   // Real footage fills a 16:9 frame; everything else is shown whole over a
   // blurred copy of itself (or the theme background for video).
-  const fit = v.fit ?? (v.type === "footage" && !vertical(c.L) ? "cover" : "contain");
+  const near = v.focusX !== undefined || v.focusY !== undefined || (v.closer ?? 1) > 1;
+  const fit = v.fit || (near || (v.type === "footage" && !vertical(c.L)) ? "cover" : "contain");
   const from = v.trim?.[0] ?? 0;
   const blur =
     fit !== "contain" || m.kind !== "image"
@@ -362,7 +377,7 @@ function mediaScene(c: Ctx, v: Visual): Scene {
         ? `<img class="bgblur soft" src="${esc(c.url(m.blur))}" alt="" />`
         : mediaTag(c, v.asset, "bgblur");
   return {
-    html: `<div class="full">${blur}${mediaTag(c, v.asset, `fg fit-${fit}`, from)}</div>`,
+    html: `<div class="full">${blur}${closeUp(v, near, mediaTag(c, v.asset, `fg fit-${fit}`, from))}</div>`,
     animate(q, tl) {
       if (v.type === "clip") tl.from(q(".fg"), { scale: 0.92, duration: 0.15, ease: "power3.out" }, 0);
     },
