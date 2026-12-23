@@ -1581,9 +1581,9 @@ textarea:not([data-slot]) {
   gap: 8px;
 }
 .chars-moods .figure-box {
-  width: 74%;
+  width: 62%;
   aspect-ratio: 5 / 6;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 .chars-new,
 .chars-one {
@@ -1597,6 +1597,13 @@ textarea:not([data-slot]) {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* What to do with the chosen mood stays in sight below all of them. */
+.chars-one > .chars-row {
+  position: sticky;
+  bottom: -20px;
+  padding: 10px 0;
+  background: var(--bg-elevated);
 }
 .chars-row > input {
   flex: 1;

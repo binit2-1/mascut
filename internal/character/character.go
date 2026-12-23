@@ -84,7 +84,7 @@ var Moods = []MoodInfo{
 	{"unsure", "Unsure", "a shrug: both hands out with palms up, shoulders up, crooked brows, mouth pulled down a little"},
 	{"worried", "Worried", "a problem: one hand on the forehead or in the hair, brows up in the middle, uneasy mouth"},
 	{"surprised", "Shocked", "wide eyes, brows high, leaning back, hands up beside the face or on the cheeks"},
-	{"sad", "Sad, crying", "head down, brows up in the middle, mouth down, a tear, arms hanging"},
+	{"sad", "Sad", "head down, brows up in the middle, mouth down, a tear, arms hanging"},
 	{"angry", "Angry", "brows down in the middle, mouth down, head forward, fists, a red anger mark or steam"},
 	{"neutral", "Listening", "calm, standing still, small smile, arms down"},
 }

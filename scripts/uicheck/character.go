@@ -23,7 +23,7 @@ func characterAgent(bin string) {
 	}
 	answer("make", map[string]any{"ink": c["ink"], "skin": c["skin"], "parts": c["parts"], "moods": c["moods"]})
 	sad := c["moods"].(map[string]any)["sad"].(map[string]any)
-	sad["mouth"] = -0.33
+	sad["mouth"] = -0.21
 	answer("redo", map[string]any{"moods": map[string]any{"sad": sad}})
 	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
 if [ "$1" = auth ]; then echo '{"loggedIn":true,"subscriptionType":"pro"}'; exit; fi
@@ -47,7 +47,7 @@ func characters(u *user, dir string) {
 	u.wait(`!!` + in(".chars-name"))
 	u.shot("characters-chosen")
 	u.click(button("Make its moods"))
-	u.wait(`document.querySelectorAll("dialog.chars .chars-moods svg.figure").length===10`)
+	u.wait(`document.querySelectorAll("dialog.chars .chars-moods svg.figure").length===13`)
 	nap(700 * time.Millisecond)
 	u.shot("characters-moods")
 	u.expect("an uploaded drawing gets all moods", true)

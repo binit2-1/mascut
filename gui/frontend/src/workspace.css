@@ -1714,8 +1714,8 @@
 }
 .build-moods li {
   padding: 3px 0;
-  color: var(--muted-foreground);
+  color: var(--fg-muted);
 }
 .build-moods b {
-  color: var(--foreground);
+  color: var(--fg);
 }
