@@ -53,6 +53,7 @@ func TestAccounts(t *testing.T) {
 }
 
 func TestModelPerTier(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir()) // not the settings of this computer
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, k := range []string{"MASCUT_CLAUDE_MODEL", "MASCUT_CLAUDE_FAST_MODEL", "MASCUT_CODEX_MODEL", "MASCUT_CODEX_FAST_MODEL"} {
 		t.Setenv(k, "")
@@ -84,5 +85,31 @@ func TestModelPerTier(t *testing.T) {
 	}
 	if a := args(Request{Engine: "codex"}); !strings.HasSuffix(a, "--model some-model -") {
 		t.Fatalf("codex override: %s", a)
+	}
+}
+
+func TestCodexKeepsTheChosenModelButNotThePlugins(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	t.Setenv("MASCUT_CODEX_MODEL", "")
+	ask := func(r Request, model string) string {
+		c, err := askCodex(r, model, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(c.args, " ")
+	}
+	if a := ask(Request{}, ""); strings.Contains(a, "--model ") || strings.Contains(a, "reasoning_effort") {
+		t.Errorf("without settings: %s", a)
+	}
+	os.WriteFile(filepath.Join(home, "config.toml"), []byte("# mine\nmodel = \"their-model\" # good\nmodel_reasoning_effort='low'\n[profiles.x]\nmodel = \"other\"\n"), 0o644)
+	a := ask(Request{}, "")
+	for _, want := range []string{"--ignore-user-config", "--model their-model ", "model_reasoning_effort=low", "features.plugins=false", "features.shell_tool=false", "web_search=live"} {
+		if !strings.Contains(a, want) {
+			t.Errorf("no %q in %s", want, a)
+		}
+	}
+	if a := ask(Request{Effort: "high"}, "mine"); !strings.Contains(a, "--model mine ") || !strings.Contains(a, "effort=high") {
+		t.Errorf("a choice in Mascut comes first: %s", a)
 	}
 }
