@@ -11,6 +11,11 @@ In `notes.md`, before editing plan.json:
 
 **Check each row:** does the picture show what the words say? If the words name a person, product, company, place or document, the shot is that real thing. Otherwise rewrite the row.
 
+**Would a viewer who only hears this sentence know why they see this?** A link you must explain is a wrong picture. Real mistake:
+"my budget is a hundred dollars" showed the GitHub page of nanochat, because its tagline says "$100". Nobody had named nanochat, and the
+part on screen did not even say $100. Right: the narrator looking worried, an empty wallet, and "$100" landing on the words.
+Show a web page only where the narration talks about it or what it reports, with the matching words readable on screen.
+
 ## Pace
 
 | | 16:9 long | 9:16 short |

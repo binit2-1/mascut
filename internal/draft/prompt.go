@@ -30,6 +30,7 @@ const boardRules = `Rules for the first draft. A program checks them and rejects
 - Something changes every 1 to 1.5 seconds: a sticker, pointer, arrow, name tag, punch zoom, or cut. A still picture may never go 2 seconds without one.
 - The first shot is at most 2 seconds.
 - The picture shows what the words say at that moment: a named person is their real photo or footage, a named product is its logo or the real thing.
+- Never bring in a product, project, company or web page the narration does not talk about, also not because its title or price happens to match a word. "My budget is a hundred dollars" is the amount and the feeling, not the page of some project that costs $100. A page is shown only where the narration talks about that page or what it reports, and the viewer can read the matching words on it.
 - At least half of all shots show something real. Text-only shots (kinetic, keyword, title) at most 1 in 8, never two in a row. A sentence of the narration is never written on the screen. Logo shots at most 1 in 8.
 - Every company, product, model and person the narration names is on screen when it is said: its logo, its photo or the thing itself. List them all in "names".
 - Never the same picture in two shots in a row, never three shots of the same type in a row.
