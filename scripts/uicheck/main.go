@@ -257,12 +257,18 @@ func newScreens(u *user, url string) {
 	choose(`document.querySelector(".setup select[aria-label='Voice service']")`, "sarvam")
 	u.expect("a service without a key says so", strings.Contains(u.js(`document.querySelector(".setup .voice").innerText`), "needs your own key"))
 	u.shot("voice-no-key")
+	sarvam := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"status":"success","data":{"voices":[{"id":"svc-1","name":"My own voice","status":"active"}],"total":1}}`)
+	}))
+	defer sarvam.Close()
+	check(os.Setenv("MASCUT_SARVAM_URL", sarvam.URL))
 	check(os.Setenv("SARVAM_API_KEY", "not-a-real-key"))
 	check(u.c.Navigate(url + "/?again#editor"))
 	u.click(button("Audio"))
 	u.click(button("Script & voice"))
 	time.Sleep(1500 * time.Millisecond)
 	u.expect("the voice used last is remembered, with its price", strings.Contains(u.js(`document.querySelector(".setup .voice").innerText`), "of your Sarvam credit"))
+	u.expect("a cloned voice is chosen first", u.js(voices+`.value`) == "svc-1")
 	u.shot("voice-sarvam")
 	check(os.Unsetenv("SARVAM_API_KEY"))
 

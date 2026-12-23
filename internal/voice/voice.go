@@ -129,7 +129,7 @@ func List(ctx context.Context, engine, language string) ([]Voice, error) {
 	case "elevenlabs":
 		return elevenVoices(ctx, e)
 	case "sarvam":
-		return sarvamVoices(), nil
+		return sarvamAll(ctx)
 	case "espeak":
 		return []Voice{{ID: "espeak", Name: "Robot"}}, nil
 	}
@@ -166,6 +166,9 @@ func Say(ctx context.Context, c Choice, script, out string, seconds float64) err
 	limit, speak := elevenLimit, elevenSpeak
 	if e.ID == "sarvam" {
 		limit, speak = sarvamLimit, sarvamSpeak
+		if sarvamCloned(c.Voice) {
+			limit = sarvamCloneLimit
+		}
 	}
 	var parts []string
 	for i, text := range split(script, limit) {

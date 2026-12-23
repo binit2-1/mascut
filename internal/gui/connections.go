@@ -28,7 +28,7 @@ type Connection struct {
 
 var connections = []Connection{
 	{ID: "elevenlabs", Name: "ElevenLabs", Gives: "Voices", Cost: "Paid, about $0.05 for 30 seconds", Page: "https://elevenlabs.io/app/settings/api-keys", env: "ELEVENLABS_API_KEY"},
-	{ID: "sarvam", Name: "Sarvam", Gives: "Indian voices in English and Hindi", Cost: "Paid, about ₹2 for 30 seconds", Page: "https://dashboard.sarvam.ai", env: "SARVAM_API_KEY"},
+	{ID: "sarvam", Name: "Sarvam", Gives: "Indian voices in English and Hindi, and your own cloned voice", Cost: "Paid, about ₹2 for 30 seconds", Page: "https://dashboard.sarvam.ai", env: "SARVAM_API_KEY"},
 	{ID: "giphy", Name: "Giphy", Gives: "GIFs and stickers", Cost: "Free, 100 searches an hour", Page: "https://developers.giphy.com/dashboard/", env: "GIPHY_API_KEY"},
 	{ID: "unsplash", Name: "Unsplash", Gives: "Photos", Cost: "Free", Page: "https://unsplash.com/oauth/applications", env: "UNSPLASH_ACCESS_KEY"},
 	{ID: "pexels", Name: "Pexels", Gives: "Photos and videos", Cost: "Free", Page: "https://www.pexels.com/api/", env: "PEXELS_API_KEY"},
@@ -84,7 +84,17 @@ func (s *Service) CheckKey(ctx context.Context, id string) (string, error) {
 		}
 		return fmt.Sprintf("Works. %d voices in your account.", len(vs)), nil
 	case "sarvam":
-		return "Saved. Sarvam has no free way to test a key, so you will know when you play a voice.", nil
+		own, err := voice.SarvamOwn(ctx)
+		if err != nil {
+			return "", err
+		}
+		switch len(own) {
+		case 0:
+			return "Works. There are no voices of your own in this Sarvam workspace yet.", nil
+		case 1:
+			return fmt.Sprintf("Works. Your voice %q is in the list of voices.", own[0].Name), nil
+		}
+		return fmt.Sprintf("Works. %d voices of your own are in the list of voices.", len(own)), nil
 	}
 	p, err := assets.ProviderByName(id)
 	if err != nil {

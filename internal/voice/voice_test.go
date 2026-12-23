@@ -198,3 +198,50 @@ func TestPaidNeedsKeyAndShowsCost(t *testing.T) {
 		t.Fatalf("cost %q %q", Cost("sarvam", 600), Cost("local", 600))
 	}
 }
+
+func TestSarvamOwnVoice(t *testing.T) {
+	sound := base64.StdEncoding.EncodeToString(tone(t, "wav"))
+	t.Setenv("SARVAM_API_KEY", "sekrit")
+	read := 0
+	serve(t, &sarvamBase, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("api-subscription-key") != "sekrit" {
+			t.Error("no key")
+		}
+		switch r.URL.Path {
+		case "/voices":
+			w.Write([]byte(`{"status":"success","data":{"voices":[{"id":"svc-1","name":"Me","status":"active"},{"id":"svc-2","name":"Old","status":"deleted"}],"total":2}}`))
+		case "/voices/clone":
+			read++
+			if r.FormValue("voice_id") != "svc-1" || r.FormValue("language_code") != "hi-IN" || len([]rune(r.FormValue("text"))) > 1000 {
+				t.Errorf("form %v", r.Form)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"audio_b64": sound, "audio": sound})
+		default:
+			t.Errorf("asked %s", r.URL.Path)
+		}
+	})
+	vs, err := List(context.Background(), "sarvam", "en")
+	if err != nil || vs[0].ID != "svc-1" || vs[0].Name != "Me" || vs[1].ID != sarvamSpeakers[0] {
+		t.Fatalf("%v %v", vs, err)
+	}
+	out := filepath.Join(t.TempDir(), "o.wav")
+	if err := Say(context.Background(), Choice{Engine: "sarvam", Voice: "svc-1", Language: "hi"}, strings.Repeat("यह एक वाक्य है। ", 100), out, 0); err != nil {
+		t.Fatal(err)
+	}
+	if read != 2 {
+		t.Errorf("1,600 characters go in two parts, not %d", read)
+	}
+}
+
+func TestSarvamVoicesWithoutTheList(t *testing.T) {
+	status := 401
+	t.Setenv("SARVAM_API_KEY", "sekrit")
+	serve(t, &sarvamBase, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
+	if _, err := List(context.Background(), "sarvam", "en"); err == nil || !strings.Contains(err.Error(), "did not accept") {
+		t.Errorf("a wrong key is said: %v", err)
+	}
+	status = 500
+	if vs, err := List(context.Background(), "sarvam", "en"); err != nil || len(vs) != len(sarvamSpeakers) {
+		t.Errorf("the ready-made voices stay: %v", err)
+	}
+}

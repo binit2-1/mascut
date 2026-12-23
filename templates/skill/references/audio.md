@@ -5,6 +5,7 @@
 - **Loudness:** `mascut voice` and imports normalise to -14 LUFS, true peak ≤ -1 dBTP.
 - **The free voice** (`mascut voice`, engine `local`) runs on this computer and is good enough to publish. `--lang hi` reads Hindi. `mascut voice --list` shows the voices; choose one with `--voice-id`.
 - **ElevenLabs and Sarvam** (`--engine elevenlabs`, `--engine sarvam`) cost money. Ask first, and never pass `--yes` on your own.
+  "Use my voice": `mascut voice --list --engine sarvam` shows the voices the human cloned at Sarvam first, marked "your voice"; pass that id as `--voice-id`.
 - **The robot voice** (`--engine espeak`) is for checking timing only.
 
 ## Music

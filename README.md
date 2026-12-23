@@ -67,7 +67,7 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut character new <drawing.svg>` | Your own character: the AI gives one drawing thirteen moods (explaining, idea, worried, happy, …) and its mouth follows the sounds of the voice ([Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync), fetched once). A PNG works too, with less movement (`--redraw` turns it into an SVG first). Also `list`, `sample`, `redo <name> <mood> "arms higher"`, `remove` |
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
-| `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list` |
+| `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list`. Voices you cloned at Sarvam are listed first |
 | `mascut audio <in> -o <out>` | Clean narration: -14 LUFS, de-esser, compressor, `--denoise`, `--tighten 0.6` |
 | `mascut transcribe [dir]` | Word timings with local whisper.cpp |
 | `mascut plan init\|sync\|freeze\|validate\|credits` | Work with plan.json |
