@@ -1,12 +1,14 @@
 package assets
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
@@ -67,10 +69,18 @@ func (l *Library) Cutout(srcID string, o AddOptions) (Entry, error) {
 		}})
 	}
 	methods = append(methods, method{"people model", func(out string) error {
-		return run.Hyperframes(filepath.Dir(in), "remove-background", in, "-o", out, "--quality", "best")
+		// The first time, this downloads the tool and its model.
+		ctx, stop := context.WithTimeout(context.Background(), cutTime)
+		defer stop()
+		err := run.HyperframesContext(ctx, filepath.Dir(in), "remove-background", in, "-o", out, "--quality", "best")
+		if ctx.Err() != nil {
+			return proc.ErrSlow
+		}
+		return err
 	}})
 
 	var why []string
+	slow := false
 	for i, m := range methods {
 		tmp := filepath.Join(work, fmt.Sprintf("try-%d%s", i, ext))
 		err := m.do(tmp)
@@ -82,6 +92,7 @@ func (l *Library) Cutout(srcID string, o AddOptions) (Entry, error) {
 		}
 		if err != nil {
 			why = append(why, m.name+": "+err.Error())
+			slow = slow || errors.Is(err, proc.ErrSlow)
 			continue
 		}
 		if video {
@@ -94,8 +105,17 @@ func (l *Library) Cutout(srcID string, o AddOptions) (Entry, error) {
 		}
 		return l.derived(src, id, rel, "cutout", o.Tags)
 	}
+	if slow {
+		return Entry{}, fmt.Errorf("removing the background: %w", proc.ErrSlow)
+	}
 	return Entry{}, errors.New("the background could not be removed cleanly: " + strings.Join(why, "; "))
 }
+
+// cutTime is how long removing one background may take.
+var cutTime = 6 * time.Minute
+
+// QuickCut reports whether the background remover is on this computer already.
+func QuickCut() bool { return rembg() != "" }
 
 // rembg finds the general background remover, also when the app was started
 // from the desktop without ~/.local/bin on its path.
@@ -113,8 +133,8 @@ func rembg() string {
 }
 
 func command(name string, args ...string) error {
-	if msg, err := proc.Command(name, args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("%v: %s", err, lastLines(msg))
+	if _, msg, err := proc.Within(cutTime, name, args...); err != nil {
+		return fmt.Errorf("%w: %s", err, lastLines(msg))
 	}
 	return nil
 }

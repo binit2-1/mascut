@@ -3,7 +3,10 @@
 package proc
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"os/exec"
@@ -107,6 +110,35 @@ func CommandContext(ctx context.Context, name string, args ...string) *exec.Cmd 
 	cmd := exec.CommandContext(ctx, name, args...)
 	quiet(cmd)
 	return cmd
+}
+
+// ErrSlow is a program that was stopped because it took too long.
+var ErrSlow = errors.New("it took too long and was stopped")
+
+// Stoppable makes a command end together with what it started, and nobody wait
+// for a helper that stays behind. A download tool may otherwise hang for ever.
+func Stoppable(cmd *exec.Cmd) {
+	cmd.Cancel = func() error {
+		StopFamily(cmd.Process)
+		_ = cmd.Process.Kill()
+		return nil
+	}
+	cmd.WaitDelay = 3 * time.Second
+}
+
+// Within runs a program that must end in time. It returns what the program
+// printed and what it said about errors.
+func Within(limit time.Duration, name string, args ...string) (out, said []byte, err error) {
+	ctx, stop := context.WithTimeout(context.Background(), limit)
+	defer stop()
+	cmd := CommandContext(ctx, name, args...)
+	Stoppable(cmd)
+	var o, e bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &o, &e
+	if err = cmd.Run(); err != nil && ctx.Err() != nil {
+		err = fmt.Errorf("%s: %w", name, ErrSlow)
+	}
+	return o.Bytes(), e.Bytes(), err
 }
 
 // FileURL is the address of a local file for a browser.

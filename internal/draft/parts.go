@@ -208,6 +208,8 @@ func (d *job) under(dir, label string) *job {
 	s.o.files = len(s.mine) > 0
 	s.lendMine()
 	s.noYouTube.Store(d.noYouTube.Load())
+	s.noCut.Store(d.noCut.Load())
+	s.toldKeys = true // the whole video said it
 	return s
 }
 

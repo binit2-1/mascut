@@ -31,6 +31,7 @@ func Hyperframes(dir string, args ...string) error {
 func HyperframesContext(ctx context.Context, dir string, args ...string) error {
 	full := append([]string{"-y", "hyperframes@" + HyperframesVersion}, args...)
 	cmd := proc.CommandContext(ctx, "npx", full...)
+	proc.Stoppable(cmd)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HYPERFRAMES_NO_TELEMETRY=1", "DO_NOT_TRACK=1", "_ZO_DOCTOR=0")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

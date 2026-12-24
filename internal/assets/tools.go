@@ -224,8 +224,12 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 	seek := 0.0 // where the clip starts inside the downloaded file
 	var out []byte
 	for range 2 { // YouTube section downloads fail now and then; a retry usually works
-		if out, err = proc.Command("yt-dlp", section...).CombinedOutput(); err == nil {
+		if _, out, err = proc.Within(clipTime, "yt-dlp", section...); err == nil {
 			break
+		}
+		if errors.Is(err, proc.ErrSlow) {
+			cleanGlob(filepath.Join(l.Dir, "files", id+".src.*"))
+			return Entry{}, err
 		}
 		cleanGlob(filepath.Join(l.Dir, "files", id+".src.*"))
 	}
@@ -234,7 +238,7 @@ func (l *Library) Clip(ref string, o ClipOptions) (Entry, error) {
 			return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
 		}
 		// Fall back to the whole video, cut locally.
-		if out, err = proc.Command("yt-dlp", append(base, info.URL)...).CombinedOutput(); err != nil {
+		if _, out, err = proc.Within(clipTime, "yt-dlp", append(base, info.URL)...); err != nil {
 			return Entry{}, fmt.Errorf("yt-dlp: %v: %s", err, lastLines(out))
 		}
 		seek = o.At
@@ -278,8 +282,7 @@ func ClipSheet(ref, out string, every, at, dur float64) (string, error) {
 	low := filepath.Join(cache, "mascut", "sheets", fmt.Sprintf("%x.mp4", sha1.Sum([]byte(info.URL))))
 	if _, err := os.Stat(low); err != nil {
 		_ = os.MkdirAll(filepath.Dir(low), 0o755)
-		cmd := proc.Command("yt-dlp", "--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=360]/b[height<=360]/worst", "-o", low+".part.mp4", info.URL)
-		if o, err := cmd.CombinedOutput(); err != nil {
+		if _, o, err := proc.Within(clipTime, "yt-dlp", "--no-playlist", "--quiet", "--no-warnings", "-f", "bv*[height<=360]/b[height<=360]/worst", "-o", low+".part.mp4", info.URL); err != nil {
 			return "", fmt.Errorf("yt-dlp: %v: %s", err, lastLines(o))
 		}
 		if err := os.Rename(low+".part.mp4", low); err != nil {
@@ -321,11 +324,15 @@ type Video struct {
 
 // SearchVideos lists the first n YouTube results for a query.
 func SearchVideos(ctx context.Context, q string, n int) ([]Video, error) {
+	ctx, stop := context.WithTimeout(ctx, lookTime)
+	defer stop()
 	if err := run.Need("yt-dlp"); err != nil {
 		return nil, err
 	}
-	out, err := proc.CommandContext(ctx, "yt-dlp", "--flat-playlist", "--no-warnings", "--print",
-		"%(id)s\t%(title)s\t%(uploader)s\t%(duration)s", fmt.Sprintf("ytsearch%d:%s", n, q)).Output()
+	cmd := proc.CommandContext(ctx, "yt-dlp", "--flat-playlist", "--no-warnings", "--print",
+		"%(id)s\t%(title)s\t%(uploader)s\t%(duration)s", fmt.Sprintf("ytsearch%d:%s", n, q))
+	proc.Stoppable(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("video search for %q: %v", q, err)
 	}
@@ -372,11 +379,14 @@ func ytRef(ref string) string {
 	return ref
 }
 
+// How long YouTube may take to answer, and to send a clip.
+var lookTime, clipTime = time.Minute, 3 * time.Minute
+
 func ytInfo(ref string) (ytMeta, error) {
-	out, err := proc.Command("yt-dlp", "--no-playlist", "--no-warnings", "--skip-download", "--print",
-		"%(title)s\t%(webpage_url)s\t%(uploader)s\t%(extractor_key)s\t%(duration)s", ref).Output()
+	out, _, err := proc.Within(lookTime, "yt-dlp", "--no-playlist", "--no-warnings", "--skip-download", "--print",
+		"%(title)s\t%(webpage_url)s\t%(uploader)s\t%(extractor_key)s\t%(duration)s", ref)
 	if err != nil {
-		return ytMeta{}, fmt.Errorf("yt-dlp could not read %s: %v", ref, err)
+		return ytMeta{}, fmt.Errorf("yt-dlp could not read %s: %w", ref, err)
 	}
 	f := strings.Split(strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0]), "\t")
 	if len(f) < 5 {

@@ -72,7 +72,7 @@ func (o Options) rules() string {
 	if o.OwnOnly {
 		return ownRules
 	}
-	return boardRules
+	return boardRules + unconnected()
 }
 
 func (o Options) media() string {

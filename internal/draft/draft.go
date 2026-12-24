@@ -113,6 +113,8 @@ type job struct {
 	work      string
 	videos    sync.Map // online videos already looked at
 	noYouTube atomic.Bool
+	noCut     atomic.Bool  // removing backgrounds takes too long here
+	toldKeys  bool         // which sources are not connected was said
 	refusals  atomic.Int32 // videos YouTube refused in a row
 	cut       sync.Mutex
 	placing   sync.Mutex // one batch at a time writes the plan
@@ -663,7 +665,7 @@ func (d *job) pass(ctx context.Context, times string) ([]validate.Issue, error) 
 			return nil, err
 		}
 		d.lib.Resolve(d.pl) // the check counts GIFs and cutouts by their files
-		issues := append(validate.Fireship(d.pl), errorsOf(validate.Check(d.pl, validate.Defaults()))...)
+		issues := append(possible(validate.Fireship(d.pl)), errorsOf(validate.Check(d.pl, validate.Defaults()))...)
 		if bestBeats == nil || len(issues)+len(missing) < len(best) {
 			best, bestBeats = issues, append([]plan.Beat{}, d.pl.Beats...)
 		}

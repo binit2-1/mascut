@@ -15,7 +15,9 @@ import (
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
+	"github.com/wrenlyte/mascut/internal/validate"
 )
 
 // need is one picture the storyboard asks for.
@@ -224,6 +226,10 @@ func (d *job) collect(ctx context.Context) error {
 				return errors.New("there is no internet connection, so no new pictures can be found")
 			}
 			return errors.New("the internet connection is gone, so no pictures can be found. Everything so far is saved: carry on later with `mascut create --resume " + d.top().o.Dir + "`")
+		}
+		if off := notConnected(); len(off) > 0 && !d.toldKeys && !d.o.OwnOnly {
+			d.toldKeys = true
+			d.step("Not connected: %s. Their pictures are left out. Free keys go into Preferences", strings.Join(off, " and "))
 		}
 		d.step("Looking for %d pictures and clips", len(open))
 		var batches [][]*need
@@ -608,13 +614,59 @@ func (d *job) fetch(ctx context.Context, n *need) {
 			if ctx.Err() != nil {
 				return
 			}
+			if d.noCut.Load() { // all the others would wait as long
+				fail(errors.New("removing backgrounds takes too long here"))
+				return
+			}
+			first := ""
+			if !assets.QuickCut() {
+				first = ". The first time takes a few minutes"
+			}
+			d.step("Removing the background of a picture%s", first)
 			if e, err = d.lib.Cutout(e.ID, assets.AddOptions{ID: id}); err != nil {
 				fail(err)
+				if errors.Is(err, proc.ErrSlow) {
+					d.noCut.Store(true)
+					d.step("Removing backgrounds takes too long here, so the video goes on without it")
+				}
 				return
 			}
 		}
 		n.got = e.ID
 	}
+}
+
+// notConnected names the picture sources that still need a key.
+func notConnected() (names []string) {
+	for _, name := range []string{"giphy", "unsplash"} {
+		if _, err := assets.ProviderByName(name); err != nil {
+			names = append(names, strings.ToUpper(name[:1])+name[1:])
+		}
+	}
+	return names
+}
+
+const wantsGIFs = "moving memes or GIF stickers"
+
+// unconnected tells the AI what it cannot have. Without it, two of three
+// pictures of a storyboard were GIFs that nobody could fetch.
+func unconnected() string {
+	off, out := notConnected(), ""
+	if slices.Contains(off, "Giphy") {
+		out += "\n- Giphy is not connected on this computer, so there are no GIFs. Never use \"meme\", \"sticker\" or \"moving\", also not as \"else\". This goes before every rule about GIFs, memes and stickers above: use footage, photos, cutouts, drawn arrows and pointers, and text stickers instead."
+	}
+	if slices.Contains(off, "Unsplash") {
+		out += "\n- Unsplash is not connected, so prefer \"photo\" with a literal name to \"stock\"."
+	}
+	return out
+}
+
+// possible leaves out what cannot be fixed without a source.
+func possible(is []validate.Issue) []validate.Issue {
+	if !slices.Contains(notConnected(), "Giphy") {
+		return is
+	}
+	return slices.DeleteFunc(is, func(i validate.Issue) bool { return strings.Contains(i.Msg, wantsGIFs) })
 }
 
 // recut mends a draft made before cutouts were checked: a picture that was
