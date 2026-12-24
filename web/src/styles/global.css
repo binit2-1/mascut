@@ -1,0 +1,125 @@
+@import "tailwindcss" source("../");
+
+/* Every number on the site is Geist Mono: this face holds only the digits and
+   stands first in each font list. */
+@font-face {
+  font-family: "Digits";
+  src: url("../fonts/geist-mono.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/geist-mono.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/geist.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+/* A free stand-in for New Spirit. To use that one, change this src. */
+@font-face {
+  font-family: "Serif";
+  src: url("../fonts/fraunces-light.woff2") format("woff2");
+  font-weight: 300 400;
+  font-display: swap;
+}
+
+@theme {
+  --color-page: #111113;
+  --color-card: #19191c;
+  --color-raised: #222226;
+  --color-ink: #f4f4f5;
+  --color-soft: #a6a6ae;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-blue: #2f7df6;
+  --font-sans: "Digits", "Geist", system-ui, sans-serif;
+  --font-serif: "Digits", "Serif", Georgia, serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --radius-card: 28px;
+}
+
+@layer base {
+  html {
+    background: var(--color-page);
+    color: var(--color-ink);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    scroll-padding-top: 88px;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid #7db2ff;
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: rgb(47 125 246 / 0.45);
+  }
+}
+
+/* The glossy surface of the icon tiles and the main button: lighter at the
+   top, a thin ring that is lit from above, a soft shadow below. */
+@utility glossy {
+  --tone: #2f7df6;
+  color: white;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--tone) 78%, white),
+    var(--tone) 45%,
+    color-mix(in oklab, var(--tone) 88%, black)
+  );
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in oklab, var(--tone) 82%, white),
+    inset 0 2px 1px rgb(255 255 255 / 0.28),
+    inset 0 -6px 10px color-mix(in oklab, var(--tone) 70%, black),
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 8px 18px -6px color-mix(in oklab, var(--tone) 45%, transparent);
+}
+
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding-inline: 1.15rem;
+  border-radius: 13px;
+  font-weight: 500;
+  transition:
+    filter 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
+  &:hover {
+    filter: brightness(1.08);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .pill {
+    transition: none;
+  }
+}
