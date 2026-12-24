@@ -1,7 +1,6 @@
 ---
 import { DownloadSimpleIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react/dist/ssr";
 import { SYSTEMS } from "../data/site";
-import transcript from "../data/transcript.json";
 import HeroWord from "./HeroWord";
 
 const windows = SYSTEMS.find((s) => s.id === "windows")?.url;
@@ -69,10 +68,6 @@ const windows = SYSTEMS.find((s) => s.id === "windows")?.url;
         <span class="text-[#5c5c66]">1:48</span>
       </a>
     </div>
-    <details class="mx-auto mt-4 max-w-[70ch] text-sm text-soft">
-      <summary class="inline-block cursor-pointer rounded-md px-2 py-2 hover:text-ink">Read what the video says</summary>
-      <p class="mt-3 text-left leading-6">{transcript.join(" ")}</p>
-    </details>
   </div>
 </section>
 
