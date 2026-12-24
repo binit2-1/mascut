@@ -20,6 +20,23 @@ func TestSearchPath(t *testing.T) {
 	}
 }
 
+// An app started from a menu has a short PATH, without what the installers of
+// the agents wrote into the settings of the terminal.
+func TestAgentDirs(t *testing.T) {
+	home := t.TempDir()
+	in := func(p ...string) string { return filepath.Join(append([]string{home}, p...)...) }
+	oc, old, new := in(".opencode", "bin"), in(".nvm", "versions", "node", "v9.11.2", "bin"), in(".nvm", "versions", "node", "v22.19.0", "bin")
+	for _, d := range []string{oc, old, new} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sep := string(os.PathListSeparator)
+	if got, want := searchPath("a", nil, home), strings.Join([]string{"a", in(".local", "bin"), oc, new, old}, sep); got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
 func TestAliveAndLock(t *testing.T) {
 	if !Alive(os.Getpid()) {
 		t.Error("this process is running")

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -41,16 +42,57 @@ func Bundled() []string {
 	return dirs
 }
 
-// searchPath puts the bundled programs first and the folder Claude Code
-// installs itself to last: an app started from a menu often lacks it.
+// searchPath puts the bundled programs first and the folders coding agents
+// install themselves to last. Their installers add these to the settings of the
+// terminal only, so an app started from a menu would not find the agents.
 func searchPath(path string, bundled []string, home string) string {
 	dirs := slices.Concat(bundled, filepath.SplitList(path))
 	if home != "" {
-		if own := filepath.Join(home, ".local", "bin"); !slices.Contains(dirs, own) {
-			dirs = append(dirs, own)
+		for _, own := range agentDirs(home) {
+			if !slices.Contains(dirs, own) {
+				dirs = append(dirs, own)
+			}
 		}
 	}
 	return strings.Join(dirs, string(os.PathListSeparator))
+}
+
+// agentDirs: ~/.local/bin (Claude Code, Antigravity), and of the others those
+// that are there: OpenCode's own folder, and where npm, pnpm, Bun and Volta put
+// programs. Of nvm's Node versions the newest comes first.
+func agentDirs(home string) []string {
+	dirs := []string{filepath.Join(home, ".local", "bin")}
+	more := []string{
+		filepath.Join(home, ".opencode", "bin"),
+		filepath.Join(home, ".npm-global", "bin"),
+		filepath.Join(home, ".local", "share", "pnpm"),
+		filepath.Join(home, ".bun", "bin"),
+		filepath.Join(home, ".volta", "bin"),
+	}
+	node, _ := filepath.Glob(filepath.Join(home, ".nvm", "versions", "node", "*", "bin"))
+	slices.SortFunc(node, func(a, b string) int { return slices.Compare(version(b), version(a)) })
+	more = append(more, node...)
+	if runtime.GOOS == "windows" {
+		more = append(more,
+			filepath.Join(home, "AppData", "Local", "agy", "bin"),
+			filepath.Join(home, "AppData", "Roaming", "npm"),
+			filepath.Join(home, "AppData", "Local", "pnpm"))
+	}
+	for _, d := range more {
+		if st, err := os.Stat(d); err == nil && st.IsDir() {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
+// version reads the numbers of ".../v22.19.0/bin".
+func version(dir string) (n []int) {
+	for _, s := range strings.Split(strings.TrimPrefix(filepath.Base(filepath.Dir(dir)), "v"), ".") {
+		i, _ := strconv.Atoi(s)
+		n = append(n, i)
+	}
+	return n
 }
 
 // Command is exec.Command without a console window flashing up on Windows.
