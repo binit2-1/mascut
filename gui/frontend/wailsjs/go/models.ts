@@ -1179,6 +1179,26 @@ export namespace media {
 
 export namespace plan {
 	
+	export class Spot {
+	    at: number;
+	    x: number;
+	    y: number;
+	    click?: boolean;
+	    until?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Spot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.click = source["click"];
+	        this.until = source["until"];
+	    }
+	}
 	export class Asset {
 	    file: string;
 	    kind: string;
@@ -1188,6 +1208,7 @@ export namespace plan {
 	    author?: string;
 	    fetched: string;
 	    duration?: number;
+	    spots?: Spot[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Asset(source);
@@ -1203,7 +1224,26 @@ export namespace plan {
 	        this.author = source["author"];
 	        this.fetched = source["fetched"];
 	        this.duration = source["duration"];
+	        this.spots = this.convertValues(source["spots"], Spot);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Background {
 	    color?: string;
@@ -1219,6 +1259,26 @@ export namespace plan {
 	        this.color = source["color"];
 	        this.asset = source["asset"];
 	        this.dim = source["dim"];
+	    }
+	}
+	export class CameraPoint {
+	    at: number;
+	    x: number;
+	    y: number;
+	    closer: number;
+	    dur?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CameraPoint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.closer = source["closer"];
+	        this.dur = source["dur"];
 	    }
 	}
 	export class Card {
@@ -1451,6 +1511,7 @@ export namespace plan {
 	    suffix?: string;
 	    zoom?: string;
 	    zoomAt?: number;
+	    camera?: CameraPoint[];
 	    transition?: string;
 	    backdrop?: Background;
 	    dx?: number;
@@ -1495,6 +1556,7 @@ export namespace plan {
 	        this.suffix = source["suffix"];
 	        this.zoom = source["zoom"];
 	        this.zoomAt = source["zoomAt"];
+	        this.camera = this.convertValues(source["camera"], CameraPoint);
 	        this.transition = source["transition"];
 	        this.backdrop = this.convertValues(source["backdrop"], Background);
 	        this.dx = source["dx"];
@@ -1608,6 +1670,7 @@ export namespace plan {
 	        this.for = source["for"];
 	    }
 	}
+	
 	
 	
 	

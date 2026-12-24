@@ -2,6 +2,8 @@ package validate
 
 import (
 	"fmt"
+	"math"
+	"slices"
 
 	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/transcript"
@@ -34,6 +36,7 @@ func Sounds(p *plan.Plan, words []transcript.Word) (out []Issue) {
 	}
 	var es []effect
 	pauses := 0
+	seen := p.Clicks()
 	for _, b := range p.Beats {
 		for _, s := range b.Sounds {
 			if msg := s.Check(p.Assets); msg != "" {
@@ -44,6 +47,10 @@ func Sounds(p *plan.Plan, words []transcript.Word) (out []Issue) {
 				pauses++
 			}
 			if s.Asset == "" {
+				continue
+			}
+			// The sound of a click that is seen belongs to the picture.
+			if slices.ContainsFunc(seen, func(c plan.ClickAt) bool { return c.Beat == b.ID && math.Abs(c.At-s.At) < 0.12 }) {
 				continue
 			}
 			e := effect{Sound: s, beat: b.ID, start: b.Start + s.At, gain: plan.DefaultSoundGain}

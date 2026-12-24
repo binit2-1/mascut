@@ -58,15 +58,37 @@ const motion: Field[] = [
     kind: "select",
     options: ["cut", "glitch", "bulge", "wipe", "smear", "flash"],
   },
-  { k: "zoom", label: "Camera", kind: "select", options: ["", "none", "push", "punch", "out"] },
+  {
+    k: "zoom",
+    label: "Camera",
+    kind: "select",
+    options: ["", "none", "push", "punch", "out", "clicks"],
+    names: { clicks: "follow the clicks" },
+  },
   { k: "zoomAt", label: "Punch at (s)", kind: "number" },
 ];
+const cameraPoints: Field = {
+  k: "camera",
+  label: "Camera points",
+  kind: "list",
+  one: "Point",
+  name: (p) => `${p.at ?? 0} s, ${p.closer ?? 1}×`,
+  blank: (list) => ({ at: Number(list.at(-1)?.at ?? -1) + 2, x: 50, y: 50, closer: 1.8 }),
+  fields: () => [
+    { k: "at", label: "Is there at (s)", kind: "number" },
+    { k: "x", label: "Look at, across (%)", kind: "number" },
+    { k: "y", label: "Look at, down (%)", kind: "number" },
+    { k: "closer", label: "Closer (×, 1 = everything)", kind: "number" },
+    { k: "dur", label: "Way there takes (s)", kind: "number" },
+  ],
+};
 const media: Field[] = [
   { k: "asset", label: "Media", kind: "asset" },
   { k: "fit", label: "Fit", kind: "select", options: ["", "cover", "contain"] },
   { k: "focusX", label: "Look at, across (%)", kind: "number" },
   { k: "focusY", label: "Look at, down (%)", kind: "number" },
   { k: "closer", label: "Closer (×)", kind: "number" },
+  cameraPoints,
 ];
 
 const at: Field = { k: "at", label: "Appears at (s)", kind: "number" };

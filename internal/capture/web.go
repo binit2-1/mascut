@@ -10,10 +10,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/assets"
+	"github.com/wrenlyte/mascut/internal/media"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/run"
 )
@@ -37,6 +40,7 @@ type Film struct {
 	Stills []string // PNG files
 	Title  string   // of the page
 	URL    string   // where it ended
+	Spots  []plan.Spot
 }
 
 const fps = 30
@@ -120,7 +124,7 @@ const helpers = `(() => {
     },
     mouse(x, y, press) {
       if (!box.isConnected) document.documentElement.append(box);
-      arrow.style.display = x < 0 ? "none" : "block"; arrow.style.transform = "translate(" + (x - 5) + "px," + (y - 2) + "px)";
+      arrow.style.display = x < 0 ? "none" : "block"; arrow.style.transformOrigin = "5px 2px"; arrow.style.transform = "translate(" + (x - 5) + "px," + (y - 2) + "px) scale(" + (1 - 0.2 * Math.sin(Math.PI * Math.min(1, press * 1.4))) + ")";
       ring.style.left = x + "px"; ring.style.top = y + "px"; ring.style.opacity = press > 0 ? 1 - press : 0; ring.style.transform = "scale(" + (0.4 + press) + ")";
     },
     step(ms) {
@@ -166,7 +170,17 @@ type camera struct {
 	dir    string
 	cssW   int
 	cssH   int
+	spots  []plan.Spot
 }
+
+// spot remembers what the pointer does now.
+func (k *camera) spot(click bool) {
+	if k.in != nil {
+		k.spots = append(k.spots, plan.Spot{At: cents(float64(k.frames) / fps), X: cents(k.x / float64(k.cssW) * 100), Y: cents(k.y / float64(k.cssH) * 100), Click: click})
+	}
+}
+
+func cents(f float64) float64 { return math.Round(f*100) / 100 }
 
 // Film records a page into dir.
 func (w Web) Film(ctx context.Context, dir string) (*Film, error) {
@@ -185,6 +199,10 @@ func (w Web) Film(ctx context.Context, dir string) (*Film, error) {
 		css = 480
 	} else if w.Height == w.Width {
 		css = 900
+	}
+	// Where something is clicked the video goes closer: film it finer.
+	if !w.Still && slices.ContainsFunc(w.Steps, func(s Step) bool { return s.Do == "click" || s.Do == "point" || s.Do == "type" }) {
+		w.Width, w.Height = w.Width*3/2, w.Height*3/2
 	}
 	scale := float64(w.Width) / float64(css)
 	cssH := int(math.Round(float64(w.Height) / scale))
@@ -253,7 +271,10 @@ func (w Web) Film(ctx context.Context, dir string) (*Film, error) {
 	if err != nil {
 		return nil, err
 	}
-	f.Stills = k.stills
+	f.Stills, f.Spots = k.stills, k.spots
+	if err := media.Remember(f.Clip, f.Spots); err != nil {
+		return nil, err
+	}
 	return f, k.where(f)
 }
 
@@ -451,6 +472,7 @@ func (k *camera) do(s Step) error {
 		return err
 	}
 	if s.Do == "point" {
+		k.spot(false)
 		return k.hold(0.5)
 	}
 	if err := k.click(); err != nil {
@@ -468,6 +490,9 @@ func (k *camera) do(s Step) error {
 				return err
 			}
 		}
+	}
+	if n := len(k.spots); n > 0 {
+		k.spots[n-1].Until = cents(float64(k.frames) / fps)
 	}
 	return k.hold(0.3)
 }
@@ -489,6 +514,7 @@ func (k *camera) click() error {
 	if _, err := k.c.Eval("window.__here = 1"); err != nil {
 		return err
 	}
+	k.spot(true)
 	for _, kind := range []string{"mousePressed", "mouseReleased"} {
 		if err := k.c.Call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": k.x, "y": k.y, "button": "left", "clickCount": 1}, nil); err != nil {
 			return err

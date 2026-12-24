@@ -29,7 +29,7 @@ ${r} { ${vars}
 ${r} * { margin: 0; padding: 0; box-sizing: border-box; }
 ${r} .back, ${r} .shot, ${r} .ovl { position: absolute; inset: 0; visibility: hidden; }
 ${r} .back, ${r} .ovl { pointer-events: none; }
-${r} .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+${r} .cam, ${r} .lens { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .place { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .txt span { display: block; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.12; font-family: var(--font-display); paint-order: stroke fill; }
 ${r} .full { position: absolute; inset: 0; overflow: hidden; }

@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	register("sound", "list|search|add|keep|forget ...  sound effects: the library, your own files, free ones from the web", cmdSound)
+	register("sound", "list|search|add|clicks|keep|forget ...  sound effects: the library, your own files, free ones from the web", cmdSound)
 	register("music", "search|add|none ...  background music that any video may use, quiet enough for a voice", cmdMusic)
 }
 
@@ -27,6 +27,7 @@ const soundHelp = `usage:
        --gain 0.35    loudness, 0 to 1
        --dur 0.8      play only so many seconds
        --hush 1.5     the music stops for so many seconds from there
+  mascut sound clicks [dir]                         a mouse click on every click you see in a recording
   mascut sound pause [dir] --at 12.4 --hush 1.5     only stop the music for a moment
   mascut sound keep <file> --name "Vine boom" --for surprise [--words "boom meme"]   add to your own library
   mascut sound forget <name>                        remove from your own library
@@ -131,6 +132,16 @@ func cmdSound(args []string) error {
 			fmt.Println(" ", i)
 		}
 		fmt.Println("undo: mascut edit undo")
+	case "clicks":
+		pr, err := project.Open(dirArg(pos))
+		if err != nil {
+			return err
+		}
+		n, err := pipeline.ClickSounds(pr)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("ok %d click sounds added\nundo: mascut edit undo\n", n)
 	case "keep":
 		if len(pos) != 1 {
 			return errors.New("usage: mascut sound keep <file> --name \"Vine boom\" --for surprise")

@@ -18,6 +18,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -179,7 +180,7 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 		Version: DocVersion, Title: p.Title, Width: w, Height: h, FPS: FPS,
 		NarrationGain: plan.Gain(p.Audio.NarrationGain, 1),
 		MusicGain:     plan.Gain(p.Audio.MusicGain, DefaultMusicGain),
-		Duration:      p.Duration(), Colors: map[string]string{}, Beats: p.Beats, Media: map[string]Media{},
+		Duration:      p.Duration(), Colors: map[string]string{}, Beats: cameras(p), Media: map[string]Media{},
 	}
 	for _, k := range theme.Required {
 		doc.Colors[k] = in.Theme.Colors[k]
@@ -290,6 +291,26 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 	out.Files["doc.json"] = append(data, '\n')
 	out.Files["index.html"] = []byte(indexHTML)
 	return out, doc, nil
+}
+
+// cameras are the beats with the way of the camera worked out in every shot.
+func cameras(p *plan.Plan) []plan.Beat {
+	out := slices.Clone(p.Beats)
+	for i := range out {
+		b := &out[i]
+		b.Shots = slices.Clone(b.Shots)
+		for j := range len(b.Shots) + 1 {
+			v, from, end := &b.Visual, 0.0, b.End-b.Start
+			if j > 0 {
+				v, from = &b.Shots[j-1].Visual, b.Shots[j-1].At
+			}
+			if j < len(b.Shots) {
+				end = b.Shots[j].At
+			}
+			v.Camera = v.CameraFor(p.Assets[v.Asset], end-from)
+		}
+	}
+	return out
 }
 
 // KindOf maps a file extension to the renderer's media kind. GIFs are

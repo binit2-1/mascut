@@ -108,6 +108,7 @@ export interface Visual {
   suffix?: string;
   zoom?: string;
   zoomAt?: number;
+  camera?: CameraPoint[]; // worked out by Go, also for recordings with clicks
   focusX?: number;
   focusY?: number;
   closer?: number;
@@ -118,6 +119,15 @@ export interface Visual {
   dy?: number;
   scale?: number;
   rot?: number;
+}
+
+// Where the camera has arrived "at" seconds into the shot, in % of the frame.
+export interface CameraPoint {
+  at: number;
+  x: number;
+  y: number;
+  closer: number;
+  dur?: number; // seconds of the way there
 }
 
 export interface Shot {

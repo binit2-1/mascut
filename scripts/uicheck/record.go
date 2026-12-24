@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/media"
+	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -55,4 +57,33 @@ func recordings(u *user, dir, work, url string) {
 		u.expect(fmt.Sprintf("it plays (%.1f s)", d), err == nil && d > 1)
 	}
 	u.shot("added")
+	// The camera goes to the click by itself, and the click can be heard.
+	if len(l) == 1 {
+		pr, err := project.Open(dir)
+		check(err)
+		pl, err := pr.Plan()
+		check(err)
+		spots := pl.Assets[l[0].ID].Spots
+		u.expect("it remembers the click", len(spots) == 1 && spots[0].Click)
+		b := &pl.Beats[0]
+		b.Shots, b.Visual = nil, plan.Visual{Type: "screen", Asset: l[0].ID}
+		check(pr.Save(pl))
+		check(u.c.Navigate(url + "/?zoom#editor"))
+		u.wait(`!!document.querySelector(".tl-block")`)
+		u.click(`[...document.querySelectorAll(".lib-tabs [role=tab]")].find(b=>/audio/i.test(b.textContent+b.title+(b.getAttribute("aria-label")??"")))`)
+		u.wait(`!!(` + button("Click sounds for the recordings") + `)`)
+		u.click(button("Click sounds for the recordings"))
+		time.Sleep(time.Second)
+		pl, err = pr.Plan()
+		check(err)
+		u.expect("one button adds the click sounds", len(pl.Beats[0].Sounds) == 1 && pl.Beats[0].Sounds[0].Asset == "sfx-mouse")
+		u.click(`document.querySelector(".tl-block")`)
+		u.wait(button("Add point") + `!==undefined`)
+		u.click(button("Add point"))
+		time.Sleep(time.Second)
+		pl, err = pr.Plan()
+		check(err)
+		u.expect("the camera can be set by hand", len(pl.Beats[0].Visual.Camera) == 1 && pl.Beats[0].Visual.Camera[0].Closer == 1.8)
+		u.shot("zoom")
+	}
 }

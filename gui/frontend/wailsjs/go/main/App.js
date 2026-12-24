@@ -94,6 +94,10 @@ export function ClearSaveFolder() {
   return window['go']['main']['App']['ClearSaveFolder']();
 }
 
+export function ClickSounds(arg1) {
+  return window['go']['main']['App']['ClickSounds'](arg1);
+}
+
 export function Connections() {
   return window['go']['main']['App']['Connections']();
 }

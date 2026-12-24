@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/run"
 )
 
@@ -56,8 +58,12 @@ func TestFilm(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, h, d, err := run.Probe(f.Clip)
-	if err != nil || w != 640 || h != 360 || d < 2.5 || d > 12 {
+	if err != nil || w != 960 || h != 540 || d < 2.5 || d > 12 {
 		t.Errorf("%d×%d, %.1f s, %v", w, h, d, err)
+	}
+	// It is filmed finer because it has clicks, and the clicks are in the file.
+	if got := media.Spots(f.Clip); len(got) != 3 || !slices.Equal(got, f.Spots) || !got[0].Click || got[0].Until <= got[0].At || got[2].At <= got[1].At || got[2].X <= 0 || got[2].X >= 100 {
+		t.Errorf("clicks: %+v, in the file %+v", f.Spots, got)
 	}
 	if !strings.HasSuffix(f.URL, "/two") || len(f.Stills) != 1 || f.Title != "Shop" {
 		t.Errorf("%+v", f)

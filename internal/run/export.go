@@ -270,7 +270,12 @@ func ffmpegArgs(j ExportJob) []string {
 		srcs = append(srcs, src{0, gain})
 	}
 	for _, cl := range j.Clips {
-		a = append(a, "-ss", num(cl.From), "-t", num(cl.Len), "-i", cl.File)
+		// Going to 0 is not the same as starting there: in a sound of one
+		// block, like a mouse click, FFmpeg then finds nothing.
+		if cl.From > 0 {
+			a = append(a, "-ss", num(cl.From))
+		}
+		a = append(a, "-t", num(cl.Len), "-i", cl.File)
 		srcs = append(srcs, src{cl.At, cl.Volume})
 	}
 	preset, crf := "veryfast", "23"

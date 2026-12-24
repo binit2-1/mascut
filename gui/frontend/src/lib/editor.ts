@@ -56,7 +56,16 @@ export type PPlan = {
     /** Who read it; missing when a person speaks. */
     voice?: { engine: string; voice?: string };
   };
-  assets?: Record<string, { file: string; kind?: string; source?: string; duration?: number }>;
+  assets?: Record<
+    string,
+    {
+      file: string;
+      kind?: string;
+      source?: string;
+      duration?: number;
+      spots?: { at: number; click?: boolean }[];
+    }
+  >;
   [k: string]: unknown;
 };
 

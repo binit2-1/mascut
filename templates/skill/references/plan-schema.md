@@ -71,7 +71,8 @@ Fields every visual takes:
   - `push`: a slow 100→108 % push; the default for image, footage and cutout.
   - `punch`: a fast 100→118 % at `zoomAt` seconds.
   - `out`;
-  - `none`.
+  - `clicks`: the camera goes softly from click to click of a recording. Recordings with clicks do this by themselves in `screen`, `clip` and `footage` shots; `none` switches it off.
+- **`camera`:** your own way through the picture, instead of `zoom`: `[{"at":1.2,"x":30,"y":40,"closer":1.8},{"at":4,"x":50,"y":50,"closer":1}]`. At `at` seconds into the shot the camera has arrived, looking at `x`, `y` (% of the frame), `closer` times as big (1 is everything, 1.5 to 2.2 is usual). It sets off about 1.5 s before; `dur` changes that.
 - **`transition`:** how this shot cuts in. One of `cut` (default), `glitch`, `bulge`, `wipe`, `smear` or `flash`. Use an effect on about 1 cut in 5.
 
 **Card:**

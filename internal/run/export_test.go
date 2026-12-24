@@ -1,6 +1,13 @@
 package run
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -55,5 +62,42 @@ func TestFFmpegArgsMusicIsDuckedUnderVoice(t *testing.T) {
 		if !strings.Contains(a, want) {
 			t.Errorf("missing %q in\n%s", want, a)
 		}
+	}
+}
+
+// A mouse click is one block of sound. It must be heard in the export.
+func TestAShortSoundIsHeard(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip(err)
+	}
+	dir := t.TempDir()
+	voice, click, out := filepath.Join(dir, "v.wav"), filepath.Join(dir, "c.flac"), filepath.Join(dir, "o.mp4")
+	if err := FFmpeg("-f", "lavfi", "-i", "aevalsrc='0.3*sin(2*PI*220*t)*lt(t,1)':s=48000:d=3", voice); err != nil {
+		t.Fatal(err)
+	}
+	if err := FFmpeg("-f", "lavfi", "-i", "sine=1000:r=48000,volume=6,atrim=end_sample=2850", click); err != nil {
+		t.Fatal(err)
+	}
+	var frames bytes.Buffer
+	for range 90 {
+		if err := jpeg.Encode(&frames, image.NewGray(image.Rect(0, 0, 32, 32)), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("ffmpeg", ffmpegArgs(ExportJob{FPS: 30, Duration: 3, Narration: voice, Out: out, Clips: []AudioClip{{File: click, At: 2, Len: 0.059, Volume: 0.5}}})...)
+	cmd.Stdin = &frames
+	if said, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, said)
+	}
+	said, err := exec.Command("ffmpeg", "-hide_banner", "-ss", "1.9", "-t", "0.3", "-i", out, "-af", "volumedetect", "-f", "null", "-").CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`max_volume: (-?[\d.]+)`).FindSubmatch(said)
+	if m == nil {
+		t.Fatalf("no sound at all:\n%s", said)
+	}
+	if db, _ := strconv.ParseFloat(string(m[1]), 64); db < -40 {
+		t.Errorf("the click is at %.0f dB: nobody hears it", db)
 	}
 }

@@ -60,6 +60,8 @@ export function ChooseModels(arg1:string,arg2:agent.Choice):Promise<void>;
 
 export function ClearSaveFolder():Promise<gui.Settings>;
 
+export function ClickSounds(arg1:string):Promise<gui.EditResult>;
+
 export function Connections():Promise<Array<gui.Connection>>;
 
 export function CreateProject(arg1:string,arg2:string):Promise<gui.ProjectInfo>;

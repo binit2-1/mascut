@@ -38,6 +38,7 @@ func (d *job) film(ctx context.Context, n *need) error {
 		return err
 	}
 	_, _, e.Duration, _ = run.Probe(f.Clip)
+	e.Spots = f.Spots
 	e.Title, e.Source, e.SourceURL, e.License = f.Title, "screenshot", n.URL, "recording of a public page (unverified)"
 	d.lib.Entries[e.ID] = e
 	if err := d.lib.Save(); err != nil {

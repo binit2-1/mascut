@@ -184,9 +184,17 @@ func checkVisual(add func(Level, string, string, ...any), id string, v plan.Visu
 		add(Error, id, "unknown transition %q (cut, glitch, bulge, wipe, smear, flash)", v.Transition)
 	}
 	switch v.Zoom {
-	case "", "push", "punch", "out", "none":
+	case "", "push", "punch", "out", "none", "clicks":
 	default:
-		add(Error, id, "unknown zoom %q (push, punch, out, none)", v.Zoom)
+		add(Error, id, "unknown zoom %q (push, punch, out, none, clicks)", v.Zoom)
+	}
+	for i, c := range v.Camera {
+		if c.X < 0 || c.X > 100 || c.Y < 0 || c.Y > 100 || c.Closer < 1 || c.Closer > 6 || c.At < 0 || c.Dur < 0 {
+			add(Error, id, "camera point %d: x and y are 0 to 100 (%% of the frame), closer is 1 to 6, at and dur are seconds", i+1)
+		}
+		if i > 0 && c.At <= v.Camera[i-1].At {
+			add(Error, id, "camera point %d comes before the one in front of it: sort them by at", i+1)
+		}
 	}
 	switch v.Type {
 	case "title", "keyword", "kinetic":

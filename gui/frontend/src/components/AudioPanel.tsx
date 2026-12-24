@@ -1,6 +1,7 @@
 // The Audio panel: levels, the library of sound effects and the music finder.
 import {
   CircleNotch,
+  CursorClick,
   Info,
   MagnifyingGlass,
   Notepad,
@@ -342,6 +343,17 @@ function Sounds(p: Parts) {
       >
         <UploadSimple size={14} /> Add your own
       </Button>
+      {Object.values(p.plan.assets ?? {}).some((a) => a.spots?.some((s) => s.click)) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          title="A mouse click on every click you see in a recording"
+          onClick={() => void p.save("clicks", () => Api.ClickSounds(p.dir))}
+        >
+          <CursorClick size={14} /> Click sounds for the recordings
+        </Button>
+      )}
       {groups.map((g) => (
         <div key={g.id}>
           <h4 title={g.when}>{g.name}</h4>

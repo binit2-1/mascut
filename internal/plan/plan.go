@@ -207,23 +207,25 @@ type Visual struct {
 	// FocusX and FocusY are the point of the picture that matters, in % of it,
 	// and Closer how many times bigger it is shown (1 to 6). With any of them
 	// the picture fills the frame.
-	FocusX     *float64       `json:"focusX,omitempty"`
-	FocusY     *float64       `json:"focusY,omitempty"`
-	Closer     float64        `json:"closer,omitempty"`
-	Bg         string         `json:"bg,omitempty"`
-	Enter      string         `json:"enter,omitempty"`
-	Vs         string         `json:"vs,omitempty"`
-	Cards      []Card         `json:"cards,omitempty"`
-	Items      []DiagramItem  `json:"items,omitempty"`
-	Arrows     []DiagramArrow `json:"arrows,omitempty"`
-	From       *float64       `json:"from,omitempty"`
-	To         *float64       `json:"to,omitempty"`
-	Decimals   int            `json:"decimals,omitempty"`
-	Prefix     string         `json:"prefix,omitempty"`
-	Suffix     string         `json:"suffix,omitempty"`
-	Zoom       string         `json:"zoom,omitempty"`   // push | punch | out | none
-	ZoomAt     float64        `json:"zoomAt,omitempty"` // seconds into the shot, for punch
-	Transition string         `json:"transition,omitempty"`
+	FocusX   *float64       `json:"focusX,omitempty"`
+	FocusY   *float64       `json:"focusY,omitempty"`
+	Closer   float64        `json:"closer,omitempty"`
+	Bg       string         `json:"bg,omitempty"`
+	Enter    string         `json:"enter,omitempty"`
+	Vs       string         `json:"vs,omitempty"`
+	Cards    []Card         `json:"cards,omitempty"`
+	Items    []DiagramItem  `json:"items,omitempty"`
+	Arrows   []DiagramArrow `json:"arrows,omitempty"`
+	From     *float64       `json:"from,omitempty"`
+	To       *float64       `json:"to,omitempty"`
+	Decimals int            `json:"decimals,omitempty"`
+	Prefix   string         `json:"prefix,omitempty"`
+	Suffix   string         `json:"suffix,omitempty"`
+	Zoom     string         `json:"zoom,omitempty"`   // push | punch | out | none | clicks
+	ZoomAt   float64        `json:"zoomAt,omitempty"` // seconds into the shot, for punch
+	// Camera is a way through the picture instead of one zoom, see camera.go.
+	Camera     []CameraPoint `json:"camera,omitempty"`
+	Transition string        `json:"transition,omitempty"`
 	// Backdrop is this shot's own background instead of the video's.
 	Backdrop *Background `json:"backdrop,omitempty"`
 	// Where text shots sit: an offset from the centre in % of the frame, a
@@ -352,6 +354,7 @@ type Asset struct {
 	Author    string  `json:"author,omitempty"` // credit line
 	Fetched   string  `json:"fetched"`          // YYYY-MM-DD
 	Duration  float64 `json:"duration,omitempty"`
+	Spots     []Spot  `json:"spots,omitempty"` // a recording: where the pointer clicked and pointed
 }
 
 // Verified reports whether the asset has a known license.

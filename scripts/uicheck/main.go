@@ -15,10 +15,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/wrenlyte/mascut/internal/agent"
@@ -535,6 +537,15 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
+	// Only the app with a copy of the project, to look at or to film:
+	// mascut capture web <address> --mine --do "..."
+	if mode == "serve" {
+		fmt.Println(srv.URL + "/#editor")
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+		<-stop
+		return
+	}
 	c, err := run.StartChrome(1440, 860)
 	check(err)
 	defer c.Close()

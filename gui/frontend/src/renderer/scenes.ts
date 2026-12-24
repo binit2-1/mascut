@@ -5,6 +5,7 @@
 
 import { esc, highlight } from "./highlight";
 import type { Layout } from "./layout";
+import { lens } from "./lens";
 import type { Card, Doc, Visual } from "./types";
 
 // biome-ignore lint/suspicious/noExplicitAny: GSAP is loaded as a global script.
@@ -25,6 +26,7 @@ export interface Ctx {
   L: Layout;
   url: (u: string) => string;
   dur: number; // seconds this shot is on screen
+  start?: number; // of this shot, in seconds of the video
   seed: number; // for deterministic "random" (glitch bands, tilts)
 }
 
@@ -62,14 +64,24 @@ export const placeStyle = (v: { dx?: number; dy?: number; scale?: number; rot?: 
 export function shotScene(c: Ctx, v: Visual): Scene {
   const inner = visualScene(c, v);
   const media = ["image", "footage", "clip", "screen", "cutout"].includes(v.type);
-  const zoom = v.zoom ?? (media && v.type !== "clip" && v.type !== "screen" ? "push" : "none");
+  const zoom = v.camera?.length
+    ? "none"
+    : (v.zoom ?? (media && v.type !== "clip" && v.type !== "screen" ? "push" : "none"));
   const fx = transitionFx(c, v.transition ?? "cut");
+  const way = v.camera?.length ? lens(v.camera) : undefined;
+  const body = MOVABLE.has(v.type)
+    ? `<div class="place" style="transform:${placeStyle(v)}">${inner.html}</div>`
+    : inner.html;
   return {
-    html: `<div class="cam">${
-      MOVABLE.has(v.type)
-        ? `<div class="place" style="transform:${placeStyle(v)}">${inner.html}</div>`
-        : inner.html
-    }</div>${fx.html}`,
+    html: `<div class="cam">${way ? `<div class="lens">${body}</div>` : body}</div>${fx.html}`,
+    tick:
+      way || inner.tick
+        ? (el, t) => {
+            inner.tick?.(el, t);
+            const box = el.querySelector<HTMLElement>(".lens");
+            if (box && way) box.style.transform = way(t - (c.start ?? 0));
+          }
+        : undefined,
     animate(q, tl, qa) {
       inner.animate(q, tl, qa);
       const cam = q(".cam");

@@ -39,6 +39,56 @@ var MascutRender = (function(exports) {
 		}
 		return out;
 	}
+	// src/renderer/lens.ts
+	var usual = {
+		in: 1.5,
+		out: 1,
+		over: 1.2
+	};
+	function soft(t) {
+		const u = Math.min(1, Math.max(0, t)) ** .8;
+		return u * u * u * (u * (u * 6 - 15) + 10);
+	}
+	var inside = (p, k) => Math.min(100 - 50 / k, Math.max(50 / k, p));
+	function lens(points) {
+		const at = (p) => {
+			const k = Math.min(6, Math.max(1, p.closer || 1));
+			return {
+				k,
+				x: inside(p.x, k),
+				y: inside(p.y, k)
+			};
+		};
+		const whole = {
+			x: 50,
+			y: 50,
+			k: 1
+		};
+		return (t) => {
+			let from = whole;
+			let since = 0;
+			let now = whole;
+			for (const p of points) {
+				const to = at(p);
+				const way = p.dur || (to.k > from.k * 1.05 ? usual.in : to.k < from.k / 1.05 ? usual.out : usual.over);
+				const start = Math.max(since, p.at - way);
+				if (t < start) break;
+				now = p.at <= start ? to : between(from, to, soft((t - start) / (p.at - start)));
+				from = to;
+				since = p.at;
+			}
+			return `translate(${(50 - now.x) * now.k}%, ${(50 - now.y) * now.k}%) scale(${now.k})`;
+		};
+	}
+	function between(a, b, e) {
+		const k = a.k * (b.k / a.k) ** e;
+		const p = Math.abs(1 / a.k - 1 / b.k) < .02 ? e : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k);
+		return {
+			k,
+			x: a.x + (b.x - a.x) * p,
+			y: a.y + (b.y - a.y) * p
+		};
+	}
 	// src/renderer/scenes.ts
 	function rng(seed) {
 		let a = seed >>> 0;
@@ -80,10 +130,17 @@ var MascutRender = (function(exports) {
 			"screen",
 			"cutout"
 		].includes(v.type);
-		const zoom = v.zoom ?? (media && v.type !== "clip" && v.type !== "screen" ? "push" : "none");
+		const zoom = v.camera?.length ? "none" : v.zoom ?? (media && v.type !== "clip" && v.type !== "screen" ? "push" : "none");
 		const fx = transitionFx(c, v.transition ?? "cut");
+		const way = v.camera?.length ? lens(v.camera) : void 0;
+		const body = MOVABLE.has(v.type) ? `<div class="place" style="transform:${placeStyle(v)}">${inner.html}</div>` : inner.html;
 		return {
-			html: `<div class="cam">${MOVABLE.has(v.type) ? `<div class="place" style="transform:${placeStyle(v)}">${inner.html}</div>` : inner.html}</div>${fx.html}`,
+			html: `<div class="cam">${way ? `<div class="lens">${body}</div>` : body}</div>${fx.html}`,
+			tick: way || inner.tick ? (el, t) => {
+				inner.tick?.(el, t);
+				const box = el.querySelector(".lens");
+				if (box && way) box.style.transform = way(t - (c.start ?? 0));
+			} : void 0,
 			animate(q, tl, qa) {
 				inner.animate(q, tl, qa);
 				const cam = q(".cam");
@@ -929,7 +986,7 @@ ${r} { ${vars}
 ${r} * { margin: 0; padding: 0; box-sizing: border-box; }
 ${r} .back, ${r} .shot, ${r} .ovl { position: absolute; inset: 0; visibility: hidden; }
 ${r} .back, ${r} .ovl { pointer-events: none; }
-${r} .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+${r} .cam, ${r} .lens { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .place { position: absolute; inset: 0; transform-origin: 50% 50%; }
 ${r} .txt span { display: block; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.12; font-family: var(--font-display); paint-order: stroke fill; }
 ${r} .full { position: absolute; inset: 0; overflow: hidden; }
@@ -2642,6 +2699,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 						L,
 						url,
 						dur: end - start,
+						start,
 						seed: seed++
 					};
 					const v = sh.visual;
@@ -2679,6 +2737,7 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 							if (main) main.unmuted = v.muted === false;
 							const clip = view.clips.find((c) => c.canvas.classList.contains("fg"));
 							if (clip) clip.unmuted = v.muted === false;
+							if (scene.tick) view.tick = (t) => scene.tick?.(view.el, t);
 							return view;
 						}
 					});

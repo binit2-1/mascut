@@ -291,6 +291,9 @@ func add(lib *assets.Library, pl *plan.Plan, l List, src, work string, o Options
 	if o.Page != "" { // credited like a screenshot of the page
 		e.Source, e.SourceURL, e.License = "screenshot", o.Page, "recording of a public page (unverified)"
 	}
+	if f.Kind == "video" {
+		e.Spots = Spots(src)
+	}
 	lib.Entries[e.ID] = e
 	if err := lib.Save(); err != nil {
 		return nil, err

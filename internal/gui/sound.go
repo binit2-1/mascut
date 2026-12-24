@@ -67,6 +67,16 @@ func (s *Service) AddSound(dir, what string, at float64) (EditResult, error) {
 	return s.saved(dir, ref, err)
 }
 
+// ClickSounds puts a mouse click on every click that is seen.
+func (s *Service) ClickSounds(dir string) (EditResult, error) {
+	pr, _, err := openPlan(dir)
+	if err != nil {
+		return EditResult{}, err
+	}
+	_, err = pipeline.ClickSounds(pr)
+	return s.saved(dir, plan.Ref{}, err)
+}
+
 // SetMusic makes a song the background music, quiet enough for a voice.
 // "" is no music.
 func (s *Service) SetMusic(dir, what string) (EditResult, error) {

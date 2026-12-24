@@ -8,6 +8,7 @@ The renderer animates every built-in type for you. These are its defaults, which
 |---|---|---|
 | Push-in on stills and footage | `zoom: "push"` (default) | 100→108 % over the shot, linear |
 | Punch-in on a word | `zoom: "punch", "zoomAt": 1.2` | 100→118 % in 0.18 s, `power3.out` |
+| Go to the clicks of a recording | automatic, or `camera` points | 100→180 % in 1.5 s, there just after the click; 1.2 s across to the next one; out in 1 s before a long wait |
 | Element pop (stickers, cards, name tags) | automatic | from 0.6 scale, `back.out(2.2)`, 0.22 s, ±4° tilt |
 | Slide-in (cutouts, cards, name tags) | `enter` | 0.25 s, `power3.out`, from just off-frame |
 | Glitch cut | `transition: "glitch"` | 3 frames: RGB split 10–26 px, 6–9 horizontal bands shifted up to ±12 % |

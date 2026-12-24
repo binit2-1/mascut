@@ -216,7 +216,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
       list.forEach((sh, i) => {
         const start = b.start + sh.at;
         const end = i + 1 < list.length ? b.start + list[i + 1].at : b.end;
-        const ctx: Ctx = { doc: d, L, url, dur: end - start, seed: seed++ };
+        const ctx: Ctx = { doc: d, L, url, dur: end - start, start, seed: seed++ };
         const v = sh.visual;
         const avatars = (v.cards ?? []).map((c) => c.avatar);
         const light = isLight(d, backgroundOf(d, v));
@@ -262,6 +262,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
             if (main) main.unmuted = v.muted === false;
             const clip = view.clips.find((c) => c.canvas.classList.contains("fg"));
             if (clip) clip.unmuted = v.muted === false;
+            if (scene.tick) view.tick = (t) => scene.tick?.(view.el, t);
             return view;
           },
         });

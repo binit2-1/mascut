@@ -14,10 +14,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/wrenlyte/mascut/internal/media"
+	"github.com/wrenlyte/mascut/internal/plan"
 	"github.com/wrenlyte/mascut/internal/proc"
 )
 
@@ -278,6 +281,7 @@ func (p Program) Film(ctx context.Context, dir string) (*Film, error) {
 		f.Stills = append(f.Stills, file)
 		return grab(ctx, []string{"-f", "x11grab", "-draw_mouse", "0", "-video_size", fmt.Sprintf("%dx%d", p.Width, p.Height), "-i", display}, 0, file)
 	}
+	var began time.Time // of the clip; zero while a picture is taken
 	act := func() error {
 		for _, s := range p.Steps {
 			if s.Do == "shot" {
@@ -286,8 +290,18 @@ func (p Program) Film(ctx context.Context, dir string) (*Film, error) {
 				}
 				continue
 			}
+			from := time.Since(began).Seconds()
 			if err := s.native(ctx, env); err != nil {
 				return err
+			}
+			if m := spot.FindStringSubmatch(s.Target); m != nil && !began.IsZero() {
+				x, _ := strconv.Atoi(m[1])
+				y, _ := strconv.Atoi(m[2])
+				at := plan.Spot{At: cents(from + moved.Seconds()), X: cents(min(100, float64(x)/float64(p.Width)*100)), Y: cents(min(100, float64(y)/float64(p.Height)*100)), Click: s.Do != "point"}
+				if s.Do == "type" {
+					at.Until = cents(time.Since(began).Seconds())
+				}
+				f.Spots = append(f.Spots, at)
 			}
 		}
 		return nil
@@ -306,13 +320,17 @@ func (p Program) Film(ctx context.Context, dir string) (*Film, error) {
 	filming, enough := context.WithCancel(ctx)
 	defer enough()
 	done := make(chan error, 1)
+	began = time.Now()
 	go func() {
 		done <- grab(filming, []string{"-f", "x11grab", "-framerate", fmt.Sprint(fps), "-video_size", fmt.Sprintf("%dx%d", p.Width, p.Height), "-i", display}, p.length(), f.Clip)
 	}()
 	if err := act(); err != nil {
 		return nil, err
 	}
-	return f, <-done
+	if err := <-done; err != nil {
+		return nil, err
+	}
+	return f, media.Remember(f.Clip, f.Spots)
 }
 
 // length is the asked one, or what the steps take.
@@ -378,12 +396,15 @@ func tool(ctx context.Context, env []string, args ...string) (string, error) {
 
 var spot = regexp.MustCompile(`^(\d+)\s*[,x ]\s*(\d+)$`)
 
+// moved is the pause after the pointer has moved, before it clicks.
+const moved = 400 * time.Millisecond
+
 func (s Step) native(ctx context.Context, env []string) error {
 	run := func(args ...string) error {
 		if _, err := tool(ctx, env, args...); err != nil {
 			return fmt.Errorf("%s: %w", s.Do, err)
 		}
-		time.Sleep(400 * time.Millisecond)
+		time.Sleep(moved)
 		return nil
 	}
 	switch s.Do {
