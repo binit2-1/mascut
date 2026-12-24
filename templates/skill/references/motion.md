@@ -20,6 +20,8 @@ The renderer animates every built-in type for you. These are its defaults, which
 | Diagram build | each item's `at` | fade and scale from 0.85 in 0.25 s; arrows draw in 0.3 s |
 | Highlighter | `cards[].mark` | yellow sweep left to right, 0.4 s per phrase |
 
+How to place a camera, how close and how fast: `recordings.md`.
+
 **Guidelines:**
 - **Pacing effects:** use one effect transition in about 5 cuts. More than that feels cheap.
 - **Easing:** motion is snappy, never floaty. Use `out` eases for entrances; use `in` only for exits, which are rare because things are mostly cut away, not animated out.

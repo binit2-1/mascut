@@ -1,4 +1,4 @@
-# Packages for Ubuntu and Arch. Built by build.sh.
+# Packages for Ubuntu, Fedora and Arch. Built by build.sh.
 name: mascut
 arch: amd64
 version: ${VERSION}
@@ -25,6 +25,11 @@ overrides:
     recommends: [git, fontconfig]
     # To film a program or the screen for a video.
     suggests: [xvfb, xdotool, gstreamer1.0-tools, gstreamer1.0-pipewire]
+  rpm:
+    # ffmpeg is the one from RPM Fusion: Fedora's own ffmpeg-free has no x264, which every export needs.
+    depends: [gtk3, webkit2gtk4.1, libgomp, ffmpeg, fontconfig, gstreamer1-plugins-good]
+    recommends: [git]
+    suggests: [xorg-x11-server-Xvfb, xdotool, gstreamer1, pipewire-gstreamer]
   archlinux:
     depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig, gst-plugins-good]
     suggests: [xorg-server-xvfb, xdotool, gst-plugin-pipewire]

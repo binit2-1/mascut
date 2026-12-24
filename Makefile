@@ -40,7 +40,7 @@ gui:
 gui-dev:
 	cd gui && wails dev -tags webkit2_41
 
-# What people install: a Windows installer, a .deb and an Arch package in
+# What people install: a Windows installer, a .deb, an .rpm and an Arch package in
 # dist/ (needs podman; see scripts/dist/build.sh).
 dist: check-version
 	scripts/dist/build.sh

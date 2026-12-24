@@ -112,6 +112,7 @@ figure.json        optional: { "name": "…", "poses": { "palm": { "move": [7,2]
 ```
 
 Read `collage.md` before planning shots and `memes.md` before choosing any meme or GIF.
+A website, app, article, terminal or a person's own voice in the video? Read `recordings.md` first: when to zoom, how a click lands on its word, when to clean a voice.
 `mascut capture web|project|app|screen` films a website, the person's own project, a program or their screen, with clicks and typing; `mascut media` keeps their own pictures and clips (both in `assets.md`).
 `mascut assets meme "<name>"` shows GIFs and transparent stickers on one lettered sheet; `mascut assets cutout <id>` removes a background, also from moving clips.
 A project with its own talking character (an asset of kind `character`)? Read `character.md` too.
@@ -162,6 +163,7 @@ A project with its own talking character (an asset of kind `character`)? Read `c
 - `references/assets.md`: where to get footage, logos, memes, photos, screenshots, cutouts and chroma key.
 - `references/plan-schema.md`: every field of plan.json.
 - `references/editing.md`: `mascut timeline`, `mascut edit` and `mascut frame`: see, change and look at the video.
+- `references/recordings.md`: **when and how** for screen recordings: filming, clicks on the word, zooms, click sounds, marked articles, cleaning a voice, the last check.
 - `references/motion.md`: zooms, transitions, pops, and custom GSAP scenes.
 - `references/examples.md`: finished sentences from good videos, as JSON. Read it before writing shots yourself.
 - `references/audio.md`: voice, music that any video may use, sound effects, loudness.

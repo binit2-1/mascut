@@ -28,7 +28,7 @@ Versions are MAJOR.MINOR.PATCH, for example 0.3.0.
 1. Look at the commits since the last tag (`git log $(git describe --tags --abbrev=0)..`). Choose the number and write down why.
 2. Change it in `gui/wails.json` (and `gui/frontend/package.json`). `make check-version` stops if that version was published already.
    All tests and editor checks pass.
-3. `make dist`. Install the packages on a fresh Ubuntu and a fresh Arch, make a video there, and try the Windows installer in Wine.
+3. `make dist`. Install the packages on a fresh Ubuntu, Fedora and Arch, make a video there, and try the Windows installer in Wine.
 4. Write short notes: new, fixed, breaking, known problems.
 5. **Ask the owner once**, then commit, tag (`v0.3.0`), push, upload the installers with their checksums, and compare the uploads with the
    files here.

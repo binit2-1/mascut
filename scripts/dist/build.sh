@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds what people install: a Windows installer, a .deb and an Arch package.
+# Builds what people install: a Windows installer, and packages for Ubuntu (.deb), Fedora (.rpm) and Arch.
 #   scripts/dist/build.sh [version]     -> dist/
 # Needs podman, Go, pnpm, wails, curl, unzip, ImageMagick. About 2 GB on disk.
 set -eu
@@ -41,7 +41,7 @@ cp "$OUT"/whisper-bin-ubuntu-x64/libggml-cpu-*.so "$OUT/linux/whisper/"
 for s in 48 128 256 512; do magick gui/build/appicon.png -resize ${s}x$s "$OUT/linux/icon-$s.png"; done
 cp scripts/dist/THIRD-PARTY.txt "$OUT/linux/"
 tar xzf "$CACHE/nfpm.tar.gz" -C "$OUT" nfpm
-for p in deb archlinux; do "$OUT/nfpm" package -f scripts/dist/nfpm.yaml -p $p -t dist/ >/dev/null; done
+for p in deb rpm archlinux; do "$OUT/nfpm" package -f scripts/dist/nfpm.yaml -p $p -t dist/ >/dev/null; done
 
 echo "== Windows"
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$OUT/windows/mascut.exe" ./cmd/mascut
@@ -60,4 +60,4 @@ trap 'cp "$OUT/tools.nsh" gui/build/windows/installer/wails_tools.nsh; rm -rf gu
 box -w /src/gui/build/windows/installer mascut-dist makensis -V2 -DARG_WAILS_AMD64_BINARY=../../bin/mascut-gui.exe -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user project.nsi
 mv gui/build/bin/mascut-gui-amd64-installer.exe "dist/Mascut-$VERSION-windows-setup.exe"
 
-(cd dist && sha256sum -- *.exe *.deb *.zst >SHA256SUMS && ls -lh)
+(cd dist && sha256sum -- *.exe *.deb *.rpm *.zst >SHA256SUMS && ls -lh)

@@ -5,16 +5,25 @@
   </picture>
 </h1>
 
+<p>
+  <a href="https://github.com/binit2-1/mascut/releases/latest/download/mascut-launch.mp4">
+    <img src="docs/video/preview.webp" alt="In the Mascut editor: a click on the narrator's face, the mood changes from happy to angry, and undo takes it back" width="800">
+  </a>
+  <br>
+  <b><a href="https://github.com/binit2-1/mascut/releases/latest/download/mascut-launch.mp4">▶ Watch the video (1:48, with sound)</a></b>: Mascut explained in a video it edited itself.
+</p>
+
 A terminal-first toolkit that lets a coding agent (Claude Code, Codex, Antigravity, OpenCode or another) make Fireship-style explainer videos:
 voiceover-first beats, word-timed captions, keyword/emoji/code/media scenes, licensed media with provenance, and
 a skill pack that learns from your corrections. Mascut Studio previews and renders the same animated scenes. Export uses Chrome and FFmpeg. Transcription uses local whisper.cpp. [HyperFrames](https://github.com/heygen-com/hyperframes) (pinned 0.10.57) is also available as a legacy renderer.
 
 ## Install
 
-**[Step by step for Windows, Ubuntu and Arch](INSTALL.md)**, including how to connect your AI. In short:
+**[Step by step for Windows, Ubuntu, Fedora and Arch](INSTALL.md)**, including how to connect your AI. In short:
 
 - **Windows 10/11:** open `Mascut-<version>-windows-setup.exe`. It is not signed yet: **More info**, **Run anyway**.
 - **Ubuntu 22.04+:** `sudo apt install ./mascut_<version>_amd64.deb`, and Google Chrome.
+- **Fedora:** turn on [RPM Fusion](https://rpmfusion.org), then `sudo dnf install --allowerasing ./mascut-<version>-1.x86_64.rpm`, and Chromium or Google Chrome.
 - **Arch:** `sudo pacman -U mascut-<version>-1-x86_64.pkg.tar.zst`, and Chromium or Google Chrome.
 
 ### Build it yourself
@@ -24,7 +33,7 @@ You need Go 1.26+, Node.js 22.19+, pnpm and ffmpeg; for the app also [Wails](htt
 ```bash
 make build            # → bin/mascut   (make install also copies it to ~/.local/bin, with the skill)
 make gui              # → gui/build/bin/mascut-gui
-make dist             # → dist/: all three files above (needs podman; the version is in gui/wails.json)
+make dist             # → dist/: all four files above (needs podman; the version is in gui/wails.json)
 ```
 
 Without the packages, the first transcription builds whisper.cpp through HyperFrames (needs Node.js and a C++ compiler).

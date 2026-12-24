@@ -1,11 +1,12 @@
 # Installing Mascut
 
-Get the file for your system from the [releases page](https://github.com/binit2-1/mascut/releases), or build all three with `make dist`.
+Get the file for your system from the [releases page](https://github.com/binit2-1/mascut/releases), or build all four with `make dist`.
 
 | System | File |
 |---|---|
 | [Windows 10 or 11](#windows) | `Mascut-<version>-windows-setup.exe` |
 | [Ubuntu 22.04 or newer](#ubuntu) | `mascut_<version>_amd64.deb` |
+| [Fedora](#fedora) | `mascut-<version>-1.x86_64.rpm` |
 | [Arch](#arch) | `mascut-<version>-1-x86_64.pkg.tar.zst` |
 
 All are for 64-bit Intel and AMD computers. In the commands below, replace `<version>` with the one in your file's name.
@@ -39,6 +40,24 @@ To use the command, open a **new** terminal and type `mascut version`.
 
 **Remove it:** `sudo apt remove mascut`
 
+## Fedora
+
+1. Turn on [RPM Fusion](https://rpmfusion.org), once. Mascut exports with its FFmpeg; Fedora's own `ffmpeg-free` cannot write the videos.
+   ```bash
+   sudo dnf install "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+   ```
+2. Install the file, from the folder it is in. `--allowerasing` lets it replace `ffmpeg-free`:
+   ```bash
+   sudo dnf install --allowerasing ./mascut-<version>-1.x86_64.rpm
+   ```
+3. Install a browser to export the videos, unless you have Chrome or Chromium:
+   ```bash
+   sudo dnf install chromium
+   ```
+4. Open **Mascut** from the app menu, or type `mascut-gui`.
+
+**Remove it:** `sudo dnf remove mascut`
+
 ## Arch
 
 1. Install the file:
@@ -61,7 +80,7 @@ You need one of them for everything the AI writes: scripts, shot plans, changes 
 
 1. Install one:
 
-   | | Windows (PowerShell) | Ubuntu, Arch | Sign in |
+   | | Windows (PowerShell) | Ubuntu, Fedora, Arch | Sign in |
    |---|---|---|---|
    | Claude Code | `irm https://claude.ai/install.ps1 \| iex` | `curl -fsSL https://claude.ai/install.sh \| bash` | `claude auth login` |
    | Codex (needs [Node.js](https://nodejs.org)) | `npm install -g @openai/codex` | `npm install -g @openai/codex` | `codex login` |
@@ -106,9 +125,11 @@ If you install another agent later, run it again. After that, the app keeps the 
 - **Clips from YouTube** need yt-dlp, and it has to be recent:
   - Windows: `winget install yt-dlp.yt-dlp`
   - Ubuntu: `sudo apt install pipx && pipx install yt-dlp` (the one from `apt` is too old)
+  - Fedora: `sudo dnf install yt-dlp`
   - Arch: `sudo pacman -S yt-dlp`
 - **Filming a program or your screen** (Linux, optional). Websites and your own web projects need nothing extra:
   - Ubuntu: `sudo apt install xvfb xdotool gstreamer1.0-tools gstreamer1.0-pipewire`
+  - Fedora: `sudo dnf install xorg-x11-server-Xvfb xdotool pipewire-gstreamer`
   - Arch: `sudo pacman -S xorg-server-xvfb xdotool gst-plugin-pipewire`
 - **The free local voice** is the only part that needs Node.js and [uv](https://docs.astral.sh/uv/). Mascut shows the command to set it up.
 - **Update:** install the newer file over the old one. Your videos, characters and settings stay.
