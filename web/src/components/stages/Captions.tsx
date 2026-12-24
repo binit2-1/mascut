@@ -9,7 +9,7 @@ const LINES = [
   ["right", "on", "time."],
 ];
 const WORDS = LINES.flat();
-const WIDE = [84, 72, 80, 74, 52, 84]; // how long each word is said, as a width
+const WIDE = [84, 72, 80, 74, 52, 84]; // how long each word is said: its time and its width
 
 type S = { word: number };
 
@@ -36,37 +36,36 @@ export default function Captions() {
         theme="dark"
         className="mc"
       >
-        {(s) => {
-          const before = WIDE.slice(0, s.word).reduce((sum, w) => sum + w + 4, 0);
-          return (
-            <>
-              <div className="cap-frame">
-                <img src="/milo/explaining.webp" alt="" width={270} height={341} loading="lazy" />
-                {LINES.map((line, l) => (
-                  <div key={line[0]} className="cap-line" data-on={Math.floor(s.word / 3) === l || undefined}>
-                    {line.map((w, i) => (
-                      <span key={w} data-on={s.word === l * 3 + i || undefined}>
-                        {w}
-                      </span>
-                    ))}
-                  </div>
-                ))}
-              </div>
-              <div className="cap-track" style={{ translate: `${-Math.max(0, before - 90)}px 0` }}>
-                {WORDS.map((w, i) => (
+        {(s) => (
+          <>
+            <div className="cap-frame" data-crop>
+              <img src="/milo/explaining.webp" alt="" width={270} height={341} loading="lazy" />
+              {LINES.map((line, l) => (
+                <div key={line[0]} className="cap-line" data-on={Math.floor(s.word / 3) === l || undefined}>
+                  {line.map((w, i) => (
+                    <span key={w} data-on={s.word === l * 3 + i || undefined}>
+                      {w}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+            {LINES.map((line, l) => (
+              <div key={line[0]} className="cap-track" data-on={Math.floor(s.word / 3) === l || undefined}>
+                {line.map((w, i) => (
                   <span
                     key={w}
                     className="cap-word"
-                    style={{ width: WIDE[i] }}
-                    data-on={s.word === i || undefined}
+                    style={{ flex: `${WIDE[l * 3 + i]} 1 0` }}
+                    data-on={s.word === l * 3 + i || undefined}
                   >
                     {w}
                   </span>
                 ))}
               </div>
-            </>
-          );
-        }}
+            ))}
+          </>
+        )}
       </Stage>
     </div>
   );

@@ -5,14 +5,16 @@ import "./look.css";
 // Publish kit: three titles to choose from; the pointer takes the second.
 const TITLES = ["Rust, explained by a tired crab", "The borrow checker is your friend", "Rust in 20 seconds"];
 
+const COPY = { at: "copy", x: 0.86, y: 0.84 };
+
 type S = { on: number; copied: boolean };
 
 async function script(a: Act<S>) {
   await a.wait(800);
-  await a.move("copy");
+  await a.move(COPY);
   a.put({ on: 1 });
   await a.wait(250);
-  await a.click("copy");
+  await a.click(COPY);
   a.put({ copied: true });
   await a.wait(2600);
   a.put({ copied: false });

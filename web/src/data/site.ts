@@ -8,7 +8,7 @@ const file = (name: string) => `${REPO}/releases/download/v${VERSION}/${name}`;
 
 export const TITLE = "Mascut: free AI explainer video maker for Windows and Linux";
 export const DESCRIPTION =
-  "Mascut is a free desktop app that turns an idea, a script or your voice into a fast, funny explainer video. Edit it on a timeline, or ask your AI. Windows and Linux.";
+  "Mascut is a free desktop app that turns an idea, a script or your voice into a fast, funny explainer video. Edit on a timeline or ask your AI. Windows and Linux.";
 
 export type System = {
   id: "windows" | "ubuntu" | "fedora" | "arch";

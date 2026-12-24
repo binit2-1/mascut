@@ -6,21 +6,26 @@ import "./look.css";
 // goes to the click by itself.
 type S = { focus: Rect | null; sold: number };
 
+const BUY = { at: "buy", x: 0.86, y: 0.8 };
+let sold = 0; // goes on from loop to loop: a counter never runs backwards
+
 async function script(a: Act<S>) {
   await a.wait(700);
-  await a.move("buy");
+  await a.move(BUY);
   const at = a.rect("row", { layout: true });
   await a.wait(150);
   a.put({ focus: at });
   await a.wait(1150);
-  await a.click("buy");
-  a.put({ sold: 1 });
+  await a.click(BUY);
+  a.put({ sold: ++sold });
   await a.wait(700);
-  await a.click("buy");
-  a.put({ sold: 2 });
+  await a.click(BUY);
+  a.put({ sold: ++sold });
   await a.wait(1600);
   a.put({ focus: null });
-  await a.wait(1500);
+  await a.wait(900);
+  await a.move({ x: 330, y: 232 });
+  await a.wait(500);
 }
 
 export default function Recording() {
@@ -35,12 +40,12 @@ export default function Recording() {
         script={script}
         play="loop"
         theme="dark"
-        cursor={{ at: { x: width * 0.62, y: 232 }, style: "large", ripple: true }}
+        cursor={{ at: { x: 330, y: 232 }, style: "large", ripple: true }}
         className="mc"
       >
         {(s) => (
           <>
-            <Camera focus={s.focus} max={1.7} pad={56}>
+            <Camera focus={s.focus} max={1.7} pad={56} feather={0}>
               <Window
                 url="localhost:3000"
                 style={{

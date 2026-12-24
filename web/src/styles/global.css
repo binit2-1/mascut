@@ -76,7 +76,7 @@
 }
 
 /* The glossy surface of the icon tiles and the main button: lighter at the
-   top, a thin ring that is lit from above, a soft shadow below. */
+   top, and a thin ring that is lit from above. No shadow below it. */
 @utility glossy {
   --tone: #2f7df6;
   color: white;
@@ -89,9 +89,7 @@
   box-shadow:
     inset 0 0 0 1.5px color-mix(in oklab, var(--tone) 82%, white),
     inset 0 2px 1px rgb(255 255 255 / 0.28),
-    inset 0 -6px 10px color-mix(in oklab, var(--tone) 70%, black),
-    0 1px 2px rgb(0 0 0 / 0.5),
-    0 8px 18px -6px color-mix(in oklab, var(--tone) 45%, transparent);
+    inset 0 -6px 10px color-mix(in oklab, var(--tone) 70%, black);
 }
 
 @utility pill {

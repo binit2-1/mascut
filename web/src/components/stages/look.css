@@ -3,10 +3,18 @@
   --ss-accent: #2f7df6;
   --ss-font: "Digits", "Geist", system-ui, sans-serif;
   --ss-mono: "Geist Mono", ui-monospace, monospace;
+  --ss-shadow-window: 0 0 0 1px rgb(255 255 255 / 0.1);
+  --ss-shadow-hero: 0 0 0 1px rgb(255 255 255 / 0.1);
   --ss-canvas: #19191c;
   --ss-well: #19191c;
   overflow: hidden;
   background: transparent;
+}
+
+/* No shadows on this site, the pointer included. */
+.mc .ss-cursor,
+.mc .ss-cursor * {
+  filter: none;
 }
 
 /* Captions: a video frame, and the words on their times below it. */
@@ -39,14 +47,14 @@
   font: 600 30px / 1 var(--ss-font);
   letter-spacing: -0.02em;
   color: #fff;
-  text-shadow:
-    0 0 3px #000,
-    0 2px 8px rgb(0 0 0 / 0.8);
+  -webkit-text-stroke: 4px #000;
+  paint-order: stroke fill;
 }
 .cap-line[data-on] {
   opacity: 1;
 }
 .cap-line span {
+  will-change: transform;
   transition:
     color 0.12s,
     scale 0.22s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -57,13 +65,17 @@
 }
 .cap-track {
   position: absolute;
-  top: 350px;
-  left: 24px;
+  inset: 350px 24px auto;
   display: flex;
   gap: 4px;
-  transition: translate 0.32s cubic-bezier(0.45, 0, 0.1, 1);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.cap-track[data-on] {
+  opacity: 1;
 }
 .cap-word {
+  will-change: transform;
   height: 34px;
   display: grid;
   place-items: center;
@@ -94,7 +106,7 @@
 .rec-lines {
   display: grid;
   gap: 9px;
-  margin: 14px 0 22px;
+  margin: 20px 0 22px;
 }
 .rec-lines i {
   height: 8px;
@@ -102,11 +114,12 @@
   background: rgb(42 32 21 / 0.13);
 }
 .rec-row {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 14px;
 }
 .rec-buy {
+  will-change: transform;
   padding: 11px 18px;
   border-radius: 10px;
   background: #2a2015;
@@ -122,6 +135,7 @@
   color: #6d5b44;
 }
 .rec-badge {
+  will-change: transform;
   position: absolute;
   z-index: 3;
   top: 14px;
@@ -134,7 +148,6 @@
   background: #fff;
   color: #17171a;
   font: 500 13px / 1 var(--ss-mono);
-  box-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.5);
 }
 .rec-badge i {
   width: 9px;
@@ -173,6 +186,7 @@
 .pub-copy {
   flex: none;
   min-width: 78px;
+  will-change: transform;
   padding: 11px 12px;
   border-radius: 9px;
   background: rgb(255 255 255 / 0.09);
