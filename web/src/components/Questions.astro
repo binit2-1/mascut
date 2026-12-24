@@ -1,0 +1,13 @@
+---
+import { FAQ } from "../data/faq";
+import { REPO } from "../data/site";
+import { MotionAccordion } from "./unlumen/motion-faqs-accordion";
+---
+
+<section id="questions" class="mx-auto max-w-[820px] px-5 py-14">
+  <h2 class="text-center text-[clamp(1.9rem,3.6vw,2.75rem)] leading-tight">Common questions</h2>
+  <MotionAccordion client:visible items={FAQ} className="mt-8" />
+  <p class="mt-6 text-center text-soft">
+    Something else? <a class="text-ink underline underline-offset-4" href={`${REPO}/issues`}>Ask on GitHub</a>
+  </p>
+</section>

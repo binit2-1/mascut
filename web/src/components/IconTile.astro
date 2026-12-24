@@ -1,0 +1,16 @@
+---
+interface Props {
+  tone: string;
+  size?: number;
+  class?: string;
+}
+const { tone, size = 44, class: extra } = Astro.props;
+---
+
+<span
+  class:list={["glossy inline-grid shrink-0 place-items-center", extra]}
+  style={`--tone:${tone};width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.24)}px`}
+  aria-hidden="true"
+>
+  <slot />
+</span>

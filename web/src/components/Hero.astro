@@ -1,0 +1,150 @@
+---
+import { DownloadSimpleIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react/dist/ssr";
+import { SYSTEMS } from "../data/site";
+import transcript from "../data/transcript.json";
+import HeroWord from "./HeroWord";
+
+const windows = SYSTEMS.find((s) => s.id === "windows")?.url;
+---
+
+<section class="mx-auto max-w-[1240px] px-5 pt-14 pb-10 text-center sm:pt-20">
+  <h1 class="text-[clamp(2.35rem,6.2vw,4.4rem)] leading-[1.06]">
+    <span class="sr-only">Fast, funny explainer videos from an idea, a script or your voice</span>
+    <span aria-hidden="true"
+      >Fast, funny explainer videos<br />from <span class="text-[#8fbcff]"><HeroWord client:load /></span></span
+    >
+  </h1>
+  <p class="mx-auto mt-5 max-w-[56ch] text-[17px] leading-7 text-soft">
+    Mascut is a free desktop app that writes the script, reads it aloud, finds the pictures and cuts every shot to
+    the words. Then you change anything, by hand or by asking your AI.
+  </p>
+  <div class="mt-8 flex flex-col items-center gap-3">
+    <a href="#install" class="glossy pill text-[17px]" data-download data-windows={windows}>
+      <DownloadSimpleIcon size={20} weight="bold" aria-hidden="true" /> <span data-label>Download Mascut</span>
+    </a>
+    <p class="text-sm text-soft" data-note>Free for Windows 10 and 11, Ubuntu, Fedora and Arch</p>
+  </div>
+
+  <div class="relative mx-auto mt-12 max-w-[1120px]">
+    <div
+      class="relative aspect-video overflow-hidden rounded-card bg-black shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_40px_90px_-30px_rgb(47_125_246/0.35)]"
+      data-hero
+    >
+      <img
+        src="/video/hero.webp"
+        srcset="/video/hero-720.webp 720w, /video/hero.webp 1440w"
+        sizes="(min-width: 1160px) 1120px, calc(100vw - 40px)"
+        width="1440"
+        height="810"
+        alt="Mascut’s editor: the AI chat, the video with its narrator, and the timeline"
+        class="absolute inset-0 size-full object-cover"
+        fetchpriority="high"
+      />
+      <video
+        class="absolute inset-0 size-full object-cover"
+        data-clip
+        data-hero-loop
+        data-src="/video/hero.mp4"
+        muted
+        loop
+        playsinline
+        preload="none"
+        aria-hidden="true"></video>
+      <button
+        type="button"
+        class="absolute top-3 right-3 grid size-11 cursor-pointer place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80 sm:top-auto sm:right-5 sm:bottom-5"
+        data-hold
+        aria-pressed="false"
+        aria-label="Pause the preview"
+        hidden
+      >
+        <PauseIcon size={18} weight="fill" aria-hidden="true" />
+      </button>
+      <a
+        href="/video/mascut.mp4"
+        class="pill absolute bottom-3 left-1/2 -translate-x-1/2 bg-white text-[15px] whitespace-nowrap text-[#17171a] shadow-xl active:-translate-x-1/2 sm:bottom-5"
+        data-play
+      >
+        <PlayIcon size={16} weight="fill" aria-hidden="true" /> Play with sound
+        <span class="text-[#5c5c66]">1:48</span>
+      </a>
+    </div>
+    <details class="mx-auto mt-4 max-w-[70ch] text-sm text-soft">
+      <summary class="inline-block cursor-pointer rounded-md px-2 py-2 hover:text-ink">Read what the video says</summary>
+      <p class="mt-3 text-left leading-6">{transcript.join(" ")}</p>
+    </details>
+  </div>
+</section>
+
+<script>
+  // The button names the visitor's system. Without this script it leads to the install steps.
+  const button = document.querySelector<HTMLAnchorElement>("[data-download]");
+  const label = button?.querySelector("[data-label]");
+  const note = document.querySelector("[data-note]");
+  const ua = navigator.userAgent;
+  const phone = /Android|iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  if (button && label && note && !phone) {
+    if (/Windows/.test(ua)) {
+      label.textContent = "Download for Windows";
+      button.href = button.dataset.windows ?? "#install";
+      note.innerHTML = 'Free for Windows 10 and 11. <a class="underline underline-offset-4 hover:text-ink" href="#install">On Linux?</a>';
+    } else if (/Mac/.test(ua)) {
+      note.textContent = "There is no Mac version yet. Mascut runs on Windows 10 and 11, Ubuntu, Fedora and Arch.";
+    } else if (/Linux/.test(ua)) {
+      label.textContent = "Download for Linux";
+      const open = document.querySelector<HTMLInputElement>(/Fedora/.test(ua) ? "#tab-fedora" : "#tab-ubuntu");
+      if (open) open.checked = true;
+    }
+  }
+
+  // Silent recordings play only while they are on the screen.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let held = false;
+  const near = new IntersectionObserver(
+    (seen) => {
+      for (const { target, isIntersecting } of seen) {
+        const v = target as HTMLVideoElement;
+        if (!isIntersecting || calm.matches || (held && "heroLoop" in v.dataset)) {
+          v.pause();
+          continue;
+        }
+        if (!v.src && v.dataset.src) v.src = v.dataset.src;
+        v.play().catch(() => {}); // a browser that saves power may refuse; the still stays
+      }
+    },
+    { threshold: 0.25 },
+  );
+  // The first screen loads in peace; videos start after it.
+  addEventListener("load", () => {
+    for (const v of document.querySelectorAll("video[data-clip]")) near.observe(v);
+  });
+
+  const box = document.querySelector<HTMLElement>("[data-hero]");
+  const loop = box?.querySelector<HTMLVideoElement>("[data-hero-loop]");
+  const hold = box?.querySelector<HTMLButtonElement>("[data-hold]");
+  if (hold && loop && !calm.matches) {
+    hold.hidden = false;
+    hold.addEventListener("click", () => {
+      held = !held;
+      hold.setAttribute("aria-pressed", String(held));
+      if (held) loop.pause();
+      else loop.play().catch(() => {});
+    });
+  }
+  box?.querySelector("[data-play]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    const full = document.createElement("video");
+    full.className = "absolute inset-0 size-full bg-black";
+    full.src = "/video/mascut.mp4";
+    full.controls = true;
+    full.playsInline = true;
+    full.setAttribute("aria-label", "Mascut in 108 seconds");
+    const words = document.createElement("track");
+    Object.assign(words, { kind: "captions", src: "/video/mascut.en.vtt", srclang: "en", label: "English" });
+    full.append(words);
+    if (loop) near.unobserve(loop);
+    box.replaceChildren(full);
+    full.play().catch(() => {});
+    full.focus();
+  });
+</script>

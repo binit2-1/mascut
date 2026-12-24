@@ -1,0 +1,46 @@
+---
+import { ChatCircleDotsIcon, PencilSimpleLineIcon } from "@phosphor-icons/react/dist/ssr";
+import Clip from "./Clip.astro";
+import IconTile from "./IconTile.astro";
+---
+
+<section class="mx-auto grid max-w-[1240px] gap-4 px-5 py-14 md:grid-cols-2" aria-label="How Mascut works">
+  <article
+    class="flex flex-col gap-8 overflow-hidden rounded-card bg-[linear-gradient(165deg,#3b7ff0,#1d4fb8_70%)] p-6 pb-0 sm:p-9 sm:pb-0"
+  >
+    <div>
+      <h2 class="text-[clamp(1.6rem,2.6vw,2.05rem)] leading-tight">
+        Mascut <IconTile tone="#ff7a1a" size={36} class="mx-1.5 align-middle"><PencilSimpleLineIcon size={20} weight="fill" /></IconTile> makes the draft
+      </h2>
+      <p class="mt-3 max-w-[46ch] leading-7 text-white/90">
+        Type one idea, paste a script or drop a recording. You approve the script and the plan of shots before anything is
+        downloaded.
+      </p>
+    </div>
+    <Clip
+      name="create"
+      width={960}
+      height={540}
+      label="The Create a video window. Someone types: Why do programmers hate time zones? 30 seconds, funny."
+      class="mt-auto w-full rounded-t-2xl shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_24px_50px_-14px_rgb(0_0_0/0.6)]"
+    />
+  </article>
+  <article class="flex flex-col gap-8 overflow-hidden rounded-card bg-card p-6 pb-0 sm:p-9 sm:pb-0">
+    <div>
+      <h2 class="text-[clamp(1.6rem,2.6vw,2.05rem)] leading-tight">
+        You <IconTile tone="#12a56c" size={36} class="mx-1.5 align-middle"><ChatCircleDotsIcon size={20} weight="fill" /></IconTile> just ask for changes
+      </h2>
+      <p class="mt-3 max-w-[46ch] leading-7 text-soft">
+        Say “make the title yellow, and add a cat”. Your AI lists what it would change, and nothing happens until you apply
+        it. One undo takes it back.
+      </p>
+    </div>
+    <Clip
+      name="chat"
+      width={960}
+      height={540}
+      label="The AI chat in Mascut. Someone types: make the title yellow, and add a cat. Then they apply two changes, and both appear in the video."
+      class="mt-auto w-full rounded-t-2xl shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_24px_50px_-14px_rgb(0_0_0/0.6)]"
+    />
+  </article>
+</section>

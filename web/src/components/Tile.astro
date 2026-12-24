@@ -1,0 +1,21 @@
+---
+import IconTile from "./IconTile.astro";
+
+interface Props {
+  title: string;
+  tone: string;
+  class?: string;
+}
+const { title, tone, class: extra } = Astro.props;
+---
+
+<article class:list={["relative flex min-w-0 flex-col gap-6 overflow-hidden rounded-card bg-card pt-6", extra]}>
+  <div class="flex items-start gap-3.5 px-6">
+    <IconTile tone={tone}><slot name="icon" /></IconTile>
+    <div>
+      <h3 class="text-[17px] leading-6 font-medium">{title}</h3>
+      <p class="mt-1 text-[15px] leading-6 text-soft"><slot name="text" /></p>
+    </div>
+  </div>
+  <slot />
+</article>
