@@ -136,5 +136,5 @@ brings the grid back there. On a light background the words on it turn dark by t
 
 `fonts.library` maps a stable key to a `{family, file}` entry. `visual.typeface`, `overlay.typeface`
 and `captions.typeface` select one of these keys or a bundled face such as `geist`, `geist-mono`,
-`condensed`, `comic`, `comic2`, or `pixel`. The existing kinetic `font` field still controls its
+`condensed`, `comic`, `comic2`, `chunky`, or `pixel`. The existing kinetic `font` field still controls its
 default lettering preset when no explicit typeface is set.

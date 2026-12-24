@@ -139,6 +139,9 @@ brings the grid back there. On a light background the words on it turn dark by t
 
 - `captions.words` is an optional array of `{text, start, end}` entries in video seconds. It overrides
   automatic caption words in preview and export. Omit it to use aligned narration captions.
+- `captions.style`: `pop` (white, thick dark edge), `boxed` (on a box) or `chunky` (one cream word at a time in rounded capitals, the look of
+  fast tech Shorts). `chunky` brings its own face; use `"typeface":"chunky"`, color `#f6f1d9` on labels so that they match, and
+  `fill` `#ee1c3a` with color `#0e0c0d` for one title box. Dark plain background: `#0e0c0d`.
 - `sounds` of a beat are sound effects: `at` in seconds from the start of the beat, an audio `asset`, `gain` 0 to 1 (0.35 when left
   out), `dur` to cut it short, `hush` for how long the music stops from there (also without an asset). Add them with
   `mascut sound add`, which copies the file into the project and finds the time of a word.
@@ -149,5 +152,5 @@ brings the grid back there. On a light background the words on it turn dark by t
 
 `fonts.library` maps a stable key to a `{family, file}` entry. `visual.typeface`, `overlay.typeface`
 and `captions.typeface` select one of these keys or a bundled face such as `geist`, `geist-mono`,
-`condensed`, `comic`, `comic2`, or `pixel`. The existing kinetic `font` field still controls its
+`condensed`, `comic`, `comic2`, `chunky`, or `pixel`. The existing kinetic `font` field still controls its
 default lettering preset when no explicit typeface is set.

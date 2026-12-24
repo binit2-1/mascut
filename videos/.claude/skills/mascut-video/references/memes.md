@@ -36,6 +36,39 @@ Never use a meme to mock how a real person looks, or for death, war victims or i
 | counting, numbers | count von count; numbers falling matrix |
 | old times | grandpa simpson; old man yells at cloud; dial up computer |
 
+## Anime memes and GIFs
+
+Use them when the person likes anime, asks for them, or the video is for developers, students or gamers. They follow the same rules: the
+picture answers the line, and it is the famous version. One every 5 to 8 seconds at most, mixed with other pictures, never two in a row.
+
+| moment in the script | anime meme to search for |
+|---|---|
+| "ok", flat acceptance, bad news taken calmly | saitama ok (the drawn panel, a transparent sticker) |
+| smug, keeping a secret, a tease | anya heh; anya smirk spy x family |
+| excited, cannot wait | anya waku waku; luffy excited |
+| hiding, alone, nobody watches, shy | bocchi trash can; bocchi scared |
+| waiting, a serious plan, a decision by somebody powerful | gendo ikari hands |
+| too confident, the strongest | gojo honored one; vegeta over 9000 |
+| "you think you won", a hidden plan | light yagami just as planned; aizen since when |
+| a stupid mistake that was obvious | is this a pigeon |
+| fake understanding, copying | naruto hand signs; sharingan copy |
+| shock, plot twist | shocked anime face; jojo to be continued (for a cut on a cliffhanger) |
+| running late, running away | naruto run; joestar secret technique nigerundayo |
+| gives up, burnt out | shinji chair; bocchi melting |
+| hard training, trying again | rock lee training; goku training |
+| praise, a small win at the end | evangelion congratulations clapping |
+
+How to find a good one:
+- **Search by the character and the feeling** ("anya smirk"), not by the topic. `mascut assets meme "saitama ok"` shows GIFs and stickers on one
+  sheet; `mascut assets search giphy "spy x family anya smirk"` finds more. The title is often only "Saitama GIF", so look at the pictures.
+- **GIFs are small** (about 480 px). Up to the full width of an upright video they are fine on black. For a sharper one take the scene from
+  YouTube (`mascut assets clip "ytsearch:anya heh" --sheet out.png`, then `--at`).
+- **Refuse** burnt-in subtitles with other words, names of fan pages across the face, and fan art of an unknown artist.
+- **On black:** transparent stickers, or the GIF as an `image` overlay (`scale` 100, `y` 42) with the caption below it. In a `clip` shot of an
+  upright video, blurred bars appear above and below.
+- **Short:** 0.7 to 1.3 s each. They belong to the studios: they count as unverified, so name them when you hand the video over.
+- Only scenes that are fine for everybody: nothing sexual, no gore, no characters shown in a sexual way.
+
 **Stickers** (`how: "sticker"`, always transparent, good as pieces of a collage): dancing alarm clock, explosion,
 fire, money falling, robot dancing, doge, buff doge, cat typing, crying emoji, red X, check mark, siren, loading,
 brain, skull, rocket, thumbs up, hourglass, magnifying glass, spinning globe, spinning coin.
