@@ -32,13 +32,6 @@
 .home-button:hover {
   color: var(--fg);
 }
-.brand {
-  gap: 6px;
-  color: var(--fg-muted);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
 .workspace-nav {
   gap: 22px;
   height: 100%;

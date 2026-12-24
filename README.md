@@ -1,4 +1,9 @@
-# Mascut
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png">
+    <img src="docs/brand/logo.png" alt="Mascut" width="360">
+  </picture>
+</h1>
 
 A terminal-first toolkit that lets a coding agent (Claude Code, Codex, Antigravity, OpenCode or another) make Fireship-style explainer videos:
 voiceover-first beats, word-timed captions, keyword/emoji/code/media scenes, licensed media with provenance, and

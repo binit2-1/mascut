@@ -87,22 +87,28 @@ pre {
   border-bottom: 1px solid var(--panel-line);
   background: var(--panel);
 }
-.brand {
-  display: flex;
+.logo {
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  color: var(--fg);
 }
-.brand-mark {
-  display: grid;
-  width: 29px;
-  height: 29px;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--on-accent);
+.logo-mark {
+  width: auto;
+  user-select: none;
+}
+/* The dark board needs an edge on a dark window. */
+:root[data-theme="dark"] .logo-mark {
+  filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px rgb(255 255 255 / 45%));
+}
+.logo .logo-mark {
+  height: 100%;
+}
+.logo-word {
+  height: 88%;
+  aspect-ratio: 4928 / 1016;
+  background: currentColor;
+  -webkit-mask: url("./brand/word.svg") center / contain no-repeat;
+  mask: url("./brand/word.svg") center / contain no-repeat;
 }
 .workspace-nav {
   display: flex;

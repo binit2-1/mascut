@@ -30,10 +30,15 @@ func newerVersion(u *user, url string) {
 	u.expect("it can be switched off in Preferences", update.Load().Off)
 	u.wait(`document.querySelectorAll(".agents li").length>0`)
 	u.expect("the agents on this computer are listed", strings.Contains(u.js(`document.querySelector(".agents").innerText`), "Claude"))
+	u.shot("preferences")
 	u.js(`document.querySelector(".agents").scrollIntoView({block:"start"})`)
 	time.Sleep(6 * time.Second) // Antigravity lists its models
 	u.shot("updates-in-preferences")
 	check(u.c.Navigate(url + "/?update3#projects"))
 	time.Sleep(700 * time.Millisecond)
 	u.expect("then nothing is shown", u.js(`!document.querySelector(".update-notice")`) == "true")
+	u.expect("the logo is there", u.js(`(()=>{const m=document.querySelector(".home-logo img");return m.complete&&m.naturalWidth>0})()`) == "true")
+	u.js(`document.documentElement.dataset.theme="light"`)
+	time.Sleep(300 * time.Millisecond)
+	u.shot("light")
 }

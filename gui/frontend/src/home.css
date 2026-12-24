@@ -22,8 +22,11 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
-  padding: 32px 26px 18px 30px;
+  padding: 26px 26px 18px 30px;
   overflow-y: auto;
+}
+.home-logo {
+  padding: 0 0 24px 6px;
 }
 .home-actions {
   display: grid;

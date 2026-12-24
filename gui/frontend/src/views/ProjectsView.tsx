@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import wails from "../../../wails.json";
 import type { Tab } from "../App";
+import Logo, { Mark } from "../components/Logo";
 import UpdateNotice from "../components/UpdateNotice";
 import { Api, errorText, type gui, type plan } from "../lib/api";
 import { showCharacters } from "../lib/characters";
@@ -345,6 +346,9 @@ export default function ProjectsView({
   return (
     <div className="home">
       <aside className="home-rail" aria-label="Home">
+        <div className="home-logo">
+          <Logo size={40} />
+        </div>
         <div className="home-actions">
           <Button type="button" className="pill home-new" onClick={() => setCreating(true)}>
             <Plus weight="bold" /> New Project
@@ -544,7 +548,7 @@ export default function ProjectsView({
           </ul>
         ) : (
           <div className="home-empty">
-            <FolderSimple size={30} weight="light" />
+            {recent.length ? <FolderSimple size={30} weight="light" /> : <Mark size={84} />}
             <p>{recent.length ? "No projects match this filter." : "No recent projects yet."}</p>
             {filter || shape !== "all" ? (
               <Button

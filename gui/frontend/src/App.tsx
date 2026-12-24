@@ -1,10 +1,11 @@
-import { ArrowLeft, FilmSlate } from "@phosphor-icons/react";
+import { ArrowLeft } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AgentSettings } from "./components/Agents";
 import Characters from "./components/Characters";
 import Connections from "./components/Connections";
 import CreateDialog from "./components/CreateDialog";
+import Logo from "./components/Logo";
 import { UpdateSwitch } from "./components/UpdateNotice";
 import { Api, errorText, type gui, type plan } from "./lib/api";
 import { useCreation } from "./lib/creation";
@@ -179,9 +180,7 @@ export default function App() {
           <Button type="button" variant="ghost" size="sm" data-back onClick={() => setTab("projects")}>
             <ArrowLeft size={16} /> Projects
           </Button>
-          <span className="brand">
-            <FilmSlate size={15} weight="fill" /> Mascut
-          </span>
+          <Logo size={24} />
         </div>
         <strong>Preferences</strong>
         <span />

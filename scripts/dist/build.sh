@@ -38,7 +38,7 @@ box -v "$(go env GOROOT):/usr/local/go:ro" -v "$(go env GOMODCACHE):/mod:ro" -v 
 tar xzf "$CACHE/whisper-linux.tar.gz" -C "$OUT"
 for f in whisper-cli libwhisper.so.1 libggml.so.1 libggml-base.so.1; do cp -L "$OUT/whisper-bin-ubuntu-x64/$f" "$OUT/linux/whisper/"; done
 cp "$OUT"/whisper-bin-ubuntu-x64/libggml-cpu-*.so "$OUT/linux/whisper/"
-magick gui/build/appicon.png -resize 512x512 "$OUT/linux/icon.png"
+for s in 48 128 256 512; do magick gui/build/appicon.png -resize ${s}x$s "$OUT/linux/icon-$s.png"; done
 cp scripts/dist/THIRD-PARTY.txt "$OUT/linux/"
 tar xzf "$CACHE/nfpm.tar.gz" -C "$OUT" nfpm
 for p in deb archlinux; do "$OUT/nfpm" package -f scripts/dist/nfpm.yaml -p $p -t dist/ >/dev/null; done
