@@ -12,6 +12,7 @@ const bundled = [
   ["condensed", "Anton"],
   ["comic", "Bangers"],
   ["comic2", "Luckiest Guy"],
+  ["chunky", "Mascut Chunky"],
   ["pixel", "Press Start 2P"],
 ];
 

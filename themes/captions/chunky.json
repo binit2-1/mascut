@@ -1,0 +1,16 @@
+{
+  "id": "chunky",
+  "name": "Chunky",
+  "description": "One big cream word at a time in rounded capitals, as in fast tech Shorts.",
+  "typeface": "chunky",
+  "words": 1,
+  "fontSize": 92,
+  "fontWeight": 400,
+  "stroke": 10,
+  "uppercase": true,
+  "fill": "#f6f1d9",
+  "strokeColor": "#0e0c0d",
+  "active": "#f6f1d9",
+  "activeScale": 1.0,
+  "box": false
+}

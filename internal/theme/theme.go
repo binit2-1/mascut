@@ -41,6 +41,24 @@ type CaptionStyle struct {
 	Active      string  `json:"active"`
 	ActiveScale float64 `json:"activeScale"`
 	Box         bool    `json:"box"`
+	Typeface    string  `json:"typeface,omitempty"` // the style's own face, unless the video picks another
+	Words       int     `json:"words,omitempty"`    // words shown at once; 0 leaves it to the video
+}
+
+// Face is the typeface of the captions: the one chosen for the video, or the style's own.
+func (c *CaptionStyle) Face(chosen string) string {
+	if chosen != "" {
+		return chosen
+	}
+	return c.Typeface
+}
+
+// PerLine is how many words are shown at once.
+func (c *CaptionStyle) PerLine(chosen int) int {
+	if c.Words > 0 {
+		return c.Words
+	}
+	return chosen
 }
 
 // Color resolves a hex value or semantic key against the theme.

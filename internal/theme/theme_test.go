@@ -52,3 +52,17 @@ func TestCaptionStylesResolve(t *testing.T) {
 		}
 	}
 }
+
+func TestChunkyShowsOneWordInItsOwnFace(t *testing.T) {
+	c, err := LoadCaption("chunky")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.PerLine(3) != 1 || c.Face("") != "chunky" || c.Face("geist") != "geist" {
+		t.Errorf("chunky: %d words, face %q, chosen face %q", c.PerLine(3), c.Face(""), c.Face("geist"))
+	}
+	pop, _ := LoadCaption("pop")
+	if pop.PerLine(3) != 3 || pop.Face("") != "" {
+		t.Errorf("pop changed: %d words, face %q", pop.PerLine(3), pop.Face(""))
+	}
+}

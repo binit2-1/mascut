@@ -276,10 +276,10 @@ func Compile(in Input) (*compile.Output, *Doc, error) {
 	if p.Captions.Enabled && len(in.Words) > 0 {
 		cs, t := in.Caption, in.Theme
 		c := &Captions{Style: CaptionStyle{
-			Typeface: p.Captions.Typeface, FontSize: cs.FontSize, FontWeight: cs.FontWeight, Stroke: cs.Stroke, StrokeColor: t.Color(cs.StrokeColor),
+			Typeface: cs.Face(p.Captions.Typeface), FontSize: cs.FontSize, FontWeight: cs.FontWeight, Stroke: cs.Stroke, StrokeColor: t.Color(cs.StrokeColor),
 			Uppercase: cs.Uppercase, Fill: t.Color(cs.Fill), Active: t.Color(cs.Active), ActiveScale: cs.ActiveScale, Box: cs.Box,
 		}}
-		for _, ln := range captions.Group(in.Words, p.Captions.WordsPerLine, 0.7) {
+		for _, ln := range captions.Group(in.Words, cs.PerLine(p.Captions.WordsPerLine), 0.7) {
 			c.Lines = append(c.Lines, Line{Start: ln.Start, End: ln.End, Words: ln.Words})
 		}
 		doc.Captions = c
@@ -437,6 +437,7 @@ var Extras = map[string]plan.Font{
 	"condensed": {Family: "Anton", File: "Anton-Regular.ttf"},                 // stickers, name tags (OFL)
 	"comic":     {Family: "Bangers", File: "Bangers-Regular.ttf"},             // kinetic words (OFL)
 	"comic2":    {Family: "Luckiest Guy", File: "LuckiestGuy-Regular.ttf"},    // captions on shorts (Apache 2.0)
+	"chunky":    {Family: "Mascut Chunky", File: "MascutChunky-Regular.ttf"},  // one-word captions, titles (OFL, a changed Coiny)
 	"pixel":     {Family: "Press Start 2P", File: "PressStart2P-Regular.ttf"}, // labels, years, diagrams (OFL)
 }
 

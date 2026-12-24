@@ -2581,7 +2581,8 @@ ${r} .w { display: inline-block; margin: 0 0.04em; transform-origin: 50% 60%; }`
 			const posters = [
 				"condensed",
 				"comic",
-				"comic2"
+				"comic2",
+				"chunky"
 			].map((role) => doc.fonts[role]?.family);
 			for (const family of [...seen, ...Object.values(doc.fonts).map((f) => f.family)].filter((f, i, all) => f !== hindi.family && f !== heavy.family && all.indexOf(f) === i)) {
 				const face = new FontFace(family, `url("${url(posters.includes(family) ? heavy.url : hindi.url)}")`, {

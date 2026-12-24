@@ -178,7 +178,7 @@ export interface Doc {
   fps: number;
   duration: number;
   colors: Record<string, string>;
-  // display, body, mono, plus the bundled condensed, comic, comic2 and pixel faces.
+  // display, body, mono, plus the bundled condensed, comic, comic2, chunky and pixel faces.
   fonts: Record<string, { family: string; url?: string }>;
   captions: { style: CaptionStyle; lines: { start: number; end: number; words: Word[] }[] } | null;
   beats: Beat[];

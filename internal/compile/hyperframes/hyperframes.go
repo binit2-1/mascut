@@ -276,7 +276,7 @@ func overlayJS(b plan.Beat) string {
 
 func captionsComp(in Input, L layout, dur float64) string {
 	cs, t := in.Caption, in.Theme
-	lines := captions.Group(in.Words, in.Plan.Captions.WordsPerLine, 0.7)
+	lines := captions.Group(in.Words, cs.PerLine(in.Plan.Captions.WordsPerLine), 0.7)
 	scope := `[data-composition-id="captions"]`
 	transform := "none"
 	if cs.Uppercase {

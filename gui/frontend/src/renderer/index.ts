@@ -107,7 +107,7 @@ export function mount(host: HTMLElement, first: Doc, opts: MountOptions): Player
   const hindi = doc.fonts.devanagari;
   const heavy = doc.fonts.devanagariHeavy;
   if (hindi?.url && heavy?.url) {
-    const posters = ["condensed", "comic", "comic2"].map((role) => doc.fonts[role]?.family);
+    const posters = ["condensed", "comic", "comic2", "chunky"].map((role) => doc.fonts[role]?.family);
     for (const family of [...seen, ...Object.values(doc.fonts).map((f) => f.family)].filter(
       (f, i, all) => f !== hindi.family && f !== heavy.family && all.indexOf(f) === i,
     )) {
