@@ -26,6 +26,7 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
 2. **Add what the human asked for**, and nothing they did not:
    - `--character NAME`: a drawn narrator. `mascut character list` shows the saved ones, `mascut character sample` adds Milo,
      `mascut character new drawing.svg` makes one from the human's drawing (2 to 4 minutes, once).
+     A PNG or JPEG is one flat piece, so only the whole body moves: `mascut character draw picture.png` draws it again from pieces that can move.
      No drawing? `mascut character draw "a tired robot in a green hoodie"` draws one (1 to 2 minutes). Show it to the human, change it with
      `mascut character draw <file.svg> "bigger glasses"`, then `mascut character new <file.svg> --name NAME`.
      `mascut character build <folder>` makes one that acts with its brows, eyes and gaze, from several poses and one face (below).

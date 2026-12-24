@@ -29,6 +29,7 @@ import (
 	"github.com/wrenlyte/mascut/internal/news"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/proc"
 	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/transcript"
@@ -130,6 +131,7 @@ type job struct {
 	asked   int
 
 	over  *job   // the video this is a part of, see parts.go
+	awake func() // lets the computer sleep again
 	label string // "Part 2 of 8. "
 	about string // tells the AI what is around the part
 	slice bool   // the part is a piece of a longer narration
@@ -229,10 +231,24 @@ func begin(o Options) (*job, error) {
 		}
 	}
 	o.On(agent.Event{Kind: "project", Text: d.pr.Dir})
+	d.awake = proc.StayAwake("Making a video")
 	return d, nil
 }
 
+// person waits for an answer. The computer may sleep until it comes.
+func (d *job) person(answer func()) {
+	t := d.top()
+	if t.awake != nil {
+		t.awake()
+	}
+	answer()
+	t.awake = proc.StayAwake("Making a video")
+}
+
 func (d *job) close() {
+	if d.awake != nil {
+		d.awake()
+	}
 	os.RemoveAll(d.work)
 	if d.over == nil {
 		project.SetDrafting(d.pr.Dir, nil)

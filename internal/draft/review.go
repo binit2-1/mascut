@@ -46,8 +46,12 @@ func (d *job) reviewScript(ctx context.Context, title, script string) (string, s
 			return title, script, nil
 		}
 		d.step("Waiting for you to approve the script")
-		a, err := d.o.Review(ctx, Review{Stage: "script", Dir: d.pr.Dir, Title: title, Script: script, Words: len(strings.Fields(script)),
-			Cost: voice.Cost(d.o.Voice.Engine, len([]rune(script))), Note: note})
+		var a Decision
+		var err error
+		d.person(func() {
+			a, err = d.o.Review(ctx, Review{Stage: "script", Dir: d.pr.Dir, Title: title, Script: script, Words: len(strings.Fields(script)),
+				Cost: voice.Cost(d.o.Voice.Engine, len([]rune(script))), Note: note})
+		})
 		if err != nil {
 			return "", "", err
 		}
@@ -110,7 +114,11 @@ func (d *job) reviewShots(ctx context.Context, times string) error {
 		d.keep()
 		d.o.On(agent.Event{Kind: "plan", Text: d.outline()})
 		d.step("Waiting for you to approve the plan")
-		a, err := d.o.Review(ctx, Review{Stage: "shots", Dir: d.pr.Dir, Title: d.pl.Title, Shots: d.summary(), Moods: d.moods(), Note: note})
+		var a Decision
+		var err error
+		d.person(func() {
+			a, err = d.o.Review(ctx, Review{Stage: "shots", Dir: d.pr.Dir, Title: d.pl.Title, Shots: d.summary(), Moods: d.moods(), Note: note})
+		})
 		if err != nil {
 			return err
 		}

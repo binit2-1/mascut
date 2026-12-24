@@ -114,7 +114,9 @@ func (d *job) question(ctx context.Context, f string, a ...any) string {
 	ctx, cancel := context.WithTimeout(ctx, answerTime)
 	defer cancel()
 	d.step("Waiting for your answer")
-	answer, err := d.o.Ask(ctx, fmt.Sprintf(f, a...))
+	var answer string
+	var err error
+	d.person(func() { answer, err = d.o.Ask(ctx, fmt.Sprintf(f, a...)) })
 	if err != nil {
 		d.logf("question: %v", err)
 	}

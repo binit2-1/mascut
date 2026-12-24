@@ -15,7 +15,7 @@ import (
 )
 
 func init() {
-	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | new --describe \"a tired robot in a hoodie\" | draw \"description\" | draw <drawing.svg> \"what to change\" | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with AGENT]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
+	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | new --describe \"a tired robot in a hoodie\" | draw \"description\" | draw <drawing.svg|picture.png> [\"what to change\"] | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with AGENT]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
 }
 
 func findCharacter(name string) (*character.Character, error) {
@@ -83,6 +83,8 @@ func cmdCharacter(args []string) error {
 		about, old := pos[len(pos)-1], ""
 		if len(pos) == 3 {
 			old = pos[1]
+		} else if _, err := os.Stat(about); err == nil { // only a file: draw it again
+			about, old = "", about
 		}
 		d, err := character.Sketch(ctx, about, old, *with, on)
 		if err != nil {

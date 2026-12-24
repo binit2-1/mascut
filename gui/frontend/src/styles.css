@@ -1620,6 +1620,11 @@ textarea:not([data-slot]) {
 .chars-describe .chars-name {
   width: 100%;
 }
+.chars-flat {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
 .chars-describe img {
   height: 260px;
   justify-self: center;

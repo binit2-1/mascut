@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -73,6 +74,7 @@ func ExportContext(ctx context.Context, j ExportJob) error {
 	if err := Need("ffmpeg"); err != nil {
 		return err
 	}
+	defer proc.StayAwake("Exporting a video")()
 	total := int(math.Ceil(j.Duration * float64(j.FPS)))
 	workers := j.Workers
 	if workers <= 0 {
@@ -165,34 +167,61 @@ func ExportContext(ctx context.Context, j ExportJob) error {
 
 // exportWorker renders frames w, w+n, w+2n, ... into out.
 func exportWorker(ctx context.Context, j ExportJob, w, n, total, quality int, out chan<- []byte, stop <-chan struct{}) error {
-	c, err := StartChromeContext(ctx, j.Width, j.Height)
+	c, err := exportPage(ctx, j)
 	if err != nil {
 		return err
 	}
-	defer c.Close()
-	defer context.AfterFunc(ctx, func() { _ = c.conn.Close() })()
-	if err := c.Navigate(j.URL); err != nil {
-		return err
-	}
-	if err := WaitReady(c, 60*time.Second); err != nil {
-		return err
-	}
-	for f := w; f < total; f += n {
-		t := float64(f) / float64(j.FPS)
-		if _, err := c.Eval(fmt.Sprintf("window.__mascut.seek(%.6f)", t)); err != nil {
-			return fmt.Errorf("frame %d: %w", f, err)
+	defer func() { c.Close() }()
+	frame := func(f int) ([]byte, error) {
+		if _, err := c.Eval(fmt.Sprintf("window.__mascut.seek(%.6f)", float64(f)/float64(j.FPS))); err != nil {
+			return nil, fmt.Errorf("frame %d: %w", f, err)
 		}
 		var buf bytes.Buffer
 		if err := c.Screenshot(&buf, quality); err != nil {
-			return fmt.Errorf("frame %d: %w", f, err)
+			return nil, fmt.Errorf("frame %d: %w", f, err)
+		}
+		return buf.Bytes(), nil
+	}
+	lost := 0
+	for f := w; f < total; f += n {
+		data, err := frame(f)
+		for errors.Is(err, ErrLost) && ctx.Err() == nil && lost < 5 {
+			lost++
+			c.Close()
+			next, again := exportPage(ctx, j)
+			if again != nil {
+				return again
+			}
+			c = next
+			data, err = frame(f)
+		}
+		if err != nil {
+			return err
 		}
 		select {
-		case out <- buf.Bytes():
+		case out <- data:
 		case <-stop:
 			return nil
 		}
 	}
 	return nil
+}
+
+// exportPage opens the render page in a Chrome of its own.
+func exportPage(ctx context.Context, j ExportJob) (*Chrome, error) {
+	c, err := StartChromeContext(ctx, j.Width, j.Height)
+	if err != nil {
+		return nil, err
+	}
+	context.AfterFunc(ctx, func() { _ = c.conn.Close() })
+	if err = c.Navigate(j.URL); err == nil {
+		err = WaitReadyContext(ctx, c, 60*time.Second)
+	}
+	if err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
 }
 
 // WaitReady waits until the render page has mounted its document.

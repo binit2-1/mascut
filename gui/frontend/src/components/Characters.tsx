@@ -3,7 +3,6 @@
 import { ImageSquare, Plus, Trash, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -30,7 +29,6 @@ export default function Characters() {
   const [mood, setMood] = useState("");
   const [file, setFile] = useState("");
   const [name, setName] = useState("");
-  const [redraw, setRedraw] = useState(false);
   /** What the AI should draw, or change in the drawing it made. */
   const [wish, setWish] = useState("");
   const [picture, setPicture] = useState("");
@@ -96,13 +94,13 @@ export default function Characters() {
     if (!chosen) return;
     setFile(chosen);
     setPicture("");
-    setRedraw(false);
     suggest((chosen.split("/").at(-1) ?? "").replace(/\.\w+$/, ""));
   };
 
+  /** Draws from the description, changes the last drawing, or draws a picture again. */
   const draw = () =>
     run(picture ? "Changing it…" : "Drawing it…", async () => {
-      const made = await Api.DrawCharacter(wish.trim(), picture ? file : "", engine);
+      const made = await Api.DrawCharacter(wish.trim(), file, engine);
       setFile(made.file);
       setPicture(made.picture);
       suggest(made.name);
@@ -249,15 +247,17 @@ export default function Characters() {
                     Name
                     <Input value={name} disabled={!!busy} onChange={(e) => setName(e.target.value)} />
                   </Label>
-                  {!vector && (
-                    <Label className="create-approve">
-                      <Checkbox
-                        checked={redraw}
-                        disabled={!!busy}
-                        onCheckedChange={(on) => setRedraw(on === true)}
-                      />
-                      Draw it again as an SVG, so its head and arms can move. It will look a little different
-                    </Label>
+                  {!vector && !busy && (
+                    <div className="chars-flat">
+                      <p>
+                        This is one flat picture, so only the whole body can move. Drawn again from pieces,
+                        its head, arms and brows move too, but it will look a little different. You see it
+                        before anything else is made.
+                      </p>
+                      <Button type="button" variant="outline" className="pill" onClick={() => void draw()}>
+                        Draw it again so it can move
+                      </Button>
+                    </div>
                   )}
                 </>
               )}
@@ -276,7 +276,7 @@ export default function Characters() {
                       disabled={!name.trim()}
                       onClick={() =>
                         void run("This takes a few minutes…", () =>
-                          Api.NewCharacter(file, name, engine, redraw),
+                          Api.NewCharacter(file, name, engine, false),
                         )
                       }
                     >

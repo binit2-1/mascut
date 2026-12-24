@@ -209,6 +209,10 @@ func firstPage(ctx context.Context, browserURL string) (string, error) {
 	return "", fmt.Errorf("chrome has no page target")
 }
 
+// ErrLost means that Chrome is gone or no longer listens, for example after the
+// computer slept. A new one can do the work again.
+var ErrLost = errors.New("the connection to Chrome was lost")
+
 // Call sends one DevTools command and waits for its reply, decoding the
 // result into out (if not nil). Events that arrive meanwhile are ignored.
 func (c *Chrome) Call(method string, params any, out any) error {
@@ -217,7 +221,7 @@ func (c *Chrome) Call(method string, params any, out any) error {
 	c.next++
 	id := c.next
 	if err := c.conn.WriteJSON(map[string]any{"id": id, "method": method, "params": params}); err != nil {
-		return fmt.Errorf("%s: %w", method, err)
+		return fmt.Errorf("%s: %w: %w", method, ErrLost, err)
 	}
 	for {
 		var msg struct {
@@ -228,7 +232,7 @@ func (c *Chrome) Call(method string, params any, out any) error {
 			} `json:"error"`
 		}
 		if err := c.conn.ReadJSON(&msg); err != nil {
-			return fmt.Errorf("%s: %w", method, err)
+			return fmt.Errorf("%s: %w: %w", method, ErrLost, err)
 		}
 		if msg.ID != id {
 			continue

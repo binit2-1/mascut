@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // rounds is how often the AI may look at its moods and correct them.
@@ -23,7 +24,7 @@ const poseHelp = `How a mood is written:
 - eyes: open | wide | half | happy | closed. Mascut makes it blink.
 - motion: still | sway | bounce | shake | sob.
 - hide: pieces that are not shown in this mood. draw: new shapes, at most 12, in the drawing's own coordinates, colours and line width, on top of everything (or "under":true, behind the figure). "part" is what they move with; coordinates are those of the resting figure, before the part turns. "move" makes a small thing "fall" (a tear), "rise", "pulse" or "shake".
-- An arm that cannot reach a pose by turning is better drawn anew: hide its pieces and draw sleeve, hand and fingers with simple shapes in the same style, starting at the same shoulder. Hands must look like hands: a palm with a thumb and fingers, or a fist. Draw outlines with the figure's own line colour and width.`
+- An arm that has pieces of its own and cannot reach a pose by turning is better drawn anew: hide its pieces and draw sleeve, hand and fingers with simple shapes in the same style, starting at the same shoulder. Hands must look like hands: a palm with a thumb and fingers, or a fist. Draw outlines with the figure's own line colour and width.`
 
 func moodList(ids []string) string {
 	var b strings.Builder
@@ -45,6 +46,7 @@ func Make(ctx context.Context, c *Character, dir, engine, sheet string, on func(
 		return err
 	}
 	defer e.close()
+	defer proc.StayAwake("Making a character")()
 
 	step("Taking the drawing apart")
 	figure, err := e.ruled(c, dir)
@@ -52,7 +54,7 @@ func Make(ctx context.Context, c *Character, dir, engine, sheet string, on func(
 		return err
 	}
 	images := []string{figure}
-	about := `The character is one flat picture. It has no pieces, so leave "units" out everywhere, and "hide" too. Only the whole body can move ("body"), but you can draw on top of it. Give exact boxes for mouth and eyes, and "skin" as the exact colour right around the mouth: Mascut paints over the old mouth with it. Do not pose head, arms, brows or eyes by themselves; show the mood with body, eyes, mouth, motion and extras (brows drawn over the old ones, tears, sweat, sparkles, a hand).`
+	about := `The character is one flat picture. It has no pieces, so leave "units" out everywhere, and "hide" too. Only the whole body can move ("body"), but you can draw on top of it. Give exact boxes for mouth and eyes, and "skin" as the exact colour right around the mouth: Mascut paints over the old mouth with it. Do not pose head, arms, brows or eyes by themselves; show the mood with body, eyes, mouth, motion and extras (brows drawn over the old ones, tears, sweat, sparkles). Its arms and hands are part of the picture and stay in sight, so never draw another arm, sleeve, hand or finger: it would have three.`
 	if c.Art == "" {
 		boxes, err := e.measure(c)
 		if err != nil {
@@ -230,6 +232,9 @@ func (c *Character) improve(ctx context.Context, e *easel, dir, engine, figure s
 	task := `Look at each mood like a strict animation director. Fix: an arm that is off its shoulder, bends the wrong way or covers the face; a hand that does not look like a hand; pieces of an old arm still showing; a mouth or eye in the wrong place, or the old mouth showing; a head that comes off the neck; extras floating in the wrong place; two moods that look alike; a mood nobody could name from its silhouette. If a mood is good, leave it out. If all are good, answer {"moods":{}}.`
 	if remark != "" {
 		task = fmt.Sprintf("The person who owns the character wants this mood changed:\n<remark>\n%s\n</remark>\nDo what they ask, and keep the rest of the mood.", remark)
+	}
+	if c.Art != "" {
+		task += " The character is one flat picture whose arms and hands always stay in sight. Take away every arm, sleeve, hand or finger that was drawn on top, and draw no new ones."
 	}
 	prompt := fmt.Sprintf(`You are an animator. The first image is a character at rest with a grid of its own coordinates (view box %v). The second shows it in its moods, with the mouth open as when it talks.
 %s

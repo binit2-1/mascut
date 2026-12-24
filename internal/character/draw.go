@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io/fs"
@@ -20,6 +21,7 @@ import (
 // easel is a hidden browser that draws figures with the video's own renderer,
 // so a sheet shows exactly what a video will show.
 type easel struct {
+	ctx  context.Context
 	c    *run.Chrome
 	work string
 	n    int
@@ -35,7 +37,7 @@ func newEasel(ctx context.Context) (*easel, error) {
 		os.RemoveAll(work)
 		return nil, err
 	}
-	return &easel{c: c, work: work}, nil
+	return &easel{ctx: ctx, c: c, work: work}, nil
 }
 
 func (e *easel) close() {
@@ -57,7 +59,18 @@ func (e *easel) page(body, script string) (json.RawMessage, error) {
 	if err := os.WriteFile(file, []byte(page), 0o600); err != nil {
 		return nil, err
 	}
-	if err := e.c.Navigate(proc.FileURL(file)); err != nil {
+	if err := e.c.Navigate(proc.FileURL(file)); errors.Is(err, run.ErrLost) && e.ctx.Err() == nil {
+		// The AI thinks for minutes, and the computer may have slept meanwhile.
+		c, err := run.StartChromeContext(e.ctx, 1500, 1100)
+		if err != nil {
+			return nil, err
+		}
+		e.c.Close()
+		e.c = c
+		if err := c.Navigate(proc.FileURL(file)); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
 		return nil, err
 	}
 	for range 200 {

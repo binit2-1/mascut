@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -67,6 +68,18 @@ func characters(u *user, dir string) {
 	u.wait(in(".chars-describe textarea") + `.value==="" && !` + in(".chars-busy"))
 	u.expect("and can be changed before it is used", true)
 	u.click(button("Start over"))
+	photo := filepath.Join(filepath.Dir(dir), "own.png")
+	check(exec.Command("ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=white:s=300x400,drawbox=80:60:140:280:orange:fill", "-frames:v", "1", photo).Run())
+	check(os.Setenv("UICHECK_FILE", photo))
+	u.click(in(".create-file"))
+	u.wait(`!!` + in(".chars-flat"))
+	nap(200 * time.Millisecond)
+	u.shot("characters-picture")
+	u.click(button("Draw it again so it can move"))
+	u.wait(`!!` + in(".chars-describe img") + ` && !` + in(".chars-busy"))
+	u.expect("a flat picture is drawn again from pieces", u.js(in(".chars-new > .chars-name input")+".value") == "Dot")
+	u.click(button("Start over"))
+	check(os.Setenv("UICHECK_FILE", svg))
 	u.click(in(".create-file"))
 	u.wait(`!!` + in(".chars-name"))
 	u.shot("characters-chosen")

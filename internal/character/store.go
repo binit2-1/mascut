@@ -156,8 +156,14 @@ func New(ctx context.Context, file, name, engine string, redraw bool, on func(ag
 	}
 	defer os.RemoveAll(work)
 	c := &Character{ID: newID(name), Name: name, Ink: "#1e1e2e", Skin: "#f2c29b"}
-	vector := strings.EqualFold(filepath.Ext(file), ".svg")
-	if vector {
+	if redraw && !isSVG(file) {
+		d, err := Sketch(ctx, "", file, engine, on)
+		if err != nil {
+			return nil, err
+		}
+		file = d.File
+	}
+	if isSVG(file) {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
@@ -173,23 +179,14 @@ func New(ctx context.Context, file, name, engine string, redraw bool, on func(ag
 			return nil, err
 		}
 		c.View = [4]float64{0, 0, float64(w), float64(h)}
-		if redraw {
-			on(agent.Event{Kind: "step", Text: "Drawing it again from shapes"})
-			svg, err := trace(ctx, engine, filepath.Join(work, c.Art), w, h, on)
-			if err != nil {
-				return nil, err
-			}
-			c.Art = ""
-			if err := c.vector([]byte(svg)); err != nil {
-				return nil, err
-			}
-		}
 	}
 	if err := Make(ctx, c, work, engine, filepath.Join(work, Sheet), on); err != nil {
 		return nil, err
 	}
 	return c, c.keep(work)
 }
+
+func isSVG(file string) bool { return strings.EqualFold(filepath.Ext(file), ".svg") }
 
 func (c *Character) vector(data []byte) (err error) {
 	c.View, c.Defs, c.Units, err = Clean(data, c.ID+"-")
@@ -458,17 +455,6 @@ func visible(img *image.NRGBA) image.Rectangle {
 		return image.Rectangle{}
 	}
 	return b
-}
-
-// trace has the AI draw a picture again as an SVG with separate pieces.
-func trace(ctx context.Context, engine, file string, w, h int, on func(agent.Event)) (string, error) {
-	answer, err := agent.Ask(ctx, agent.Request{Engine: engine, Images: []string{file}, Prompt: fmt.Sprintf(`Draw this character again as an SVG, so that it can be animated. The picture is %d by %d pixels: use viewBox="0 0 %d %d" and keep every feature at its place in the picture, with its colours, outline width and proportions. It has to be recognised at once.
-Use separate shapes for everything that can move, in this order from back to front, each in a <g> with a clear id: arm-left, arm-right (each from the shoulder to the hand, not joined with the body), body, neck, head, ears, hair, eye-left, eye-right, brow-left, brow-right, nose, mouth, and whatever else it wears. Left is the left side of the picture. Where one thing covers another, draw the covered part whole.
-Only path, rect, circle, ellipse, line, polyline, polygon, g and gradients. Answer with only the SVG.`, w, h, w, h)}, quiet(on))
-	if err != nil {
-		return "", err
-	}
-	return svgIn(answer)
 }
 
 // measureSkin finds the colour around the eyes and the mouth of a picture. They
