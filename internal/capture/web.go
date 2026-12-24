@@ -96,6 +96,11 @@ const helpers = `(() => {
   const find = (t, kind) => {
     if (/^[#.\[]/.test(t) || /^[a-z]+[#.\[]/.test(t)) { try { const e = [...document.querySelectorAll(t)].find(shown); if (e) return e; } catch {} }
     const want = t.toLowerCase().replace(/\s+/g, " ").trim();
+    if (kind === "click") { // an open list comes first
+      const all = [...document.querySelectorAll("#__list > div")], is = e => e.textContent.toLowerCase().trim();
+      const hit = all.find(e => is(e) === want) || all.find(e => is(e).startsWith(want));
+      if (hit) { hit.scrollIntoView({block: "nearest"}); return hit; }
+    }
     const sets = kind === "type" ? ["input,textarea,select,[contenteditable=true]"] : kind === "click" ? ["button,a,[role=button],[role=tab],[role=menuitem],[role=link],input[type=submit],input[type=button],summary,label", "*"] : ["h1,h2,h3,h4,button,a,[role=button],label", "*"];
     for (const set of sets) {
       const all = [...document.querySelectorAll(set)].filter(e => !e.closest("#__film") && shown(e));
@@ -112,6 +117,31 @@ const helpers = `(() => {
   box.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" style="position:absolute;left:0;top:0;filter:drop-shadow(0 2px 3px #0008);display:none"><path d="M4 2l15 11.5-6.6.9L16 21.6l-3 1.4-3.6-7.3L4 20z" fill="#111" stroke="#fff" stroke-width="1.6"/></svg><i style="position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;border:3px solid #ffb300;background:#ffb30055;opacity:0"></i>';
   document.documentElement.append(box);
   const [arrow, ring] = box.children;
+  // The list of a <select> is drawn by the system and never in a picture. This
+  // one stands in for it, in the colours of the page.
+  let list = null;
+  const shut = () => { if (list) list.remove(); list = null; };
+  addEventListener("mousedown", e => {
+    const t = e.target.closest && e.target.closest("select, #__list > div");
+    if (!t || t.tagName !== "SELECT") {
+      if (t && list) { const s = list.of; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, t.dataset.value); for (const k of ["input", "change"]) s.dispatchEvent(new Event(k, {bubbles: true})); }
+      if (list) { e.preventDefault(); e.stopPropagation(); } return shut();
+    }
+    e.preventDefault(); t.focus();
+    const was = list && list.of; shut(); if (was === t || t.disabled || t.multiple) return;
+    const r = t.getBoundingClientRect(), c = getComputedStyle(t), solid = x => x !== "transparent" && !(/^rgba|\//.test(x) && parseFloat(x.split(/[,\/]/).pop()) < 1);
+    let back = t; while (back && !solid(getComputedStyle(back).backgroundColor)) back = back.parentElement;
+    list = document.createElement("div"); list.id = "__list"; list.of = t;
+    const down = innerHeight - r.bottom, room = Math.max(down, r.top) - 12;
+    list.style.cssText = "all:initial;position:fixed;box-sizing:border-box;z-index:2147483646;overflow:hidden auto;scrollbar-width:none;padding:4px;border-radius:8px;border:1px solid color-mix(in srgb," + c.color + " 25%,transparent);box-shadow:0 10px 30px #0007;font:" + c.font + ";color:" + c.color + ";background:" + (back ? getComputedStyle(back).backgroundColor : "#fff") + ";left:" + r.left + "px;min-width:" + r.width + "px;max-height:" + room + "px;" + (down >= room ? "top:" + (r.bottom + 4) : "bottom:" + (innerHeight - r.top + 4)) + "px";
+    for (const o of t.options) {
+      if (o.hidden) continue;
+      const d = document.createElement("div"); d.textContent = o.label; d.dataset.value = o.value;
+      d.style.cssText = "display:block;padding:5px 10px;border-radius:5px;white-space:nowrap;cursor:default" + (o.selected ? ";background:color-mix(in srgb," + c.color + " 18%,transparent)" : "");
+      list.append(d);
+    }
+    document.documentElement.append(list);
+  }, true);
   const seen = new WeakSet();
   window.__film = {
     find,

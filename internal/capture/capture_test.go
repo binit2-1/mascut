@@ -33,7 +33,7 @@ func TestParse(t *testing.T) {
 
 const site = `<!doctype html><title>Shop</title><body style="margin:0;font:22px sans-serif"><h1>My shop</h1>
 <div id=box style="width:80px;height:80px;background:red;animation:m 1s linear infinite"></div><style>@keyframes m{to{transform:translateX(600px)}}</style>
-<label for=mail>E-mail</label><input id=mail><button onclick="out.textContent='Hello '+mail.value">Greet me</button><p id=out></p>
+<select id=size onchange="out.textContent='Size '+value"><option value=s>Small<option value=l>Large</select><label for=mail>E-mail</label><input id=mail><button onclick="out.textContent='Hello '+mail.value">Greet me</button><p id=out></p>
 <div style="height:1800px"></div><h2>Pricing</h2><a href="/two" target=_blank>Next page</a><div style="height:900px"></div>`
 
 func TestFilm(t *testing.T) {
@@ -80,5 +80,28 @@ func TestFilm(t *testing.T) {
 	steps, _ = Parse(`click "Buy a yacht"`)
 	if _, err := (Web{URL: s.URL, Local: true, Width: 320, Height: 180, Steps: steps}).Film(context.Background(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "yacht") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// A list to choose from is drawn by the system, so the film draws its own.
+func TestFilmingAList(t *testing.T) {
+	if _, err := run.FindChrome(); err != nil {
+		t.Skip(err)
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, site)
+	}))
+	defer s.Close()
+	steps, err := Parse(`click "#size"; click "Large"; point at "Size l"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Web{URL: s.URL, Local: true, Width: 320, Height: 180, Steps: steps}.Film(context.Background(), t.TempDir())
+	if err != nil { // "Size l" is only on the page when it was really chosen
+		t.Fatal(err)
+	}
+	if len(f.Spots) != 3 || f.Spots[1].Y <= f.Spots[0].Y {
+		t.Errorf("%+v", f.Spots)
 	}
 }
