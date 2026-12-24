@@ -6,7 +6,9 @@ const MOODS = ["excited", "idea", "worried", "angry", "surprised", "crying", "ex
 export default function Moods() {
   const [mood, setMood] = useState(0);
   const [mine, setMine] = useState(false);
+  const [all, setAll] = useState(false); // the other faces are fetched once somebody gets here
   const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setAll(true), []);
   useEffect(() => {
     if (mine || !box.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let t: ReturnType<typeof setInterval> | undefined;
@@ -39,18 +41,21 @@ export default function Moods() {
         ))}
       </fieldset>
       <div className="relative h-[318px] w-[252px] max-sm:h-[270px] max-sm:w-[213px] shrink-0">
-        {MOODS.map((name, i) => (
-          <img
-            key={name}
-            src={`/milo/${name}.webp`}
-            alt={i === mood ? `Milo, a drawn boy in an orange hoodie, looks ${name}` : ""}
-            width={252}
-            height={318}
-            loading="lazy"
-            className="absolute inset-0 size-full object-contain object-bottom"
-            style={{ visibility: i === mood ? "visible" : "hidden" }}
-          />
-        ))}
+        {MOODS.map(
+          (name, i) =>
+            (all || i === mood) && (
+              <img
+                key={name}
+                src={`/milo/${name}.webp`}
+                alt={i === mood ? `Milo, a drawn boy in an orange hoodie, looks ${name}` : ""}
+                width={252}
+                height={318}
+                loading="lazy"
+                className="absolute inset-0 size-full object-contain object-bottom"
+                style={{ visibility: i === mood ? "visible" : "hidden" }}
+              />
+            ),
+        )}
       </div>
     </div>
   );

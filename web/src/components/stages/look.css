@@ -92,6 +92,10 @@
   color: #1b1505;
 }
 
+.mc .ss-window__url {
+  color: #a6a6ae;
+}
+
 /* Recording: a small web page, filmed. */
 .rec-page {
   height: 100%;

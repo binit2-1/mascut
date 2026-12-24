@@ -134,7 +134,7 @@ export function MotionAccordion({ items, gap = 10, className }: MotionAccordionP
         <div className="flex flex-col" style={{ gap }}>
           {items.map((item, i) => (
             <AccordionItem
-              key={item.question}
+              key={String(item.question)}
               item={item}
               isOpen={openIndex === i}
               onToggle={() => toggle(i)}
