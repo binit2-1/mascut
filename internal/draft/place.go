@@ -138,8 +138,12 @@ func (d *job) showNames() []string {
 		byKey[n.Key] = n
 	}
 	var missing []string
+	if d.unfound == nil {
+		d.unfound = map[string]int{}
+	}
 	for _, nm := range d.names() {
 		want := plainWords(nm.Say)
+		counted := false
 		if len(want) == 0 {
 			continue
 		}
@@ -168,6 +172,15 @@ func (d *job) showNames() []string {
 					continue
 				}
 				n := byKey[strings.TrimPrefix(nm.Media, "@")]
+				if n != nil && n.Lost && !counted {
+					counted = true
+					if d.unfound[nm.Say]++; d.unfound[nm.Say] == 2 {
+						d.logf("nobody has a picture of %q: it is only named", nm.Say)
+					}
+				}
+				if d.unfound[nm.Say] > 1 { // asked for in other words already: asking again finds nothing either
+					break
+				}
 				if n == nil || n.Asset == "" {
 					missing = append(missing, fmt.Sprintf("%s: %q is named at %.2f but never shown: add its real logo or photo there", b.ID, nm.Say, at))
 					seen = b.Start + at

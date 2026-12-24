@@ -130,11 +130,12 @@ type job struct {
 	single  bool              // looking for a few pictures only: no draft is being made
 	asked   int
 
-	over  *job   // the video this is a part of, see parts.go
-	awake func() // lets the computer sleep again
-	label string // "Part 2 of 8. "
-	about string // tells the AI what is around the part
-	slice bool   // the part is a piece of a longer narration
+	over    *job           // the video this is a part of, see parts.go
+	unfound map[string]int // how often a picture of a name was looked for in vain
+	awake   func()         // lets the computer sleep again
+	label   string         // "Part 2 of 8. "
+	about   string         // tells the AI what is around the part
+	slice   bool           // the part is a piece of a longer narration
 
 	looked bool // articles were searched for
 }

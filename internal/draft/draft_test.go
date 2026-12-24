@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/wrenlyte/mascut/internal/plan"
+	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/run"
 	"github.com/wrenlyte/mascut/internal/transcript"
 )
@@ -104,7 +105,7 @@ func TestTextLandsOnTheWordItRepeats(t *testing.T) {
 }
 
 func TestANamedCompanyIsOnScreenWhenItIsNamed(t *testing.T) {
-	d := &job{pl: &plan.Plan{}, words: say("until Deepseek dropped a model and everybody lost it", 0.5),
+	d := &job{pr: &project.Project{Dir: t.TempDir()}, pl: &plan.Plan{}, words: say("until Deepseek dropped a model and everybody lost it", 0.5),
 		needs: []*need{{Key: "dslogo", How: "logo", Query: "deepseek", Asset: "x-ds"}, {Key: "city", How: "photo", Asset: "x-city"}},
 		board: &board{Beats: []plan.Beat{{ID: "b01", Start: 0, End: 5, Visual: plan.Visual{Type: "image", Asset: "@city"}}}}}
 	d.assemble()
@@ -122,6 +123,13 @@ func TestANamedCompanyIsOnScreenWhenItIsNamed(t *testing.T) {
 	d.assemble()
 	if miss := d.showNames(); len(miss) != 1 || !strings.Contains(miss[0], "never shown") {
 		t.Fatalf("missing %q", miss)
+	}
+	d.needs[0].Lost = true // looked for in vain: once more in other words, then it is let go
+	if miss := d.showNames(); len(miss) != 1 {
+		t.Fatalf("missing %q", miss)
+	}
+	if miss := d.showNames(); len(miss) != 0 {
+		t.Fatalf("still asks for it: %q", miss)
 	}
 }
 

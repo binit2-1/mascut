@@ -25,7 +25,8 @@ func Tile(files []string, out string) error {
 			in = []string{"-c:v", "libvpx-vp9", "-i", file}
 		}
 		// Every tile gets the same size, so the letters stay easy to match.
-		vf := "format=rgba,premultiply=inplace=1,format=rgb24,"
+		// On a middle grey both a black and a white logo can be read.
+		vf := "format=rgba,split[p][q];[p]drawbox=w=iw:h=ih:color=0x9aa0ad:t=fill:replace=1[grey];[grey][q]overlay=format=auto,format=rgb24,"
 		if d := seconds(file); d > 0.4 {
 			vf += fmt.Sprintf("fps=%f,scale=240:180:force_original_aspect_ratio=decrease,pad=240:180:(ow-iw)/2:(oh-ih)/2:color=gray,tile=2x2", 4.2/d)
 		} else {

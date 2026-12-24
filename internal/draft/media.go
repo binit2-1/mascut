@@ -667,7 +667,11 @@ func (d *job) logf(f string, a ...any) {
 		if d.single {
 			name = "find.log"
 		}
-		d.log, _ = os.Create(d.pr.Path(".mascut", name))
+		how := os.O_TRUNC
+		if d.o.Resume { // what happened before the stop is worth reading
+			how = os.O_APPEND
+		}
+		d.log, _ = os.OpenFile(d.pr.Path(".mascut", name), os.O_CREATE|os.O_WRONLY|how, 0o644)
 	}
 	fmt.Fprintf(d.log, time.Now().Format("15:04:05 ")+f+"\n", a...)
 }
