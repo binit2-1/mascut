@@ -196,7 +196,7 @@ function RecordDialog({
                   placeholder={
                     what === "app"
                       ? 'click "640,360"\ntype "hello" at "640,360"\npress Enter\nwait 1'
-                      : 'click "Sign in"\ntype "me@example.com" into "E-mail"\nscroll to "Pricing"\nwait 1'
+                      : 'click "Sign in"\ntype "me@example.com" into "E-mail"\nscroll to "Pricing"\nmark "19 dollars"\nwait 1'
                   }
                   onChange={(e) => setSteps(e.target.value)}
                 />

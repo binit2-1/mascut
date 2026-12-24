@@ -12,19 +12,19 @@ import (
 
 // Step is one thing done on a page while it is filmed.
 type Step struct {
-	Do     string  // wait | scroll | click | point | type | press | shot
+	Do     string  // wait | scroll | click | point | mark | type | press | shot
 	Target string  // a CSS selector, or words that are on the page
 	Text   string  // what is typed, the key, or the name of a still
 	Num    float64 // seconds, or points to scroll
 }
 
 // Help is how steps are written, for people and agents.
-const Help = `wait 1.5 | scroll 900 | scroll to "Pricing" | scroll to bottom | point at "Sign in" | click "Sign in" | type "me@example.com" into "E-mail" | press Enter | shot`
+const Help = `wait 1.5 | scroll 900 | scroll to "Pricing" | scroll to bottom | point at "Sign in" | mark "a sentence on the page" | click "Sign in" | type "me@example.com" into "E-mail" | press Enter | shot`
 
 var (
 	quoted  = `(?:"([^"]+)"|'([^']+)'|“([^”]+)”|(\S.*?))`
 	typing  = regexp.MustCompile(`(?i)^type\s+` + quoted + `\s+(?:into|in|at)\s+` + quoted + `$`)
-	at      = regexp.MustCompile(`(?i)^(?:(click)(?:\s+(?:on|at))?|(point)(?:\s+(?:at|to))?|(scroll)\s+to)\s+` + quoted + `$`)
+	at      = regexp.MustCompile(`(?i)^(?:(click)(?:\s+(?:on|at))?|(point)(?:\s+(?:at|to))?|(scroll)\s+to|(mark))\s+` + quoted + `$`)
 	numbers = regexp.MustCompile(`(?i)^(wait|scroll)\s+(-?[\d.]+)\s*(?:s|px|seconds?|pixels?)?$`)
 	press   = regexp.MustCompile(`(?i)^press\s+(enter|escape|tab|space|down|up|left|right)$`)
 	still   = regexp.MustCompile(`(?i)^(?:shot|screenshot)(?:\s+` + quoted + `)?$`)
@@ -101,7 +101,7 @@ func parse(s string) (Step, error) {
 		return Step{Do: "shot", Text: first(m[1:])}, nil
 	}
 	if m := at.FindStringSubmatch(s); m != nil {
-		return Step{Do: strings.ToLower(first(m[1:4])), Target: first(m[4:])}, nil
+		return Step{Do: strings.ToLower(first(m[1:5])), Target: first(m[5:])}, nil
 	}
 	return Step{}, fmt.Errorf("%q is not a step. Steps are: %s", s, Help)
 }

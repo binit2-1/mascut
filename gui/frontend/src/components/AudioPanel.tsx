@@ -1,5 +1,6 @@
 // The Audio panel: levels, the library of sound effects and the music finder.
 import {
+  ArrowsInLineHorizontal,
   CircleNotch,
   CursorClick,
   Info,
@@ -63,6 +64,18 @@ export default function AudioPanel(p: Props) {
       <Button type="button" variant="outline" className="add-main" onClick={p.onSetup}>
         <Notepad size={16} /> Script & voice
       </Button>
+      {!!(p.plan.audio as { transcript?: string } | undefined)?.transcript && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy !== ""}
+          title="Takes too long pauses out of the voice. Pictures and faces move along. A pause written as ... stays longer"
+          onClick={() => void save("pauses", () => Api.ShortenPauses(p.dir))}
+        >
+          <ArrowsInLineHorizontal size={14} /> Shorten the pauses in the voice
+        </Button>
+      )}
       <Mixer {...p} />
       <fieldset className="find-kinds" aria-label="What to add">
         <button type="button" aria-pressed={tab === "sound"} onClick={() => setTab("sound")}>

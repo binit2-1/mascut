@@ -126,6 +126,33 @@ func hearing(u *user, dir, work, url string) {
 	u.shot("broken")
 	u.click(dialog + `.querySelector("[aria-label=Close]")`)
 
+	// The voice: one sentence as a shout, and shorter pauses.
+	u.click(`document.querySelector(".tl-beat")`)
+	u.at(`document.querySelector("select[aria-label=\"Normal or shouted\"]")`)
+	loudness := func(n string) {
+		was := read(dir).Audio.Narration
+		u.js(`(()=>{const s=document.querySelector("select[aria-label=\"Normal or shouted\"]");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"` + n + `");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
+		for range 60 {
+			if nap(100 * time.Millisecond); read(dir).Audio.Narration != was {
+				return
+			}
+		}
+	}
+	loudness("3")
+	u.expect("a sentence can be shouted", read(dir).Beats[0].Voices == 3)
+	u.shot("shout")
+	loudness("1")
+	u.expect("and be normal again", read(dir).Beats[0].Voices == 0)
+	u.click(button("Audio"))
+	long := read(dir).Beats
+	u.click(button("Shorten the pauses in the voice"))
+	for range 600 {
+		if nap(100 * time.Millisecond); read(dir).Beats[len(long)-1].End < long[len(long)-1].End {
+			break
+		}
+	}
+	u.expect("the pauses get shorter", read(dir).Beats[len(long)-1].End < long[len(long)-1].End)
+
 	// In the chat a file joins the message.
 	answer := func(a string) {
 		line, _ := json.Marshal(map[string]string{"type": "result", "result": a})

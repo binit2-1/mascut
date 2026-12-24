@@ -163,6 +163,9 @@ func NewRecording(pr *project.Project, file, clean string) (Recorded, error) {
 		}
 		pl.Audio.Narration, pl.Audio.Transcript, pl.Audio.Voice = narration, times, nil
 		pl.Captions.Words = nil
+		for i := range pl.Beats {
+			pl.Beats[i].Voices = 0 // shouts were in the old voice
+		}
 		words := align.Words(align.ScriptOf(pl), heard)
 		if rep.Moved {
 			follow(pl, before, words)

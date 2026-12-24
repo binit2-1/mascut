@@ -39,6 +39,7 @@ headlines and posts. Draw the idea instead, or ask the person for a file of thei
   "sounds": [                     // optional, few: see audio.md
     { "at": 2.4, "asset": "sfx-buzzer", "gain": 0.35, "dur": 0.6, "hush": 0 }
   ],
+  "voices": 3,                    // only written by `mascut voice --line b33 --shout 3`: never set it yourself, the sound would not change
   "commentary": false,            // true when the narration talks over a third-party clip
   "notes": "free text"
 }

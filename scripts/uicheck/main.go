@@ -499,7 +499,9 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 `
 	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(program), 0o755))
 	check(os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexit 1\n"), 0o755)) // signed out
-	check(os.Setenv("PATH", bin+":"+os.Getenv("PATH")))
+	if mode != "serve" {                                                                   // to look at or to film: with the AI that is really there
+		check(os.Setenv("PATH", bin+":"+os.Getenv("PATH")))
+	}
 
 	if mode == "character" {
 		check(os.Setenv("XDG_DATA_HOME", filepath.Join(work, "data")))

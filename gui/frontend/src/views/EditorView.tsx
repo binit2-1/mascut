@@ -731,6 +731,14 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                     ed.setError(errorText(err));
                   }
                 }}
+                onShout={async (beat, voices) => {
+                  try {
+                    await ed.settled();
+                    accept(await Api.Shout(dir, beat, voices));
+                  } catch (err) {
+                    ed.setError(errorText(err));
+                  }
+                }}
                 fps={fps}
                 count={selected.length}
                 playhead={playhead}

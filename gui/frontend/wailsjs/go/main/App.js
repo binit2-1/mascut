@@ -382,6 +382,14 @@ export function Setup(arg1) {
   return window['go']['main']['App']['Setup'](arg1);
 }
 
+export function ShortenPauses(arg1) {
+  return window['go']['main']['App']['ShortenPauses'](arg1);
+}
+
+export function Shout(arg1, arg2, arg3) {
+  return window['go']['main']['App']['Shout'](arg1, arg2, arg3);
+}
+
 export function SignInAgent(arg1) {
   return window['go']['main']['App']['SignInAgent'](arg1);
 }

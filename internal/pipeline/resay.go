@@ -177,6 +177,7 @@ func resay(ctx context.Context, pr *project.Project, pl *plan.Plan, beat, text s
 	}
 	pl.Stretch(words[first].Start, words[end-1].End, grown) // the pauses keep their length
 	pl.Beats[at].Text = text
+	pl.Beats[at].Voices = 0 // the new voice is a plain one
 	pl.Audio.Narration, pl.Audio.Transcript = narration, times
 	return nil
 }

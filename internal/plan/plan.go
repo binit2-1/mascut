@@ -111,6 +111,7 @@ type Beat struct {
 	Overlays   []Overlay `json:"overlays,omitempty"`
 	Sounds     []Sound   `json:"sounds,omitempty"`     // sound effects, see sound.go
 	Sfx        []Sfx     `json:"sfx,omitempty"`        // no longer played; kept so older plans open
+	Voices     int       `json:"voices,omitempty"`     // copies of the voice on top of each other: a shout (pipeline.Shout)
 	Commentary bool      `json:"commentary,omitempty"` // narrator comments over a third-party clip
 	Notes      string    `json:"notes,omitempty"`      // free text for the human/agent, ignored by render
 }

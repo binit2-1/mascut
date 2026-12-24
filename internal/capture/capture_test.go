@@ -3,6 +3,7 @@ package capture
 import (
 	"context"
 	"fmt"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,12 +16,12 @@ import (
 )
 
 func TestParse(t *testing.T) {
-	steps, err := Parse(`wait 1.5; click "Sign in; now"`, "type \"me@example.com\" into 'E-mail'\nscroll 600\nscroll to bottom", `point at #price`, "press Enter", "shot", `click at "30,40"`)
+	steps, err := Parse(`wait 1.5; click "Sign in; now"`, "type \"me@example.com\" into 'E-mail'\nscroll 600\nscroll to bottom", `point at #price`, `mark "It’s about time"`, "press Enter", "shot", `click at "30,40"`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Step{{Do: "wait", Num: 1.5}, {Do: "click", Target: "Sign in; now"}, {Do: "type", Text: "me@example.com", Target: "E-mail"}, {Do: "scroll", Num: 600},
-		{Do: "scroll", Target: "bottom"}, {Do: "point", Target: "#price"}, {Do: "press", Text: "enter"}, {Do: "shot"}, {Do: "click", Target: "30,40"}}
+		{Do: "scroll", Target: "bottom"}, {Do: "point", Target: "#price"}, {Do: "mark", Target: "It’s about time"}, {Do: "press", Text: "enter"}, {Do: "shot"}, {Do: "click", Target: "30,40"}}
 	if fmt.Sprint(steps) != fmt.Sprint(want) {
 		t.Errorf("got  %v\nwant %v", steps, want)
 	}
@@ -103,5 +104,48 @@ func TestFilmingAList(t *testing.T) {
 	}
 	if len(f.Spots) != 3 || f.Spots[1].Y <= f.Spots[0].Y {
 		t.Errorf("%+v", f.Spots)
+	}
+}
+
+// The marker goes over words that run through several elements and lines, also
+// with other quotes and spaces, and only over what is really on the page.
+func TestMark(t *testing.T) {
+	if _, err := run.FindChrome(); err != nil {
+		t.Skip(err)
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<body style="margin:0;font:20px sans-serif"><div style="height:1500px"></div><p style="width:300px">Before. It’s <b>almost   always</b> someone giving the advice to only ever store UTC. After.</p><div style="height:900px"></div>`)
+	}))
+	defer s.Close()
+	film := func(words string) (*Film, error) {
+		return Web{URL: s.URL, Local: true, Width: 640, Height: 360, Still: true, Steps: []Step{{Do: "mark", Target: words}}}.Film(context.Background(), t.TempDir())
+	}
+	f, err := film("it's almost always someone giving the advice")
+	if err != nil || len(f.Stills) != 1 {
+		t.Fatal(f, err)
+	}
+	file, err := os.Open(f.Stills[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	im, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yellow, all := 0, im.Bounds().Dx()*im.Bounds().Dy()
+	for y := range im.Bounds().Dy() {
+		for x := range im.Bounds().Dx() {
+			if r, g, b, _ := im.At(x, y).RGBA(); r>>8 > 240 && g>>8 > 200 && b>>8 < 60 {
+				yellow++
+			}
+		}
+	}
+	if share := float64(yellow) / float64(all); share < 0.005 || share > 0.1 {
+		t.Errorf("%.2f%% of the picture is marked", 100*share)
+	}
+	if _, err := film("never always"); err == nil {
+		t.Error("marked words that are not there")
 	}
 }

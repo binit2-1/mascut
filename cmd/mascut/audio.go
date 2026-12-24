@@ -21,7 +21,7 @@ import (
 
 func init() {
 	register("audio", "<in> -o <out.wav> [--clean natural|strong] [--denoise] [--tighten 0.6] [--no-deess]  clean narration to -14 LUFS", cmdAudio)
-	register("voice", "[dir] [--engine local|elevenlabs|sarvam|espeak] [--voice-id ID] [--lang en|hi] [--yes] | --list | --from recording.mp4 [--line b08 [--text \"new words\"]] [--clean natural|strong|off]  narration from script.txt, or your own recording", cmdVoice)
+	register("voice", "[dir] [--engine local|elevenlabs|sarvam|espeak] [--voice-id ID] [--lang en|hi] [--yes] | --list | --from recording.mp4 [--line b08 [--text \"new words\"]] [--clean natural|strong|off] | --shorten-pauses | --line b08 --shout 3  narration from script.txt, or your own recording; shorter pauses; one sentence shouted", cmdVoice)
 }
 
 func cmdAudio(args []string) error {
@@ -93,6 +93,8 @@ func cmdVoice(args []string) error {
 	line := fs.String("line", "", "with --from: replace only this sentence, e.g. b08")
 	text := fs.String("text", "", "with --line: what the sentence says now, if the words changed")
 	clean := fs.String("clean", audio.Natural, "with --from: natural, strong or off")
+	pauses := fs.Bool("shorten-pauses", false, "take too long pauses out of the voice, alone or with --from; the pictures move along")
+	shout := fs.Int("shout", 0, "with --line: how many copies of the voice are heard together, 2 to 4; 1 is normal")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -109,6 +111,29 @@ func cmdVoice(args []string) error {
 	pr, pl, err := open(dirArg(pos))
 	if err != nil {
 		return err
+	}
+	if *shout != 0 {
+		if *line == "" || *from != "" {
+			return errors.New("--shout needs --line b08, and a voice that is in the video already")
+		}
+		if err := pipeline.Shout(pr, *line, *shout); err != nil {
+			return err
+		}
+		fmt.Printf("%s: %d voice(s) together\nnext: mascut render (undo: mascut edit undo)\n", *line, *shout)
+		return nil
+	}
+	if *pauses {
+		if *from != "" {
+			if err := ownVoice(ctx, pr, *from, *line, *text, *clean); err != nil {
+				return err
+			}
+		}
+		saved, err := pipeline.ShortenPauses(pr)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("pauses: %.1f s shorter\nnext: mascut render (undo: mascut edit undo)\n", saved)
+		return nil
 	}
 	if *from != "" {
 		return ownVoice(ctx, pr, *from, *line, *text, *clean)
@@ -136,6 +161,9 @@ func cmdVoice(args []string) error {
 		return err
 	}
 	pl.Audio.Language = c.Language // for the word times
+	for i := range pl.Beats {
+		pl.Beats[i].Voices = 0 // shouts were in the old voice
+	}
 	pl.Audio.Voice = &plan.Reader{Engine: c.Engine, Voice: c.Voice}
 	if err := pr.Save(pl); err != nil {
 		return err

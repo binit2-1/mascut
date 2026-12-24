@@ -77,6 +77,25 @@ func (s *Service) ClickSounds(dir string) (EditResult, error) {
 	return s.saved(dir, plan.Ref{}, err)
 }
 
+// ShortenPauses takes the too long pauses out of the voice.
+func (s *Service) ShortenPauses(dir string) (EditResult, error) {
+	pr, _, err := openPlan(dir)
+	if err != nil {
+		return EditResult{}, err
+	}
+	_, err = pipeline.ShortenPauses(pr)
+	return s.saved(dir, plan.Ref{}, err)
+}
+
+// Shout lays copies of a spoken sentence over each other; 1 is normal.
+func (s *Service) Shout(dir, beat string, voices int) (EditResult, error) {
+	pr, _, err := openPlan(dir)
+	if err != nil {
+		return EditResult{}, err
+	}
+	return s.saved(dir, plan.Ref{Beat: beat, Kind: "beat"}, pipeline.Shout(pr, beat, voices))
+}
+
 // SetMusic makes a song the background music, quiet enough for a voice.
 // "" is no music.
 func (s *Service) SetMusic(dir, what string) (EditResult, error) {

@@ -59,10 +59,13 @@ mascut capture screen --seconds 8 --dir my-video     # what the person sees
 ```
 
 - The result is one of the person's own clips or pictures (`my-…`). `--shot` takes a picture instead of a clip, `-o file.mp4` writes a file, `--phone` films upright.
-- Steps: `wait 1.5`, `scroll 900`, `scroll to "Pricing"`, `scroll to bottom`, `point at "…"`, `click "…"`, `type "…" into "…"`, `press Enter`, `shot`. Quote the words that stand on the page, or give a CSS selector. In a program give pixels: `click at "640,360"`; take a `--shot` first to see where things are.
+- Steps: `wait 1.5`, `scroll 900`, `scroll to "Pricing"`, `scroll to bottom`, `point at "…"`, `mark "…"`, `click "…"`, `type "…" into "…"`, `press Enter`, `shot`. Quote the words that stand on the page, or give a CSS selector. In a program give pixels: `click at "640,360"`; take a `--shot` first to see where things are.
 - Choosing from a list on a page: `click "Mood"` (or what the list shows now), then `click "Angry"`. The opened list is in the picture.
 - When a click changes something elsewhere on the page, set `camera` points yourself so that both the click and the change are seen.
 - The clip remembers where it was clicked (`spots` in the plan), and the camera goes there by itself. Then `mascut sound clicks <dir>` puts a quiet mouse click on every click that is seen; they do not count as sound effects. Add it when the person wants to hear the clicks.
+- Video and sound on the page play in time with the film, so a player, a demo or an editor can be filmed while it plays. A live stream cannot.
+- **An article is never shown without its line marked.** `mark "words on the page"` scrolls there and draws a yellow marker over them, line by line, on light and dark pages: `mascut capture web https://blog.example/post --do 'mark "the sentence you talk about"; wait 1.5'`. Copy the words from the page exactly. Mark one sentence or the headline, at most two lines, and let the marker start on the word the narration says. `--shot` gives a marked picture.
+- The pointer is a big pixel arrow and slides to every click, which throws out blue rays. Keep the slide in the cut: start a shot before the pointer sets off, not at the click.
 - Film short: 2 to 5 seconds, and let the thing the narration talks about happen last. Loading times are left out by themselves.
 - Look at the clip afterwards (`mascut media look`, or frames of it), then write its note.
 - **`capture screen` only when the person asks for it in this conversation.** Private things may be on their screen. Never do it on your own idea. Say what will be in the picture and let them start it.

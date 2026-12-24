@@ -547,7 +547,11 @@ func (a *App) SoundData(id string) (string, error)        { return a.svc.SoundDa
 func (a *App) AddSound(dir, what string, at float64) (gui.EditResult, error) {
 	return a.svc.AddSound(dir, what, at)
 }
-func (a *App) ClickSounds(dir string) (gui.EditResult, error)    { return a.svc.ClickSounds(dir) }
+func (a *App) ClickSounds(dir string) (gui.EditResult, error)   { return a.svc.ClickSounds(dir) }
+func (a *App) ShortenPauses(dir string) (gui.EditResult, error) { return a.svc.ShortenPauses(dir) }
+func (a *App) Shout(dir, beat string, voices int) (gui.EditResult, error) {
+	return a.svc.Shout(dir, beat, voices)
+}
 func (a *App) SetMusic(dir, what string) (gui.EditResult, error) { return a.svc.SetMusic(dir, what) }
 func (a *App) Songs(dir, query string) gui.SongList              { return a.svc.Songs(dir, query) }
 func (a *App) FindAudio(query, kind string) (gui.FoundMedia, error) {

@@ -204,6 +204,10 @@ export function Settings():Promise<gui.Settings>;
 
 export function Setup(arg1:string):Promise<gui.Setup>;
 
+export function ShortenPauses(arg1:string):Promise<gui.EditResult>;
+
+export function Shout(arg1:string,arg2:string,arg3:number):Promise<gui.EditResult>;
+
 export function SignInAgent(arg1:string):Promise<Array<agent.Account>>;
 
 export function SkipVersion(arg1:string):Promise<void>;

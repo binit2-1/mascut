@@ -85,6 +85,38 @@ If they still hear the room, use `--clean strong` on the original file, never on
 sound a little thin. `mascut edit undo` brings the old voice back. If a recording is refused because it does not say
 the script, ask which words are right before you change anything. Find ids with `mascut timeline <dir>`.
 
+### Shorter pauses
+
+People leave gaps to breathe and to read the next line. For a fast video take them out right after the
+recording, before you place pictures:
+
+```sh
+mascut voice <dir> --from recording.mp4 --shorten-pauses   # both at once
+mascut voice <dir> --shorten-pauses                        # a voice that is already in the video
+```
+
+Pictures, faces, sounds and captions move along, and no word is touched. A pause inside a sentence becomes
+0.14 s, after a sentence 0.26 s, and after `...` 0.55 s. So write `...` in the script where the silence is the
+joke ("The honored one... Sorry."). By hand: Audio > Shorten the pauses in the voice.
+
+### A shout: the same voice on top of itself
+
+One angry sentence gets far stronger when copies of the same voice lie over each other, a little lower and
+higher and a few hundredths of a second apart:
+
+```sh
+mascut voice <dir> --line b33 --shout 3    # 2 to 4 voices; 1 makes it normal again
+```
+
+- Give the outburst a beat of its own, and only the words that are shouted ("And now I'm angry!").
+- Draw it as big as it sounds: mood `angry`, then two or three quick cuts closer on the stressed word (scale 60,
+  then 80, then 110 and more, 0.15 to 0.2 s apart), `"move": "shake"`, and a dark red `backdrop` on the shot.
+- Come back at once: the next line in the normal voice with a calm face. That contrast is the joke.
+- At most once in a minute, and never for a sentence that explains something: words get harder to follow.
+- Last step: record, shorten the pauses and replace lines first. A new recording takes the shout away.
+
+By hand: click the sentence on the timeline, then Voice > Shout.
+
 Tips for the person: 15 to 20 cm from the phone, a room with soft things in it, fan off, and send the file as
 a document.
 

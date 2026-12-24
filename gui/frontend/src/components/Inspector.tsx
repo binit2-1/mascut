@@ -401,6 +401,8 @@ type Props = {
   playhead: Playhead;
   count: number; // how many items are selected
   onEdit: (e: EditInput) => void;
+  /** Lays copies of a sentence's voice over each other; 1 is normal. */
+  onShout: (beat: string, voices: number) => void;
   /** Opens the chat about the selected item. */
   onAskAI: () => void;
   onImportFont: (target: Ref) => Promise<void>;
@@ -416,6 +418,7 @@ export default function Inspector({
   playhead,
   count,
   onEdit,
+  onShout,
   onAskAI,
   onImportFont,
   onPickBackground,
@@ -589,6 +592,22 @@ export default function Inspector({
           onSet={(v) => set(f.k, v)}
         />
       ))}
+      {selection.kind === "beat" && (
+        <Row label="Voice">
+          <NativeSelect
+            size="sm"
+            value={String(obj.voices || 1)}
+            aria-label="Normal or shouted"
+            title="The same voice several times on top of each other: a shout"
+            onChange={(e) => onShout(selection.beat, Number(e.target.value))}
+          >
+            <NativeSelectOption value="1">Normal</NativeSelectOption>
+            <NativeSelectOption value="2">Shout, 2 voices</NativeSelectOption>
+            <NativeSelectOption value="3">Shout, 3 voices</NativeSelectOption>
+            <NativeSelectOption value="4">Shout, 4 voices</NativeSelectOption>
+          </NativeSelect>
+        </Row>
+      )}
       {isText && <TextStyle obj={obj} onSet={(value) => onEdit({ op: "set", ref: selection, value })} />}
       {(more.length > 0 || item) && (
         <details className="insp-more">

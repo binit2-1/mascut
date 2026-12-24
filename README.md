@@ -94,6 +94,8 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list`. Voices you cloned at Sarvam are listed first |
 | `mascut create ... --own-media` | Nothing from the internet: no memes, photos, logos or clips. Writing "no memes" in the idea does the same |
 | `mascut voice [dir] --from recording.mp4` | Your own voice: cleans echo, noise and a boxy sound (`--clean natural\|strong\|off`), then moves every picture and face with its word. `--line b08` replaces only one sentence |
+| `mascut voice [dir] --shorten-pauses` | Takes too long pauses out of the voice; pictures and faces move along. Also together with `--from` |
+| `mascut voice [dir] --line b08 --shout 3` | One sentence as a shout: the same voice two to four times on top of itself. `--shout 1` is normal again |
 | `mascut sound list\|search\|add` | Sound effects: 32 in the library (all CC0), your own files (`keep`), or free ones online (`--web`). `mascut sound add buzzer --word "one mouth"` puts one right after a spoken word. `mascut plan validate` warns when there are too many, too loud, or two at once |
 | `mascut music search\|add` | Over 100 songs by mood that any video may use, set about 30 dB under the voice; or your own file |
 | `mascut create ... --sounds --music fun` | A first draft with a few sound effects and quiet music |
@@ -103,7 +105,7 @@ script → narration → plan → assets → validate → freeze → render.
 | `mascut build` / `preview` / `render` / `check` | Compile, open HyperFrames Studio, render + check frames and loudness |
 | `mascut create ... --media <file or folder>` | Your own pictures and clips, placed where the words are about them. `--use "login.png=when I talk about signing in"` says when, `--private` keeps them from the AI |
 | `mascut media add\|list\|look\|note` | Your own files in a project, and what is known about them |
-| `mascut capture web\|project\|app\|screen` | Films a website, your own project, a program or your screen for the video, with clicks and typing (`--do`) |
+| `mascut capture web\|project\|app\|screen` | Films a website, your own project, a program or your screen for the video, with clicks and typing (`--do`); `mark "words"` runs a yellow marker over a line of an article |
 | `mascut assets providers\|search\|add\|list\|use` | Local media library with provenance |
 | `mascut create --script text.txt <dir>` | The same from a finished script, read aloud as it is |
 | `mascut skill install [ws]`, `mascut golden [ws]` | Skill pack (`--global` for every folder, `--upgrade` refreshes the guides), regression check |

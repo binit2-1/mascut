@@ -102,6 +102,7 @@ a second; `angry` brows on a smiling mood, unless it is mischief; a face change 
 ## Rules
 - **On screen 50 to 75 % of the time**, in stretches of 2 to 6 seconds, away for 1 to 3 seconds between them.
 - **Away** when one word fills the frame, for a full-frame meme or photo, and while code, a table or a page has to be read.
+- **One real outburst.** For a line like "And now I'm angry!" stack the voice too: `mascut voice <dir> --line b33 --shout 3` ("A shout" in `editing.md`).
 - **Calm most of the time.** `surprised`, `sad`, `angry`, `disappointed`, `crying` and `tired` together at most once every 20 seconds. Never from a
   cheerful mood straight to one of them in the same sentence.
 - **A new mood on a new phrase**, on its first word: put the next overlay where the last one ends, with the same
