@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,11 @@ func characterAgent(bin string) {
 		check(err)
 		check(os.WriteFile(filepath.Join(bin, name), line, 0o644))
 	}
+	art, err := os.ReadFile("assets/characters/milo/milo.svg")
+	check(err)
+	line, err := json.Marshal(map[string]string{"type": "result", "result": strings.Replace(string(art), ">", "><title>Dot</title>", 1)})
+	check(err)
+	check(os.WriteFile(filepath.Join(bin, "sketch"), line, 0o644))
 	answer("make", map[string]any{"ink": c["ink"], "skin": c["skin"], "parts": c["parts"], "moods": c["moods"]})
 	sad := c["moods"].(map[string]any)["sad"].(map[string]any)
 	sad["mouth"] = -0.21
@@ -28,7 +34,12 @@ func characterAgent(bin string) {
 	check(os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
 if [ "$1" = auth ]; then echo '{"loggedIn":true,"subscriptionType":"pro"}'; exit; fi
 sleep 0.5
-if cat | grep -q 'wants this mood changed'; then cat `+bin+`/redo; else cat `+bin+`/make; fi
+q=$(cat)
+case "$q" in
+*"wants this mood changed"*) cat `+bin+`/redo ;;
+*"as an SVG"*) cat `+bin+`/sketch ;;
+*) cat `+bin+`/make ;;
+esac
 echo
 `), 0o755))
 }
@@ -43,6 +54,19 @@ func characters(u *user, dir string) {
 	u.click(`document.querySelector(".lib-panel .char-pick button:last-child")`)
 	u.wait(`!!` + in(".create-file"))
 	u.shot("characters-empty")
+	u.click(in(".chars-describe textarea"))
+	u.write("a small ink blot with glasses")
+	u.click(button("Draw it for me"))
+	u.wait(`!!` + in(".chars-describe img") + ` && !` + in(".chars-busy"))
+	nap(300 * time.Millisecond)
+	u.shot("characters-described")
+	u.expect("a description becomes a drawing with a name", u.js(in(".chars-new > .chars-name input")+".value") == "Dot")
+	u.click(in(".chars-describe textarea"))
+	u.write("a red scarf")
+	u.click(button("Change the drawing"))
+	u.wait(in(".chars-describe textarea") + `.value==="" && !` + in(".chars-busy"))
+	u.expect("and can be changed before it is used", true)
+	u.click(button("Start over"))
 	u.click(in(".create-file"))
 	u.wait(`!!` + in(".chars-name"))
 	u.shot("characters-chosen")

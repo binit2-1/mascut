@@ -1612,6 +1612,18 @@ textarea:not([data-slot]) {
   display: grid;
   gap: 6px;
 }
+.chars-describe {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.chars-describe .chars-name {
+  width: 100%;
+}
+.chars-describe img {
+  height: 260px;
+  justify-self: center;
+}
 .chars-busy {
   display: flex;
   align-items: end;

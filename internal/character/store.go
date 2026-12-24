@@ -468,11 +468,7 @@ Only path, rect, circle, ellipse, line, polyline, polygon, g and gradients. Answ
 	if err != nil {
 		return "", err
 	}
-	i, j := strings.Index(answer, "<svg"), strings.LastIndex(answer, "</svg>")
-	if i < 0 || j < i {
-		return "", errors.New("the AI sent no drawing. Try again, or use the picture as it is")
-	}
-	return answer[i : j+6], nil
+	return svgIn(answer)
 }
 
 // measureSkin finds the colour around the eyes and the mouth of a picture. They

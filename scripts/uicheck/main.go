@@ -223,7 +223,7 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 							emit("create:event", e)
 							return
 						}
-						if name == "NewCharacter" || name == "ChangeMood" {
+						if name == "NewCharacter" || name == "ChangeMood" || name == "DrawCharacter" {
 							emit("character:event", e)
 							return
 						}

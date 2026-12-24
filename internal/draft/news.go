@@ -234,7 +234,11 @@ func (d *job) visit(ctx context.Context, ls []string, enough int) {
 
 // references finds the pages that settle the facts of a timeless video.
 func (d *job) references(ctx context.Context, about, query string) error {
-	d.step("Looking up the official sources about %s", query)
+	if query == "" {
+		d.step("Looking up the official sources")
+	} else {
+		d.step("Looking up the official sources about %s", query)
+	}
 	var found struct{ Pages []string }
 	err := d.small(ctx, agent.Request{Web: true, Tier: agent.Fast, Effort: "low", Prompt: clock() + `Find the pages a video about this should rely on and can show on screen:
 <request>

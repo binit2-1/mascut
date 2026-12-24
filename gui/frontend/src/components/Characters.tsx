@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { Api, errorText } from "../lib/api";
 import {
@@ -30,6 +31,11 @@ export default function Characters() {
   const [file, setFile] = useState("");
   const [name, setName] = useState("");
   const [redraw, setRedraw] = useState(false);
+  /** What the AI should draw, or change in the drawing it made. */
+  const [wish, setWish] = useState("");
+  const [picture, setPicture] = useState("");
+  /** The name Mascut put in, which gives way to a better one. */
+  const [suggested, setSuggested] = useState("");
   const { engine, setEngine, accounts } = useAgents();
   const [remark, setRemark] = useState("");
   const [busy, setBusy] = useState("");
@@ -70,6 +76,7 @@ export default function Characters() {
         setId(made.id);
         setAdding(false);
         setFile("");
+        setPicture("");
         setName("");
       }
       setRemark("");
@@ -80,13 +87,28 @@ export default function Characters() {
       setBusy("");
     }
   };
+  const suggest = (better: string) => {
+    setName((n) => (n && n !== suggested ? n : better));
+    setSuggested(better);
+  };
   const pick = async () => {
     const chosen = await Api.PickDrawing().catch(() => "");
     if (!chosen) return;
     setFile(chosen);
+    setPicture("");
     setRedraw(false);
-    setName((n) => n || (chosen.split("/").at(-1) ?? "").replace(/\.\w+$/, ""));
+    suggest((chosen.split("/").at(-1) ?? "").replace(/\.\w+$/, ""));
   };
+
+  const draw = () =>
+    run(picture ? "Changing it…" : "Drawing it…", async () => {
+      const made = await Api.DrawCharacter(wish.trim(), picture ? file : "", engine);
+      setFile(made.file);
+      setPicture(made.picture);
+      suggest(made.name);
+      setWish("");
+      return undefined;
+    });
 
   const progress = busy && (
     <div className="chars-busy" role="status">
@@ -159,24 +181,68 @@ export default function Characters() {
           {add ? (
             <section className="chars-new">
               <p>
-                Give Mascut one drawing of your character. The AI makes it explain, point, laugh, cry and
-                more, and its mouth follows the voice of your video.
+                Describe your character, or give Mascut one drawing of it. The AI makes it explain, point,
+                laugh, cry and more, and its mouth follows the voice of your video.
               </p>
-              <button
-                type="button"
-                className="create-file"
-                data-chosen={!!file || undefined}
-                disabled={!!busy}
-                onClick={() => void pick()}
+              <form
+                className="chars-describe"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void draw();
+                }}
               >
-                <ImageSquare size={22} weight="light" />
-                <strong>{file ? file.split("/").at(-1) : "Choose a drawing"}</strong>
-                <small>
-                  {file
-                    ? "Click to choose another"
-                    : "An SVG moves best. A PNG works too, with less movement"}
-                </small>
-              </button>
+                {picture && <img src={picture} alt="The character as it is drawn now" />}
+                <Label className="chars-name">
+                  {picture ? "Is it right? Say what to change" : "What does it look like?"}
+                  <Textarea
+                    value={wish}
+                    disabled={!!busy}
+                    rows={2}
+                    placeholder={
+                      picture
+                        ? "For example: bigger glasses, and a red scarf"
+                        : "For example: a tired robot in a green hoodie, with one bent antenna"
+                    }
+                    onChange={(e) => setWish(e.target.value)}
+                  />
+                </Label>
+                <div className="chars-row">
+                  <Button type="submit" variant="outline" className="pill" disabled={!wish.trim() || !!busy}>
+                    {picture ? "Change the drawing" : "Draw it for me"}
+                  </Button>
+                  {picture && !busy && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="pill"
+                      onClick={() => {
+                        setFile("");
+                        setPicture("");
+                        suggest("");
+                      }}
+                    >
+                      Start over
+                    </Button>
+                  )}
+                </div>
+              </form>
+              {!picture && (
+                <button
+                  type="button"
+                  className="create-file"
+                  data-chosen={!!file || undefined}
+                  disabled={!!busy}
+                  onClick={() => void pick()}
+                >
+                  <ImageSquare size={22} weight="light" />
+                  <strong>{file ? file.split("/").at(-1) : "Or use a drawing of your own"}</strong>
+                  <small>
+                    {file
+                      ? "Click to choose another"
+                      : "An SVG moves best. A PNG works too, with less movement"}
+                  </small>
+                </button>
+              )}
               {file && (
                 <>
                   <Label className="chars-name">
@@ -193,13 +259,13 @@ export default function Characters() {
                       Draw it again as an SVG, so its head and arms can move. It will look a little different
                     </Label>
                   )}
-                  <div className="create-ai">
-                    <span>Made with</span>
-                    {engines}
-                    <small>Takes a few minutes, once. Videos use it again at no extra cost.</small>
-                  </div>
                 </>
               )}
+              <div className="create-ai">
+                <span>Made with</span>
+                {engines}
+                <small>Takes a few minutes, once. Videos use it again at no extra cost.</small>
+              </div>
               {progress}
               {!busy && (
                 <div className="chars-row">

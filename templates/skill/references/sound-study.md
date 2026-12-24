@@ -61,6 +61,6 @@ Loudest moment of an effect, compared with the loud parts of the voice (median):
 | Music | 26 to 37 dB under the voice (`musicGain` about 0.07); `hush` before the strongest joke, once or twice per video |
 | Whooshes | none |
 
-`mascut validate` warns when a plan breaks these.
+`mascut plan validate` warns when a plan breaks these.
 
 Our own choice, stricter than the source: he puts effects right on words. In Mascut the word stays free where possible, so the effect comes right after the word it belongs to.

@@ -174,6 +174,14 @@ func (a *App) NewCharacter(file, name, engine string, redraw bool) (gui.Characte
 	defer done()
 	return a.svc.NewCharacter(ctx, file, name, engine, redraw, a.characterEvent)
 }
+func (a *App) DrawCharacter(about, file, engine string) (gui.Sketch, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.Sketch{}, err
+	}
+	defer done()
+	return a.svc.DrawCharacter(ctx, about, file, engine, a.characterEvent)
+}
 func (a *App) ChangeMood(id, mood, remark, engine string) (gui.CharacterInfo, error) {
 	ctx, done, err := a.startAgent()
 	if err != nil {

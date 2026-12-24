@@ -2,7 +2,9 @@ package gui
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"os"
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/character"
@@ -54,6 +56,23 @@ func (s *Service) CharacterMoods() []character.MoodInfo { return character.Moods
 // NewCharacter makes a character and its moods from an SVG or a picture.
 func (s *Service) NewCharacter(ctx context.Context, file, name, engine string, redraw bool, on func(agent.Event)) (CharacterInfo, error) {
 	return shown(character.New(ctx, file, name, engine, redraw, on))
+}
+
+// Sketch is a character the AI drew from a description, to look at before it
+// gets its moods.
+type Sketch struct {
+	character.Drawing
+	Picture string `json:"picture"` // a data address
+}
+
+// DrawCharacter draws one from a description, or changes an earlier drawing.
+func (s *Service) DrawCharacter(ctx context.Context, about, file, engine string, on func(agent.Event)) (Sketch, error) {
+	d, err := character.Sketch(ctx, about, file, engine, on)
+	if err != nil {
+		return Sketch{}, err
+	}
+	data, err := os.ReadFile(d.File)
+	return Sketch{d, "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(data)}, err
 }
 
 // SampleCharacter adds the one that comes with Mascut.

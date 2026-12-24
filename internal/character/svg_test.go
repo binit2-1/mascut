@@ -64,3 +64,13 @@ func TestCleanKeepsOnlyTheDrawing(t *testing.T) {
 		t.Errorf("%q %v", f, err)
 	}
 }
+
+func TestSvgIn(t *testing.T) {
+	got, err := svgIn("Here it is:\n```svg\n<svg viewBox=\"0 0 1 1\"><g/></svg>\n```")
+	if err != nil || got != `<svg viewBox="0 0 1 1"><g/></svg>` {
+		t.Fatalf("%q %v", got, err)
+	}
+	if _, err := svgIn("I cannot draw."); err == nil {
+		t.Fatal("an answer without a drawing was taken")
+	}
+}

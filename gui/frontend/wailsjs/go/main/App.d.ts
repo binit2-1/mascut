@@ -70,6 +70,8 @@ export function CreateVideo(arg1:gui.NewVideo):Promise<gui.ProjectInfo>;
 
 export function Drafting(arg1:string):Promise<project.Drafting>;
 
+export function DrawCharacter(arg1:string,arg2:string,arg3:string):Promise<gui.Sketch>;
+
 export function Export(arg1:string):Promise<string>;
 
 export function ExportVideo(arg1:string,arg2:string):Promise<string>;

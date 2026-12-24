@@ -114,6 +114,10 @@ export function Drafting(arg1) {
   return window['go']['main']['App']['Drafting'](arg1);
 }
 
+export function DrawCharacter(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DrawCharacter'](arg1, arg2, arg3);
+}
+
 export function Export(arg1) {
   return window['go']['main']['App']['Export'](arg1);
 }

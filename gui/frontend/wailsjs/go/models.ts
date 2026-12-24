@@ -869,6 +869,22 @@ export namespace gui {
 		    return a;
 		}
 	}
+	export class Sketch {
+	    file: string;
+	    name: string;
+	    picture: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Sketch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.name = source["name"];
+	        this.picture = source["picture"];
+	    }
+	}
 	export class SongList {
 	    mood: string;
 	    moods: string[];

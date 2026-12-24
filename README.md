@@ -55,8 +55,16 @@ mascut assets add "wikimedia:File:Rust programming language black logo.svg" --id
 mascut golden .
 ```
 
+**A video grows like code in a project.** Open it and write in the **AI** panel "now show what happens when two of them write at once", or ask it to suggest scenes, or drop
+your next recording there. The new part gets the same voice, look and character and goes into the same video, at the end or after the sentence you name; everything that was
+there stays as it is, and one undo takes it out. The film button above the timeline does the same without asking an AI for ideas. From the terminal: `mascut extend`.
+
+**As long as you like.** Anything over about 100 seconds is written in chapters and made in parts of about a minute, so the limit is your computer's disk and your AI plan, not
+Mascut. Count on 5 to 10 minutes of work for each minute of video. If the AI reaches its limit or the computer is switched off, **Carry on** in the editor (or `--resume`)
+goes on with the first part that is not finished.
+
 In the editor, right-click a picture, clip, sticker, sentence or the music and choose **Ask AI**: only that part changes.
-Under **Characters** on the home screen, upload a drawing of your own character and look at its moods; then choose it under **Told by** when you create a video, or add it by hand from **Stickers**.
+Under **Characters** on the home screen, describe your own character or upload a drawing of it, and look at its moods; then choose it under **Told by** when you create a video, or add it by hand from **Stickers**.
 
 With an agent, from any folder: run `make install` once. It puts `mascut` in `~/.local/bin` and the skill where Claude Code,
 Codex and other agents look for it (`mascut skill install --global`). Then ask for "a 30-second video about Go channels, told by Milo".
@@ -70,16 +78,18 @@ script → narration → plan → assets → validate → freeze → render.
 | Command | What it does |
 |---|---|
 | `mascut create <audio> <dir>` | A whole first draft from only a recording (`--with claude`, `codex`, `antigravity` or `opencode`, `--resume <dir>`) |
+| `mascut extend <dir> "what comes next"` | Adds a part to a finished video: script, same voice, pictures. `--audio part.mp3` is your own recording of it, `--script part.txt` your own words, `--after b05` or `--after start` the place, `--seconds 40` the length. Stops at the script and the plan for your approval like `create`; `--resume` carries on |
 | `mascut agents` | Which AI agents are here and signed in; `models <agent>` and `use <agent> --main M --quick M` choose their models |
 | `mascut create --idea "..." <dir>` | The same from a line of text. It is built on pages Mascut has opened (news articles, official documentation, repositories, papers), listed in `sources.md`; it asks for a link when it finds none (`--source URL` gives one up front). `--background` sets what is behind everything: `black`, `#rrggbb`, or a picture or video file. It stops twice for your approval, at the script and at the plan of shots, before anything is spent or downloaded (`--yes` skips that; `--plan-only` stops at the plan, and `--resume <dir> --change "..."` changes it). `--character NAME` has a saved character tell it |
-| `mascut character new <drawing.svg>` | Your own character: the AI gives one drawing seventeen moods (explaining, idea, worried, proud, crying, …) and its mouth follows the sounds of the voice ([Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync), fetched once). A PNG works too, with less movement (`--redraw` turns it into an SVG first). Also `list`, `sample`, `redo <name> <mood> "arms higher"`, `remove` |
+| `mascut character new --describe "a tired robot in a green hoodie"` | Your own character without a drawing: the AI draws it, then gives it its moods. `mascut character draw "..."` only draws it, and `draw <file.svg> "bigger glasses"` changes the drawing, until you like it |
+| `mascut character new <drawing.svg>` | The same from a drawing of your own: the AI gives it seventeen moods (explaining, idea, worried, proud, crying, …) and its mouth follows the sounds of the voice ([Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync), fetched once). A PNG works too, with less movement (`--redraw` turns it into an SVG first). Also `list`, `sample`, `redo <name> <mood> "arms higher"`, `remove` |
 | `mascut character build <folder>` | A character that acts with its face: several poses without a face, plus one face with separate brows, lids, irises and mouths, all SVG. It raises one brow, squints, looks at the thing beside it, and every mood gets its own pose and look. Change a file and build again; no AI needed. `mascut character use <name> <project>` adds a character to a project |
 | `mascut new <dir>` | Create a project (plan.json, script.txt, audio/, fonts/) |
 | `mascut make <audio> <script>` | Narration + script → MP4 in one go |
 | `mascut voice [dir]` | Narration from script.txt. `--engine local` (default, free), `elevenlabs` or `sarvam` (ask before spending), `espeak`. `--lang en\|hi`, `--voice-id`, `--list`. Voices you cloned at Sarvam are listed first |
 | `mascut create ... --own-media` | Nothing from the internet: no memes, photos, logos or clips. Writing "no memes" in the idea does the same |
 | `mascut voice [dir] --from recording.mp4` | Your own voice: cleans echo, noise and a boxy sound (`--clean natural\|strong\|off`), then moves every picture and face with its word. `--line b08` replaces only one sentence |
-| `mascut sound list\|search\|add` | Sound effects: 32 in the library (all CC0), your own files (`keep`), or free ones online (`--web`). `mascut sound add buzzer --word "one mouth"` puts one right after a spoken word. `mascut validate` warns when there are too many, too loud, or two at once |
+| `mascut sound list\|search\|add` | Sound effects: 32 in the library (all CC0), your own files (`keep`), or free ones online (`--web`). `mascut sound add buzzer --word "one mouth"` puts one right after a spoken word. `mascut plan validate` warns when there are too many, too loud, or two at once |
 | `mascut music search\|add` | Over 100 songs by mood that any video may use, set about 30 dB under the voice; or your own file |
 | `mascut create ... --sounds --music fun` | A first draft with a few sound effects and quiet music |
 | `mascut audio <in> -o <out>` | Clean narration: -14 LUFS, de-esser, compressor, `--denoise`, `--tighten 0.6` |

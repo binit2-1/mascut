@@ -12,6 +12,9 @@ The target look is measured, not guessed: read `references/fireship-study.md` on
 
 ## Make a video: the short way
 
+**Is there a video already?** "Add", "continue", "make it longer", "now explain…", "here is the next recording": then the human wants more of the *same*
+project, not a new one. Use `mascut extend` (below). Only a separate video gets a folder of its own.
+
 `mascut create` does the whole job: script, voice, plan of shots, real pictures, style check, corrections. Use it
 unless the human wants to build the video by hand. `mascut` is on the PATH; if it is not, ask the human to run
 `make install` in the Mascut project.
@@ -23,6 +26,8 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
 2. **Add what the human asked for**, and nothing they did not:
    - `--character NAME`: a drawn narrator. `mascut character list` shows the saved ones, `mascut character sample` adds Milo,
      `mascut character new drawing.svg` makes one from the human's drawing (2 to 4 minutes, once).
+     No drawing? `mascut character draw "a tired robot in a green hoodie"` draws one (1 to 2 minutes). Show it to the human, change it with
+     `mascut character draw <file.svg> "bigger glasses"`, then `mascut character new <file.svg> --name NAME`.
      `mascut character build <folder>` makes one that acts with its brows, eyes and gaze, from several poses and one face (below).
    - `--background black` (or `#rrggbb`, or a picture or video file) instead of the faint grid.
    - `--own-media`: nothing from the internet: no memes, GIFs, photos, logos or clips, only text, code, diagrams, numbers and
@@ -48,6 +53,21 @@ unless the human wants to build the video by hand. `mascut` is on the PATH; if i
    description, tags and subtitles into `<dir>/publish/`. Look at the thumbnails; to change one, `mascut edit <dir>/publish/thumbnail-2 …` like any
    project, then `mascut thumbnail <dir> --refresh`. Without an AI: `--words "2 TO 4 WORDS"`.
 8. **Report** the path of the MP4, what is unverified in the credits, and anything that still looks wrong. Never publish it.
+
+## More of the same video
+
+`mascut extend <dir> "what comes next, in 30 seconds"` writes, reads, plans and builds a new part in the project and joins it in. It knows what was
+said and shown before and after, uses the same voice, look and character, and leaves everything else as it is.
+- Where: at the end, or `--after b05` (`mascut timeline <dir>` shows the sentences), or `--after start`.
+- From the human's own recording: `--audio part.mp3`. If the video is read by a person, ask for one: a machine's voice in the middle stands out.
+  From finished words: `--script part.txt`. How long: `--seconds 40`, or "to 3 minutes" in the text.
+- `--plan-only`, then `--resume --change "..."`, then `--resume --yes`, exactly as with `create`. `--media`, `--source` and `--sounds` work too.
+- Asked for ideas? Read `script.txt` and offer two to four scenes in one line each, with their place and length. Extend only when the human has chosen.
+- "Take it out again" is `mascut edit undo --dir <dir>` right after it.
+
+**Long videos.** There is no limit in Mascut: over 100 seconds it writes in chapters and works in parts of about a minute. It takes 5 to 10 minutes and
+about the tokens of one short video for each minute, so tell the human before you start ten minutes of video, and offer to begin with the first two.
+Everything finished is kept. After a limit, an error or a restart: `mascut create --resume <dir> --yes` (or `mascut extend <dir> --resume --yes`).
 
 **In a sandbox** (Codex, or Claude Code with one): `mascut create`, `render` and `frame` start an AI, Chrome and FFmpeg and use the network, so
 ask to run them outside of the sandbox. "Could not answer" or a Chrome that does not start means you are still inside. Do not write a

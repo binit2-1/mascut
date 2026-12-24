@@ -15,7 +15,7 @@ import (
 )
 
 func init() {
-	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with AGENT]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
+	register("character", "[list | sample | new <drawing.svg|picture.png> [--name N] [--redraw] | new --describe \"a tired robot in a hoodie\" | draw \"description\" | draw <drawing.svg> \"what to change\" | build <folder> | use <name> <project> | redo <name> <mood> \"what to change\" | remove <name>] [--with AGENT]  drawn figures that speak the narration, with a mood for every feeling", cmdCharacter)
 }
 
 func findCharacter(name string) (*character.Character, error) {
@@ -36,6 +36,7 @@ func cmdCharacter(args []string) error {
 	with := fs.String("with", "claude", "the AI that draws the moods: "+agent.IDs())
 	name := fs.String("name", "", "what to call it (default: the file's name)")
 	redraw := fs.Bool("redraw", false, "have a picture drawn again as shapes, so its head and arms can move")
+	describe := fs.String("describe", "", "make one without a drawing: what it looks like")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -59,7 +60,7 @@ func cmdCharacter(args []string) error {
 	case len(pos) == 0 || pos[0] == "list":
 		list, err := character.List()
 		if len(list) == 0 && err == nil {
-			fmt.Println("no characters yet: mascut character new <drawing.svg>, or mascut character sample")
+			fmt.Println("no characters yet: mascut character new <drawing.svg>, mascut character new --describe \"a tired robot in a hoodie\", or mascut character sample")
 		}
 		for _, c := range list {
 			if err := show(c, nil); err != nil {
@@ -69,6 +70,26 @@ func cmdCharacter(args []string) error {
 		return err
 	case pos[0] == "sample":
 		return show(character.Sample())
+	case pos[0] == "new" && len(pos) == 1 && *describe != "":
+		d, err := character.Sketch(ctx, *describe, "", *with, on)
+		if err != nil {
+			return err
+		}
+		if *name == "" {
+			*name = d.Name
+		}
+		return show(character.New(ctx, d.File, *name, *with, false, on))
+	case pos[0] == "draw" && (len(pos) == 2 || len(pos) == 3):
+		about, old := pos[len(pos)-1], ""
+		if len(pos) == 3 {
+			old = pos[1]
+		}
+		d, err := character.Sketch(ctx, about, old, *with, on)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s: %s\nchange it: mascut character draw %s \"what to change\"\ngive it its moods: mascut character new %s --name %q\n", d.Name, d.File, d.File, d.File, d.Name)
+		return nil
 	case pos[0] == "new" && len(pos) == 2:
 		return show(character.New(ctx, pos[1], *name, *with, *redraw, on))
 	case pos[0] == "build" && len(pos) == 2:
@@ -105,5 +126,5 @@ func cmdCharacter(args []string) error {
 		}
 		return character.Remove(c.ID)
 	}
-	return errors.New("usage: mascut character [list | sample | new <file> | build <folder> | use <name> <project> | redo <name> <mood> <change> | remove <name>]")
+	return errors.New("usage: mascut character [list | sample | new <file> | new --describe <what it looks like> | draw <what it looks like> | build <folder> | use <name> <project> | redo <name> <mood> <change> | remove <name>]")
 }
