@@ -176,9 +176,10 @@ func Validate(pr *project.Project, pl *plan.Plan, final, allowUnverified bool) [
 }
 
 // Render builds and renders to renders/<name>.mp4 and writes credits.
-// quality is "draft" or "final". Progress goes to stderr.
-func Render(pr *project.Project, pl *plan.Plan, quality, outPath string, force bool) (string, error) {
-	return RenderWith(pr, pl, quality, outPath, force, progressBar())
+// quality is "draft" or "final". Progress goes to stderr. When ctx ends, it
+// stops and leaves nothing behind.
+func Render(ctx context.Context, pr *project.Project, pl *plan.Plan, quality, outPath string, force bool) (string, error) {
+	return RenderContext(ctx, pr, pl, quality, outPath, force, progressBar())
 }
 
 // RenderWith is Render with a progress callback (frames done, total), used

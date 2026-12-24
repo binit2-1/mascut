@@ -1,11 +1,9 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strings"
 
@@ -63,7 +61,7 @@ func cmdCapture(args []string) error {
 	if *phone {
 		size.Width, size.Height = 1080, 1920
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := stoppable()
 	defer stop()
 	work, err := os.MkdirTemp("", "mascut-capture-")
 	if err != nil {

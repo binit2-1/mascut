@@ -111,7 +111,9 @@ func cmdMake(args []string) error {
 		return err
 	}
 	step("rendering")
-	video, err := pipeline.Render(pr, pl, *quality, *out, false)
+	ctx, stop := stoppable()
+	defer stop()
+	video, err := pipeline.Render(ctx, pr, pl, *quality, *out, false)
 	if err != nil {
 		return err
 	}
@@ -251,7 +253,9 @@ func cmdRender(args []string) error {
 	if err := report(pipeline.Validate(pr, pl, *quality == "final", *allow)); err != nil {
 		return err
 	}
-	video, err := pipeline.Render(pr, pl, *quality, *out, *force)
+	ctx, stop := stoppable()
+	defer stop()
+	video, err := pipeline.Render(ctx, pr, pl, *quality, *out, *force)
 	if err != nil {
 		return err
 	}

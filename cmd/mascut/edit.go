@@ -428,7 +428,9 @@ func cmdFrame(args []string) error {
 		files = append(files, filepath.Join(dir, fmt.Sprintf("t%07.2f.png", t)))
 		labels = append(labels, fmt.Sprintf("%.2fs", t))
 	}
-	if err := pipeline.Stills(pr, pl, ts, files); err != nil {
+	ctx, stop := stoppable()
+	defer stop()
+	if err := pipeline.StillsContext(ctx, pr, pl, ts, files); err != nil {
 		return err
 	}
 	if len(files) == 1 {

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -40,6 +41,10 @@ func main() {
 		os.Exit(2)
 	}
 	if err := cmd.run(os.Args[2:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+		if errors.Is(err, context.Canceled) {
+			fmt.Fprintln(os.Stderr, "\nmascut "+name+": stopped")
+			os.Exit(130)
+		}
 		fmt.Fprintln(os.Stderr, "mascut "+name+": "+err.Error())
 		os.Exit(1)
 	}

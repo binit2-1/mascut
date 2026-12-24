@@ -1,12 +1,10 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
-	"os/signal"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/agent"
@@ -83,7 +81,7 @@ func cmdExtend(args []string) error {
 	if len(o.Mine) > 0 && !*private {
 		o.On(draft.Private(*with))
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := stoppable()
 	defer stop()
 	if *resume {
 		if u := draft.UnfinishedOf(o.Dir); u == nil || !u.Extend {

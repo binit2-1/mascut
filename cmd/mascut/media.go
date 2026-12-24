@@ -1,13 +1,10 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"os"
-	"os/signal"
 
 	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/draft"
@@ -116,7 +113,7 @@ func cmdMedia(args []string) error {
 		if len(l.Unseen()) > 0 {
 			fmt.Println("•", draft.Private(*with).Text)
 		}
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		ctx, stop := stoppable()
 		defer stop()
 		if err := media.Look(ctx, *with, pr.Dir, pl, func(e agent.Event) {
 			if e.Kind == "step" {
