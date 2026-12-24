@@ -65,7 +65,7 @@ your next recording there. The new part gets the same voice, look and character 
 there stays as it is, and one undo takes it out. The film button above the timeline does the same without asking an AI for ideas. From the terminal: `mascut extend`.
 
 **As long as you like.** Anything over about 100 seconds is written in chapters and made in parts of about a minute, so the limit is your computer's disk and your AI plan, not
-Mascut. Count on 5 to 10 minutes of work for each minute of video. If the AI reaches its limit or the computer is switched off, **Carry on** in the editor (or `--resume`)
+Mascut. Count on 10 to 20 minutes of work for each minute of video. If the AI reaches its limit or the computer is switched off, **Carry on** in the editor (or `--resume`)
 goes on with the first part that is not finished.
 
 In the editor, right-click a picture, clip, sticker, sentence or the music and choose **Ask AI**: only that part changes.

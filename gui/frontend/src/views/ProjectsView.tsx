@@ -347,7 +347,7 @@ export default function ProjectsView({
     <div className="home">
       <aside className="home-rail" aria-label="Home">
         <div className="home-logo">
-          <Logo size={40} />
+          <Logo size={30} />
         </div>
         <div className="home-actions">
           <Button type="button" className="pill home-new" onClick={() => setCreating(true)}>

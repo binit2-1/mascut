@@ -340,8 +340,8 @@ export default function CreateDialog({
         </Label>
         {!file && seconds > 100 && (
           <p className="notice" role="status">
-            A video this long is made in parts of about a minute, each in 5 to 10 minutes: about{" "}
-            {Math.round((seconds / 60) * 7.5)} minutes in all. Every part is saved, so it can carry on if your
+            A video this long is made in parts of about a minute, each in 10 to 20 minutes: about{" "}
+            {Math.round((seconds / 60) * 15)} minutes in all. Every part is saved, so it can carry on if your
             AI reaches its limit.
           </p>
         )}

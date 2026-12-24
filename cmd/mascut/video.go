@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -273,11 +274,11 @@ func cmdCheck(args []string) error {
 	if err != nil {
 		return err
 	}
-	video := filepath.Join(pr.RendersDir(), "video.mp4")
+	var video string
 	if len(pos) > 1 {
 		video = pos[1]
-	} else if m, _ := filepath.Glob(filepath.Join(pr.RendersDir(), "*.mp4")); len(m) > 0 {
-		video = m[0]
+	} else if video = newest(pr.RendersDir(), ".mp4"); video == "" {
+		return fmt.Errorf("there is no finished video yet: run mascut render %s first", dirArg(pos))
 	}
 	rep, err := pipeline.Check(pl, video, pr.RendersDir())
 	if err != nil {
@@ -319,6 +320,19 @@ func report(issues []validate.Issue) error {
 }
 
 func step(s string) { fmt.Println("==>", s) }
+
+// newest is the file in dir with this ending that was changed last, or "".
+func newest(dir, ext string) string {
+	entries, _ := os.ReadDir(dir)
+	var path string
+	var at time.Time
+	for _, e := range entries {
+		if i, err := e.Info(); err == nil && !e.IsDir() && filepath.Ext(e.Name()) == ext && (path == "" || i.ModTime().After(at)) {
+			path, at = filepath.Join(dir, e.Name()), i.ModTime()
+		}
+	}
+	return path
+}
 
 func copyFile(src, dst string) error {
 	b, err := os.ReadFile(src)

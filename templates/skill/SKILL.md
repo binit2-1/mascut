@@ -66,7 +66,7 @@ said and shown before and after, uses the same voice, look and character, and le
 - Asked for ideas? Read `script.txt` and offer two to four scenes in one line each, with their place and length. Extend only when the human has chosen.
 - "Take it out again" is `mascut edit undo --dir <dir>` right after it.
 
-**Long videos.** There is no limit in Mascut: over 100 seconds it writes in chapters and works in parts of about a minute. It takes 5 to 10 minutes and
+**Long videos.** There is no limit in Mascut: over 100 seconds it writes in chapters and works in parts of about a minute. It takes 10 to 20 minutes and
 about the tokens of one short video for each minute, so tell the human before you start ten minutes of video, and offer to begin with the first two.
 Everything finished is kept. After a limit, an error or a restart: `mascut create --resume <dir> --yes` (or `mascut extend <dir> --resume --yes`).
 
