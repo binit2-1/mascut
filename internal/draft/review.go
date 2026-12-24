@@ -24,6 +24,8 @@ type Review struct {
 	Shots  string `json:"shots,omitempty"` // a short count of what will be found and made
 	Moods  string `json:"moods,omitempty"` // the character's moods, each with the words it is for
 	Note   string `json:"note,omitempty"`  // why the last change was not made
+	Parts  int    `json:"parts,omitempty"` // of a long video: the plan is the first of so many
+	Dir    string `json:"dir"`             // where script.txt and storyboard.md are
 }
 
 // Decision is the answer. With no Change the draft goes on.
@@ -44,7 +46,7 @@ func (d *job) reviewScript(ctx context.Context, title, script string) (string, s
 			return title, script, nil
 		}
 		d.step("Waiting for you to approve the script")
-		a, err := d.o.Review(ctx, Review{Stage: "script", Title: title, Script: script, Words: len(strings.Fields(script)),
+		a, err := d.o.Review(ctx, Review{Stage: "script", Dir: d.pr.Dir, Title: title, Script: script, Words: len(strings.Fields(script)),
 			Cost: voice.Cost(d.o.Voice.Engine, len([]rune(script))), Note: note})
 		if err != nil {
 			return "", "", err
@@ -108,7 +110,7 @@ func (d *job) reviewShots(ctx context.Context, times string) error {
 		d.keep()
 		d.o.On(agent.Event{Kind: "plan", Text: d.outline()})
 		d.step("Waiting for you to approve the plan")
-		a, err := d.o.Review(ctx, Review{Stage: "shots", Title: d.pl.Title, Shots: d.summary(), Moods: d.moods(), Note: note})
+		a, err := d.o.Review(ctx, Review{Stage: "shots", Dir: d.pr.Dir, Title: d.pl.Title, Shots: d.summary(), Moods: d.moods(), Note: note})
 		if err != nil {
 			return err
 		}

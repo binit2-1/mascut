@@ -53,6 +53,8 @@ export type PPlan = {
     music?: string;
     narrationGain?: number;
     musicGain?: number;
+    /** Who read it; missing when a person speaks. */
+    voice?: { engine: string; voice?: string };
   };
   assets?: Record<string, { file: string; kind?: string; source?: string; duration?: number }>;
   [k: string]: unknown;

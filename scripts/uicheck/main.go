@@ -1,7 +1,7 @@
 // uicheck uses the desktop editor like a person would, in an invisible
 // browser, and saves pictures: go run ./scripts/uicheck <project> <out-dir>
 // A third argument "media" checks the voices, keys and online search instead,
-// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, "own" a person's own pictures and clips, "record" filming something from the app, "update" the note about a newer version, "publish" the kit and the thumbnails, and "create" checks how a new video is made, with a pretend draft.
+// "background" the backgrounds, "character" making and using a character, "ask" the AI about one item, "own" a person's own pictures and clips, "record" filming something from the app, "update" the note about a newer version, "publish" the kit and the thumbnails, "extend" adding parts to a video and carrying on with a stopped one, and "create" checks how a new video is made, with a pretend draft.
 //
 // It works on a temporary copy of the project and its own settings folder,
 // and never opens a window. Build the frontend first (scripts/quick-build.sh).
@@ -219,6 +219,10 @@ func rpc(svc *gui.Service) http.HandlerFunc {
 				}
 				if m.Type().In(i) == reflect.TypeFor[func(agent.Event)]() {
 					in = append(in, reflect.ValueOf(func(e agent.Event) {
+						if name == "ExtendVideo" || name == "CarryOn" {
+							emit("create:event", e)
+							return
+						}
 						if name == "NewCharacter" || name == "ChangeMood" {
 							emit("character:event", e)
 							return
@@ -473,6 +477,9 @@ func main() {
 	if mode == "ask" {
 		askProject(dir)
 	}
+	if mode == "extend" {
+		extendProject(dir)
+	}
 	check(os.MkdirAll(filepath.Join(work, "config"), 0o755))
 	check(os.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")))
 	check(os.MkdirAll(os.Args[2], 0o755))
@@ -594,6 +601,11 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	}
 	if mode == "publish" {
 		publishing(u, dir, work)
+		u.finish()
+		return
+	}
+	if mode == "extend" {
+		extending(u, dir, work)
 		u.finish()
 		return
 	}

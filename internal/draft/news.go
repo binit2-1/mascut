@@ -146,6 +146,7 @@ func (d *job) fromPerson(ctx context.Context, why string) *source {
 // events, otherwise official documentation, announcements and the like.
 // Everything it keeps was opened by Mascut, not only named by the AI.
 func (d *job) research(ctx context.Context, about string) error {
+	d.looked = true
 	if d.o.OwnOnly { // the script may still be looked up; pages are not shown
 		return ctx.Err()
 	}

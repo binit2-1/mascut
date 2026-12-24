@@ -46,6 +46,8 @@ export function CancelExport():Promise<void>;
 
 export function CaptionStyles():Promise<Array<theme.CaptionStyle>>;
 
+export function CarryOn(arg1:string,arg2:string,arg3:boolean):Promise<gui.ProjectInfo>;
+
 export function ChangeMood(arg1:string,arg2:string,arg3:string,arg4:string):Promise<gui.CharacterInfo>;
 
 export function CharacterMoods():Promise<Array<character.MoodInfo>>;
@@ -72,6 +74,8 @@ export function Export(arg1:string):Promise<string>;
 
 export function ExportVideo(arg1:string,arg2:string):Promise<string>;
 
+export function ExtendVideo(arg1:string,arg2:gui.NewPart):Promise<gui.ProjectInfo>;
+
 export function FindAudio(arg1:string,arg2:string):Promise<gui.FoundMedia>;
 
 export function FindMedia(arg1:string,arg2:string,arg3:string):Promise<gui.FoundMedia>;
@@ -83,6 +87,8 @@ export function ForgetSound(arg1:string):Promise<void>;
 export function Formats():Promise<Array<plan.FormatSpec>>;
 
 export function GenerateVoice(arg1:string,arg2:voice.Choice):Promise<void>;
+
+export function GiveUp(arg1:string):Promise<void>;
 
 export function GuessAudio(arg1:string):Promise<gui.AudioGuess>;
 
@@ -115,6 +121,8 @@ export function OpenKeyPage(arg1:string):Promise<void>;
 export function OpenProject(arg1:string):Promise<gui.ProjectInfo>;
 
 export function OwnFiles(arg1:Array<string>):Promise<gui.OwnFiles>;
+
+export function PartCost(arg1:string,arg2:gui.NewPart):Promise<string>;
 
 export function PickAttachment():Promise<string>;
 
@@ -211,6 +219,8 @@ export function SyncToNarration(arg1:string):Promise<void>;
 export function Themes():Promise<Array<gui.ThemeInfo>>;
 
 export function Thumbnails(arg1:string):Promise<Array<gui.Thumb>>;
+
+export function Unfinished(arg1:string):Promise<string>;
 
 export function UpdateNotice():Promise<boolean>;
 

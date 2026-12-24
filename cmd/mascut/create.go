@@ -77,11 +77,14 @@ func questions(o *draft.Options, approve bool) {
 			if r.Moods != "" {
 				fmt.Print("\nThe character's moods and their words:\n", strings.ReplaceAll(r.Moods, "**", ""))
 			}
-			fmt.Printf("\nThe plan: %s.\nEvery shot is in %s\n", r.Shots, filepath.Join(o.Dir, "storyboard.md"))
+			fmt.Printf("\nThe plan: %s.\nEvery shot is in %s\n", r.Shots, filepath.Join(r.Dir, "storyboard.md"))
+			if r.Parts > 1 {
+				fmt.Printf("This is the first of %d parts. The others are made the same way, and keep what you change here.\n", r.Parts)
+			}
 			change, err := read(ctx, "Enter to make it, or say what to change > ")
 			return draft.Decision{Change: change}, err
 		}
-		file := filepath.Join(o.Dir, "script.txt")
+		file := filepath.Join(r.Dir, "script.txt")
 		cost := ""
 		if r.Cost != "" {
 			cost = " Reading it aloud costs " + r.Cost + "."
@@ -93,7 +96,10 @@ func questions(o *draft.Options, approve bool) {
 	}
 }
 
-var errPlanned = errors.New("the plan is ready")
+var (
+	errPlanned = errors.New("the plan is ready")
+	planned    string // where that plan can be read
+)
 
 // planning stops at the plan of shots, after one change if there is one.
 func planning(change string) func(context.Context, draft.Review) (draft.Decision, error) {
@@ -108,6 +114,7 @@ func planning(change string) func(context.Context, draft.Review) (draft.Decision
 			change = ""
 			return d, nil
 		}
+		planned = filepath.Join(r.Dir, "storyboard.md")
 		return draft.Decision{}, errPlanned
 	}
 }
@@ -184,6 +191,9 @@ func cmdCreate(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	from := draft.FromAudio
+	if *resume {
+		from = draft.Resume
+	}
 	if (*idea != "" || text != "") && !*resume {
 		from = draft.FromIdea
 		if err := voice.Ready(*c); err != nil {
@@ -211,16 +221,10 @@ func cmdCreate(args []string) error {
 		*figure = c.ID
 	}
 	o := draft.Options{Character: *figure, Background: bg, BackgroundFile: bgFile, Idea: *idea, Script: text, Voice: *c, Language: c.Language, Audio: pos[0], Dir: pos[1], Title: *title, Format: *format, Engine: *with, Looks: *looks, Resume: *resume, OwnOnly: *own, Sounds: *sounds, Music: *music, Sources: sources, Mine: files,
-		On: func(e agent.Event) {
-			switch e.Kind {
-			case "step":
-				fmt.Println("•", e.Text)
-			case "search":
-				fmt.Println("  searched:", e.Text)
-			case "script":
-				fmt.Printf("\n%s\n\n", e.Text)
-			}
-		}}
+		On: printing}
+	if *resume {
+		o.Engine = chosen(fs, "with", *with)
+	}
 	if len(files) > 0 && !*private {
 		o.On(draft.Private(*with))
 	}
@@ -229,20 +233,7 @@ func cmdCreate(args []string) error {
 		o.Review = planning(*change)
 	}
 	r, err := from(ctx, o)
-	if errors.Is(err, errPlanned) {
-		fmt.Printf("\nThe plan is ready and nothing was downloaded yet. Read %s\nchange it: mascut create --resume %s --change \"...\"\nmake it:   mascut create --resume %[2]s --yes\n",
-			filepath.Join(o.Dir, "storyboard.md"), o.Dir)
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	fmt.Printf("\n%s\n%s\n%d shots, a cut every %.1fs, a change every %.1fs\n", r.Title, r.Dir, r.Pace.Shots, r.Pace.Cut, r.Pace.Change)
-	for _, i := range r.Issues {
-		fmt.Println(i)
-	}
-	fmt.Printf("next: open it in the Mascut app, or `mascut render %s`\n", r.Dir)
-	return nil
+	return ended(r, err, o.Dir, "create")
 }
 
 // given turns --media and --use into the files of the video.

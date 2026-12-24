@@ -66,6 +66,10 @@ export function CaptionStyles() {
   return window['go']['main']['App']['CaptionStyles']();
 }
 
+export function CarryOn(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CarryOn'](arg1, arg2, arg3);
+}
+
 export function ChangeMood(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ChangeMood'](arg1, arg2, arg3, arg4);
 }
@@ -118,6 +122,10 @@ export function ExportVideo(arg1, arg2) {
   return window['go']['main']['App']['ExportVideo'](arg1, arg2);
 }
 
+export function ExtendVideo(arg1, arg2) {
+  return window['go']['main']['App']['ExtendVideo'](arg1, arg2);
+}
+
 export function FindAudio(arg1, arg2) {
   return window['go']['main']['App']['FindAudio'](arg1, arg2);
 }
@@ -140,6 +148,10 @@ export function Formats() {
 
 export function GenerateVoice(arg1, arg2) {
   return window['go']['main']['App']['GenerateVoice'](arg1, arg2);
+}
+
+export function GiveUp(arg1) {
+  return window['go']['main']['App']['GiveUp'](arg1);
 }
 
 export function GuessAudio(arg1) {
@@ -204,6 +216,10 @@ export function OpenProject(arg1) {
 
 export function OwnFiles(arg1) {
   return window['go']['main']['App']['OwnFiles'](arg1);
+}
+
+export function PartCost(arg1, arg2) {
+  return window['go']['main']['App']['PartCost'](arg1, arg2);
 }
 
 export function PickAttachment() {
@@ -396,6 +412,10 @@ export function Themes() {
 
 export function Thumbnails(arg1) {
   return window['go']['main']['App']['Thumbnails'](arg1);
+}
+
+export function Unfinished(arg1) {
+  return window['go']['main']['App']['Unfinished'](arg1);
 }
 
 export function UpdateNotice() {

@@ -30,13 +30,14 @@ import BuildPanel from "../components/BuildPanel";
 import { CaptionsPanel } from "../components/CaptionsPanel";
 import Inspector from "../components/Inspector";
 import MediaBin from "../components/MediaBin";
+import PartDialog from "../components/PartDialog";
 import Player, { type Transport } from "../components/Player";
 import PublishDialog from "../components/PublishDialog";
 import SetupPanel from "../components/SetupPanel";
 import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan, type project as projectModels } from "../lib/api";
-import { useCreation } from "../lib/creation";
+import { carryOn, useCreation } from "../lib/creation";
 import { fileName, isAudio, isRecording, useFileDrop } from "../lib/drop";
 import {
   copyOf,
@@ -103,6 +104,16 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
   }, [openDir]);
   const [quality, setQuality] = useState("final");
   const [publishing, setPublishing] = useState(false);
+  const [adding, setAdding] = useState(false); // a part
+  // A draft or a part that was stopped can carry on.
+  const [unfinished, setUnfinished] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: looked at again whenever the making ends
+  useEffect(() => {
+    if (openDir)
+      Api.Unfinished(openDir)
+        .then(setUnfinished)
+        .catch(() => setUnfinished(""));
+  }, [openDir, locked]);
   const video = project?.thumbnailOf ?? ""; // this is a thumbnail of that video
   const [importing, setImporting] = useState(false);
   const importingRef = useRef(false);
@@ -357,8 +368,10 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     playing,
   ]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the making starts or ends
   useEffect(() => {
     if (making) setSide("chat");
+    else if (creation) void ed.load(); // what was made is in the file now
   }, [making]);
 
   if (!project) {
@@ -484,6 +497,18 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           </Button>
         </div>
       )}
+      {adding && ed.plan && (
+        <PartDialog
+          dir={dir}
+          plan={ed.plan}
+          after={
+            ed.selection && ed.selection.kind !== "marker"
+              ? ed.selection.beat
+              : (ed.plan.beats.find((b) => playhead.time >= b.start && playhead.time < b.end)?.id ?? "")
+          }
+          onClose={() => setAdding(false)}
+        />
+      )}
       {publishing && <PublishDialog dir={dir} onOpen={onOpen} onClose={() => setPublishing(false)} />}
       {result && (
         <p className="notice ok">
@@ -516,6 +541,37 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
             <p>{creation.script || "The timeline appears here once the voice is recorded."}</p>
           </div>
         </div>
+      )}
+      {unfinished && !locked && !video && (
+        <p className="notice" role="status">
+          {unfinished} {!empty && creation?.error}{" "}
+          <Button
+            type="button"
+            variant="link"
+            className="px-1"
+            onClick={() =>
+              void carryOn(dir, localStorage.getItem("agent-engine") ?? "").catch((e) =>
+                setNote(errorText(e)),
+              )
+            }
+          >
+            Carry on
+          </Button>
+          {unfinished.includes("part") && (
+            <Button
+              type="button"
+              variant="link"
+              className="px-1"
+              onClick={() =>
+                void Api.GiveUp(dir)
+                  .then(() => setUnfinished(""))
+                  .catch((e) => setNote(errorText(e)))
+              }
+            >
+              Forget it
+            </Button>
+          )}
+        </p>
       )}
       {empty && !making && creation?.error && (
         <p className="notice error" role="alert">
@@ -630,6 +686,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                     onSaved={accept}
                     onSeek={seek}
                     onCreateVideo={onCreateVideo}
+                    onAddPart={() => setAdding(true)}
                     files={attached}
                     onFiles={setAttached}
                     own={attachedOwn}

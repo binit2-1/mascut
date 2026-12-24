@@ -15,6 +15,8 @@ export type Review = {
   /** The character's moods, one line each: "- 1.2 **idea**: the words". */
   moods?: string;
   note?: string;
+  /** Of a long video: how many parts are made like the one shown. */
+  parts?: number;
 };
 
 export type Creation = {
@@ -32,6 +34,8 @@ export type Creation = {
   script: string;
   plan: { at: number; say: string; see: string }[];
   error: string;
+  /** It adds a part to a video that was there already. */
+  extends: boolean;
 };
 
 let current: Creation | null = null;
@@ -69,10 +73,11 @@ export function startCreation(
   request: string,
   make: () => Promise<gui.ProjectInfo>,
   onProject: (p: gui.ProjectInfo) => void,
+  into = "",
 ): Promise<void> {
   if (current?.running) return Promise.reject(new Error("Another video is still being made."));
   current = {
-    dir: "",
+    dir: into,
     request,
     steps: [],
     startedAt: Date.now(),
@@ -82,9 +87,11 @@ export function startCreation(
     script: "",
     plan: [],
     error: "",
+    extends: !!into,
   };
   set({});
   return new Promise((resolve, reject) => {
+    if (into) resolve(); // the project is open: what happens shows there
     const off = EventsOn("create:event", (e: { kind: string; text: string }) => {
       if (e.kind === "project") {
         Api.OpenProject(e.text)
@@ -121,3 +128,21 @@ export function startCreation(
       });
   });
 }
+
+/** Adds a part to the open video. Resolves once it is on its way. */
+export const startPart = (dir: string, part: gui.NewPart) =>
+  startCreation(
+    part.title || part.request || "Add my recording",
+    () => Api.ExtendVideo(dir, part),
+    () => {},
+    dir,
+  );
+
+/** Goes on with a video or a part that was stopped. */
+export const carryOn = (dir: string, engine: string) =>
+  startCreation(
+    "Carry on where it stopped",
+    () => Api.CarryOn(dir, engine, localStorage.getItem("approve") !== "no"),
+    () => {},
+    dir,
+  );

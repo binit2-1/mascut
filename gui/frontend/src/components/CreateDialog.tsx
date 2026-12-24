@@ -179,6 +179,10 @@ export default function CreateDialog({
                 <NativeSelectOption value="30">30 seconds</NativeSelectOption>
                 <NativeSelectOption value="60">1 minute</NativeSelectOption>
                 <NativeSelectOption value="120">2 minutes</NativeSelectOption>
+                <NativeSelectOption value="300">5 minutes</NativeSelectOption>
+                <NativeSelectOption value="600">10 minutes</NativeSelectOption>
+                <NativeSelectOption value="1200">20 minutes</NativeSelectOption>
+                <NativeSelectOption value="1800">30 minutes</NativeSelectOption>
               </NativeSelect>
               <span className="create-label">Read by</span>
               <VoicePicker value={voice} onChange={setVoice} />
@@ -334,6 +338,13 @@ export default function CreateDialog({
           />
           Let me approve the script and the plan first
         </Label>
+        {!file && seconds > 100 && (
+          <p className="notice" role="status">
+            A video this long is made in parts of about a minute, each in 5 to 10 minutes: about{" "}
+            {Math.round((seconds / 60) * 7.5)} minutes in all. Every part is saved, so it can carry on if your
+            AI reaches its limit.
+          </p>
+        )}
         {error && (
           <p role="alert" className="notice error">
             {error}

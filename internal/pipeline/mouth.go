@@ -31,11 +31,10 @@ func Sounds(pr *project.Project, pl *plan.Plan, wait bool) []lipsync.Sound {
 		return nil
 	}
 	wav := pr.Abs(pl.Audio.Narration)
-	key := printOf(wav)
-	if key == "" {
+	file := mouthFile(pr, wav)
+	if file == "" {
 		return nil
 	}
-	file := pr.Path(".mascut", strings.Replace(MouthFiles, "*", key, 1))
 	if s := readSounds(file); s != nil {
 		return s
 	}
@@ -78,6 +77,24 @@ func printOf(file string) string {
 	key := fmt.Sprintf("%x", h.Sum(nil)[:6])
 	prints.Store(at, key)
 	return key
+}
+
+// mouthFile is where the mouths heard in a recording are kept.
+func mouthFile(pr *project.Project, wav string) string {
+	key := printOf(wav)
+	if key == "" {
+		return ""
+	}
+	return pr.Path(".mascut", strings.Replace(MouthFiles, "*", key, 1))
+}
+
+func writeSounds(pr *project.Project, wav string, s []lipsync.Sound) {
+	file := mouthFile(pr, wav)
+	data, err := json.Marshal(s)
+	if len(s) == 0 || file == "" || err != nil || os.MkdirAll(filepath.Dir(file), 0o755) != nil {
+		return // it is listened to when it is needed
+	}
+	_ = os.WriteFile(file, data, 0o644)
 }
 
 func readSounds(file string) (s []lipsync.Sound) {

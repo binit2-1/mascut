@@ -37,6 +37,10 @@ func (d *job) finish(ctx context.Context) {
 	if d.o.Sounds || WantsSounds(d.o.Idea) {
 		d.effects(ctx)
 	}
+	d.music()
+}
+
+func (d *job) music() {
 	if d.o.Music != "" && d.pl.Audio.Music == "" {
 		what := d.o.Music
 		if !strings.Contains(what, ".") {

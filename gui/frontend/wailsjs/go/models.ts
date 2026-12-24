@@ -193,6 +193,58 @@ export namespace gui {
 	        this.nowQuick = source["nowQuick"];
 	    }
 	}
+	export class NewPart {
+	    title?: string;
+	    request: string;
+	    after: string;
+	    seconds: number;
+	    script?: string;
+	    audio?: string;
+	    file?: number;
+	    cost?: string;
+	    engine?: string;
+	    voice: voice.Choice;
+	    sounds?: boolean;
+	    approve?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new NewPart(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.request = source["request"];
+	        this.after = source["after"];
+	        this.seconds = source["seconds"];
+	        this.script = source["script"];
+	        this.audio = source["audio"];
+	        this.file = source["file"];
+	        this.cost = source["cost"];
+	        this.engine = source["engine"];
+	        this.voice = this.convertValues(source["voice"], voice.Choice);
+	        this.sounds = source["sounds"];
+	        this.approve = source["approve"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class OwnVoice {
 	    file: number;
 	    line?: string;
@@ -230,6 +282,7 @@ export namespace gui {
 	    found?: Record<string, plan.Asset>;
 	    voice?: OwnVoice;
 	    voiceOf?: string;
+	    extend?: NewPart[];
 	    revision: string;
 	
 	    static createFrom(source: any = {}) {
@@ -246,6 +299,7 @@ export namespace gui {
 	        this.found = this.convertValues(source["found"], plan.Asset, true);
 	        this.voice = this.convertValues(source["voice"], OwnVoice);
 	        this.voiceOf = source["voiceOf"];
+	        this.extend = this.convertValues(source["extend"], NewPart);
 	        this.revision = source["revision"];
 	    }
 	
@@ -550,6 +604,7 @@ export namespace gui {
 	        this.hidden = source["hidden"];
 	    }
 	}
+	
 	export class NewVideo {
 	    audio: string;
 	    idea: string;

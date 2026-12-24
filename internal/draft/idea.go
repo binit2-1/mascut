@@ -3,16 +3,12 @@ package draft
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/wrenlyte/mascut/internal/agent"
 	"github.com/wrenlyte/mascut/internal/plan"
-	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
 
@@ -26,17 +22,41 @@ func wordsPerSecond(language string) float64 {
 
 var lengthWords = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)[\s-]*(?:(seconds?|secs?|s|minutes?|mins?|m)\b|(सेकंड|सेकेंड|मिनट))`)
 
-// IdeaSeconds reads a length such as "30 sec" out of a request; 45 if none.
-func IdeaSeconds(idea string) float64 {
-	m := lengthWords.FindStringSubmatch(idea)
+// hours count only where they are clearly the length: a video "on the 24 hours
+// of Le Mans" is not a day long.
+var hourWords = regexp.MustCompile(`(?i)\b(\d+(?:\.\d+)?|an?|one|half an)[\s-]*(?:hours?|hrs?)[\s-]*(?:long\b|video\b|documentary\b)`)
+
+// maxSeconds is no limit of Mascut's: it only stops a slip of the finger.
+const maxSeconds = 4 * 3600
+
+func lengthIn(text string) (seconds float64, ok bool) {
+	if m := hourWords.FindStringSubmatch(text); m != nil {
+		n, err := strconv.ParseFloat(m[1], 64)
+		if err != nil {
+			n = 1
+		}
+		if strings.HasPrefix(strings.ToLower(m[1]), "half") {
+			n = 0.5
+		}
+		return max(10, min(n*3600, maxSeconds)), true
+	}
+	m := lengthWords.FindStringSubmatch(text)
 	if m == nil {
-		return 45
+		return 0, false
 	}
 	n, _ := strconv.ParseFloat(m[1], 64)
 	if strings.HasPrefix(strings.ToLower(m[2]), "m") || m[3] == "मिनट" {
 		n *= 60
 	}
-	return max(10, min(n, 600))
+	return max(10, min(n, maxSeconds)), true
+}
+
+// IdeaSeconds reads a length such as "30 sec" out of a request; 45 if none.
+func IdeaSeconds(idea string) float64 {
+	if s, ok := lengthIn(idea); ok {
+		return s
+	}
+	return 45
 }
 
 // IdeaLetters is about how many characters the script for a request will have,
@@ -69,6 +89,13 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 		return nil, err
 	}
 	defer d.close()
+	return d.tell(ctx, given)
+}
+
+// tell writes the script, unless there is one, has it read aloud and carries on
+// as with a recording.
+func (d *job) tell(ctx context.Context, given string) (*Result, error) {
+	o := d.o
 	d.step("Reading your idea")
 	if err := d.research(ctx, o.Idea); err != nil {
 		return nil, err
@@ -77,9 +104,9 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 		return nil, err
 	}
 	title, script := "", given
+	var err error
 	if given == "" {
-		d.step("Writing the script for %.0f seconds", o.Seconds)
-		if title, script, err = writeScript(ctx, d.o, d.brief(true)+d.mineFor()); err != nil {
+		if title, script, err = d.writeWords(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -90,6 +117,7 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 		d.pl.Title, d.o.Title = title, title
 		d.slug = slugOf(title)
 	}
+	d.pl.Audio.Voice = &plan.Reader{Engine: o.Voice.Engine, Voice: o.Voice.Voice}
 	if err := d.pr.Save(d.pl); err != nil {
 		return nil, err
 	}
@@ -102,8 +130,7 @@ func FromIdea(ctx context.Context, o Options) (*Result, error) {
 	if err := voice.Say(ctx, o.Voice, script, wav, o.Seconds); err != nil {
 		return nil, err
 	}
-	d.pl.Audio.Voice = &plan.Reader{Engine: o.Voice.Engine, Voice: o.Voice.Voice}
-	d.o.Audio, d.o.script = wav, script
+	d.o.Audio, d.o.script, d.o.Resume = wav, script, false
 	return d.make(ctx)
 }
 
@@ -114,51 +141,4 @@ func languageRule(language string) string {
 	}
 	return `The video is in Hindi. The title, the narration and all text on screen (stickers, cards, labels, name tags) are in everyday spoken Hindi, in Devanagari, the way young Indians talk about tech: common English words are fine, written in Devanagari in the narration. Company and product names on screen stay in Latin letters. "query", "alts" and "show" of pictures stay in English, because the picture sites are searched in English. The jokes should work for people in India.
 `
-}
-
-func writeScript(ctx context.Context, o Options, sources string) (title, script string, err error) {
-	web := ""
-	if agent.Searches(o.Engine) {
-		web = "Search the web first, two or three times: get today's facts, names, numbers and dates right.\n"
-	}
-	web = clock() + web + sources
-	target := int(o.Seconds * wordsPerSecond(o.Language))
-	prompt := fmt.Sprintf(`%s
-Write the narration for a video from this request:
-<request>
-%s
-</request>
-The request may be vague. Then choose the angle yourself: the most surprising true story, conflict or absurd fact about the topic. Never an encyclopedia entry.
-%sLength: %.0f seconds, so %d words, give or take 8. %s
-It is read by a machine voice: write numbers and symbols the way they are spoken when it would stumble ("C plus plus"), no headings, no stage directions, no emoji.
-%sAnswer with only JSON: {"title":"a lowercase teaser of 4 to 8 words","script":"the whole narration"}`,
-		skill.Guide(o.Dir, "script"), o.Idea, web, o.Seconds, target, ownScript(o.OwnOnly, o.files), languageRule(o.Language))
-	var last error
-	for range 2 {
-		answer, err := agent.Ask(ctx, agent.Request{Engine: o.Engine, Prompt: prompt, Web: true, Effort: "medium"}, func(e agent.Event) {
-			if e.Kind != "text" {
-				o.On(e)
-			}
-		})
-		if err != nil {
-			return "", "", err
-		}
-		var r struct{ Title, Script string }
-		if last = agent.Read(answer, &r); last == nil && strings.TrimSpace(r.Script) == "" {
-			last = errors.New("the script is empty")
-		}
-		if last == nil {
-			n := len(strings.Fields(r.Script))
-			if math.Abs(float64(n-target)) <= max(12, float64(target)*0.2) {
-				return r.Title, r.Script, nil
-			}
-			title, script = r.Title, r.Script
-			last = fmt.Errorf("it has %d words, not %d", n, target)
-		}
-		prompt += fmt.Sprintf("\n\nYour last answer could not be used: %v. Send the whole JSON again.", last)
-	}
-	if script != "" {
-		return title, script, nil // the pace of the voice evens it out
-	}
-	return "", "", fmt.Errorf("the script could not be written: %w", last)
 }

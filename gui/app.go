@@ -128,6 +128,29 @@ func (a *App) CreateVideo(v gui.NewVideo) (gui.ProjectInfo, error) {
 	})
 }
 
+// ExtendVideo adds a part to a video, and CarryOn goes on with one that was
+// stopped. Both report their progress like CreateVideo.
+func (a *App) ExtendVideo(dir string, n gui.NewPart) (gui.ProjectInfo, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.ProjectInfo{}, err
+	}
+	defer done()
+	return a.svc.ExtendVideo(ctx, dir, n, a.createEvent)
+}
+func (a *App) CarryOn(dir, engine string, approve bool) (gui.ProjectInfo, error) {
+	ctx, done, err := a.startAgent()
+	if err != nil {
+		return gui.ProjectInfo{}, err
+	}
+	defer done()
+	return a.svc.CarryOn(ctx, dir, engine, approve, a.createEvent)
+}
+func (a *App) createEvent(e agent.Event)                          { runtime.EventsEmit(a.ctx, "create:event", e) }
+func (a *App) PartCost(dir string, n gui.NewPart) (string, error) { return a.svc.PartCost(dir, n) }
+func (a *App) Unfinished(dir string) string                       { return a.svc.Unfinished(dir) }
+func (a *App) GiveUp(dir string) error                            { return a.svc.GiveUp(dir) }
+
 // Characters are the drawn figures that can speak a narration. Making one
 // reports its progress as "character:event"; StopAgent stops it.
 func (a *App) Characters() ([]gui.CharacterInfo, error)    { return a.svc.Characters() }

@@ -86,6 +86,12 @@ function Approval({ review: r }: { review: Review }) {
         <>
           <strong>Is this plan right?</strong>
           <small>{r.shots}. Nothing is downloaded yet.</small>
+          {!!r.parts && (
+            <small>
+              This is the first of {r.parts} parts. The others are made the same way, and keep what you change
+              here.
+            </small>
+          )}
           {r.moods && (
             <details className="build-moods">
               <summary>The character's moods</summary>
@@ -185,7 +191,9 @@ export default function BuildPanel({
       {c.question && <Question key={c.question} text={c.question} />}
       {c.running && (
         <footer className="build-foot">
-          <small>You can edit when it is done.</small>
+          <small>
+            {c.extends ? "The video stays as it is until the part is done." : "You can edit when it is done."}
+          </small>
           <Button type="button" size="sm" variant="outline" onClick={() => void Api.StopAgent()}>
             <Stop size={13} weight="fill" /> Stop
           </Button>

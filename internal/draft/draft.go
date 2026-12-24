@@ -72,6 +72,7 @@ type Options struct {
 	wishes []string // changes the person asked for, which later rounds must keep
 	figure string   // the character as an asset of this video
 	script string   // FromIdea: what the voice was given to read
+	story  string   // the narration a new part is written for, see Extend
 }
 
 // Result is the finished draft.
@@ -127,10 +128,33 @@ type job struct {
 	news    bool              // the video is about recent events
 	single  bool              // looking for a few pictures only: no draft is being made
 	asked   int
+
+	over  *job   // the video this is a part of, see parts.go
+	label string // "Part 2 of 8. "
+	about string // tells the AI what is around the part
+	slice bool   // the part is a piece of a longer narration
+
+	looked bool // articles were searched for
+}
+
+// top is the job of the whole video.
+func (d *job) top() *job {
+	for d.over != nil {
+		d = d.over
+	}
+	return d
+}
+
+// name is the part's place in the video, before each step.
+func (d *job) name() string {
+	if d.over == nil {
+		return d.label
+	}
+	return d.over.name() + d.label
 }
 
 func (d *job) step(f string, a ...any) {
-	text := fmt.Sprintf(f, a...)
+	text := d.name() + fmt.Sprintf(f, a...)
 	d.logf("== %s", text)
 	if d.pr != nil && !d.single {
 		p := project.Drafting{Step: text}
@@ -139,7 +163,7 @@ func (d *job) step(f string, a ...any) {
 			p.Have, p.Need = d.count()
 		}
 		d.placing.Unlock()
-		project.SetDrafting(d.pr.Dir, &p)
+		project.SetDrafting(d.top().pr.Dir, &p)
 	}
 	d.o.On(agent.Event{Kind: "step", Text: text})
 }
@@ -171,7 +195,7 @@ func begin(o Options) (*job, error) {
 	if o.Resume {
 		if d.pr, err = project.Open(o.Dir); err == nil {
 			if d.pl, err = d.pr.Plan(); err == nil {
-				o.Language = d.pl.Audio.Language
+				o.Language = cmp.Or(d.pl.Audio.Language, o.Language)
 				own := o.OwnOnly
 				o.OwnOnly = d.pl.OwnOnly
 				d.o = o
@@ -199,13 +223,20 @@ func begin(o Options) (*job, error) {
 	if d.work, err = os.MkdirTemp("", "mascut-draft-"); err != nil {
 		return nil, err
 	}
+	if !o.Resume {
+		if err := d.remember(Unfinished{}); err != nil {
+			return nil, err
+		}
+	}
 	o.On(agent.Event{Kind: "project", Text: d.pr.Dir})
 	return d, nil
 }
 
 func (d *job) close() {
 	os.RemoveAll(d.work)
-	project.SetDrafting(d.pr.Dir, nil)
+	if d.over == nil {
+		project.SetDrafting(d.pr.Dir, nil)
+	}
 	if d.log != nil {
 		d.log.Close()
 	}
@@ -220,9 +251,6 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			return nil, err
 		}
 	}
-	if _, err := os.Stat(pr.Abs(pl.Audio.Transcript)); o.Resume && err != nil {
-		return nil, errors.New("this draft was stopped before its voice was made. Its text is in script.txt: open the project in the app and choose Script & voice, or start again")
-	}
 	if d.words, err = transcript.Load(pr.Abs(pl.Audio.Transcript)); err != nil {
 		return nil, err
 	}
@@ -235,8 +263,11 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 	if err := d.know(ctx); err != nil {
 		return nil, err
 	}
+	if list := inParts(pl.Beats); len(list) > 1 {
+		return d.makeParts(ctx, list)
+	}
 	if !d.load() {
-		if o.Idea == "" { // an idea was looked up before its script was written
+		if !d.looked && !d.slice { // an idea was looked up before its script was written
 			var said []string
 			for _, b := range pl.Beats {
 				said = append(said, b.Text)
@@ -246,12 +277,12 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 			}
 		}
 		d.step("Planning the shots for %d sentences, %.0f seconds", len(pl.Beats), total)
-		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(d.o, spec, times, d.brief(false)+d.mineText()), Web: true, Effort: "medium"})
+		b, err := d.ask(ctx, agent.Request{Prompt: storyboardPrompt(d.o, spec, times, d.about+d.brief(false)+d.mineText()), Web: true, Effort: "medium"})
 		if err != nil {
 			return nil, fmt.Errorf("the storyboard failed: %w", err)
 		}
 		d.strip(b)
-		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats, Sounds: o.Sounds, Music: o.Music}
+		d.board = &board{Title: b.Title, Names: b.Names, Beats: pl.Beats, Sounds: o.Sounds, Music: o.Music, Wishes: o.wishes}
 		d.merge(b)
 		if err := d.complete(ctx, times); err != nil {
 			return nil, err
@@ -327,15 +358,21 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 		}
 		issues = next
 	}
+	return d.conclude(issues, func() { d.finish(ctx) })
+}
+
+// conclude writes down the sources and adds the sounds: the last steps of a
+// draft, short or long.
+func (d *job) conclude(issues []validate.Issue, sounds func()) (*Result, error) {
 	if d.hearing != nil {
 		<-d.hearing
 	}
 	if err := d.writeReferences(); err != nil {
 		return nil, err
 	}
-	d.finish(ctx)
+	sounds()
 	unused := d.unusedMine()
-	if len(unused) > 0 {
+	if len(unused) > 0 && d.over == nil {
 		d.step("Not used, because nothing in the video is about it: %s", strings.Join(unused, ", "))
 	}
 	pace := validate.PaceOf(d.pl)
@@ -344,7 +381,10 @@ func (d *job) make(ctx context.Context) (*Result, error) {
 	} else {
 		d.step("Draft ready, with %d things to check by hand", len(issues))
 	}
-	return &Result{Dir: pr.Dir, Title: d.pl.Title, Pace: pace, Issues: issues, Unused: unused}, nil
+	if d.over == nil {
+		d.finished()
+	}
+	return &Result{Dir: d.pr.Dir, Title: d.pl.Title, Pace: pace, Issues: issues, Unused: unused}, nil
 }
 
 // create makes the project folder.
@@ -653,14 +693,18 @@ func errorsOf(is []validate.Issue) []validate.Issue {
 func (d *job) save() error {
 	d.keep()
 	d.lib.Resolve(d.pl)
+	if err := d.writeScript(); err != nil {
+		return err
+	}
+	return d.pr.Save(d.pl)
+}
+
+func (d *job) writeScript() error {
 	var script []string
 	for _, b := range d.pl.Beats {
 		script = append(script, b.Text)
 	}
-	if err := os.WriteFile(d.pr.ScriptPath(), []byte(strings.Join(script, "\n")+"\n"), 0o644); err != nil {
-		return err
-	}
-	return d.pr.Save(d.pl)
+	return os.WriteFile(d.pr.ScriptPath(), []byte(strings.Join(script, "\n")+"\n"), 0o644)
 }
 
 // assemble writes the storyboard into the plan with real asset ids, and

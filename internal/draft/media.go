@@ -223,7 +223,7 @@ func (d *job) collect(ctx context.Context) error {
 			if d.single {
 				return errors.New("there is no internet connection, so no new pictures can be found")
 			}
-			return errors.New("the internet connection is gone, so no pictures can be found. Everything so far is saved: carry on later with `mascut create --resume " + d.o.Dir + "`")
+			return errors.New("the internet connection is gone, so no pictures can be found. Everything so far is saved: carry on later with `mascut create --resume " + d.top().o.Dir + "`")
 		}
 		d.step("Looking for %d pictures and clips", len(open))
 		var batches [][]*need

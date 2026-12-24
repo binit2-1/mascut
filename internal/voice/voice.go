@@ -6,6 +6,7 @@ package voice
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -170,12 +171,21 @@ func Say(ctx context.Context, c Choice, script, out string, seconds float64) err
 			limit = sarvamCloneLimit
 		}
 	}
-	var parts []string
+	var parts, paid []string
 	for i, text := range split(script, limit) {
-		sound, err := speak(ctx, e, c, text)
-		if err != nil {
-			return err
+		// What was paid for is kept until the whole script is read, so that a
+		// lost connection in a long one does not cost it twice.
+		kept := paidFile(e, c, text)
+		sound, err := os.ReadFile(kept)
+		if err != nil || len(sound) == 0 {
+			if sound, err = speak(ctx, e, c, text); err != nil {
+				return err
+			}
+			if os.MkdirAll(filepath.Dir(kept), 0o700) == nil {
+				_ = os.WriteFile(kept, sound, 0o600)
+			}
 		}
+		paid = append(paid, kept)
 		part := filepath.Join(work, fmt.Sprintf("part-%d", i))
 		if err := os.WriteFile(part, sound, 0o600); err != nil {
 			return err
@@ -190,7 +200,23 @@ func Say(ctx context.Context, c Choice, script, out string, seconds float64) err
 	if err != nil {
 		return err
 	}
-	return join([]string{joined}, out, tempo(got, seconds))
+	if err := join([]string{joined}, out, tempo(got, seconds)); err != nil {
+		return err
+	}
+	for _, f := range paid {
+		_ = os.Remove(f)
+	}
+	return nil
+}
+
+func paidFile(e Engine, c Choice, text string) string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	data, _ := json.Marshal(c)
+	sum := sha256.Sum256(append(append([]byte(e.ID), data...), text...))
+	return filepath.Join(dir, "mascut", "spoken", fmt.Sprintf("%x", sum[:12]))
 }
 
 // maxStretch is how much a paid reading is sped up or slowed down to fit. More

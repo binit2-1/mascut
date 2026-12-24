@@ -43,7 +43,7 @@ func cmdPublishKit(args []string) error {
 	var k publish.Kit
 	if *refresh {
 		if k, err = publish.Load(pr); err != nil {
-			return fmt.Errorf("there is no kit yet: %w", err)
+			return fmt.Errorf("there is no kit yet: leave out --refresh to have one written")
 		}
 	} else if k, err = publish.Make(ctx, pr, pl, agent.Resolve(*with), *change, say); err != nil {
 		return err

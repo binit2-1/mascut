@@ -65,20 +65,56 @@ func localReady() error {
 	return fmt.Errorf("the free voice is not set up yet. Run this once in a terminal, or use your own recording:\nuv venv %s && uv pip install --python %s kokoro-onnx soundfile", dir, p)
 }
 
+// localPiece is how much of a script is read at once, in characters: about two
+// minutes. A longer one is read piece by piece, all at the pace of the first.
+const localPiece = 2000
+
 // sayLocal reads with Kokoro. When the length is off it reads once more, a
 // little faster or slower.
 func sayLocal(ctx context.Context, c Choice, script, out, work string, seconds float64) error {
+	pieces := split(script, localPiece)
+	if len(pieces) == 1 {
+		raw, _, err := readLocal(ctx, c, script, work, 1.15, seconds, 2)
+		if err != nil {
+			return err
+		}
+		return join([]string{raw}, out, 1)
+	}
+	speed := 1.15
+	var parts []string
+	for i, text := range pieces {
+		dir := filepath.Join(work, fmt.Sprint(i))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		want, tries := 0.0, 1
+		if i == 0 && seconds > 0 {
+			want, tries = seconds*float64(len([]rune(text)))/float64(len([]rune(script))), 2
+		}
+		raw, s, err := readLocal(ctx, c, text, dir, speed, want, tries)
+		if err != nil {
+			return err
+		}
+		speed, parts = s, append(parts, raw)
+	}
+	return join(parts, out, 1)
+}
+
+// readLocal reads one piece and returns its recording and the speed it was
+// read at.
+func readLocal(ctx context.Context, c Choice, script, work string, speed, seconds float64, tries int) (string, float64, error) {
 	text := filepath.Join(work, "script.txt")
 	if err := os.WriteFile(text, []byte(script), 0o600); err != nil {
-		return err
+		return "", 0, err
 	}
 	id := c.Voice
 	if id == "" {
 		id = localVoices(c.Language)[0].ID
 	}
 	raw := filepath.Join(work, "voice.wav")
-	speed := 1.15
-	for range 2 {
+	used := speed
+	for range tries {
+		used = speed
 		args := []string{"-y", "hyperframes@" + run.HyperframesVersion, "tts", "--text-file", text, "--voice", id,
 			"--speed", fmt.Sprintf("%.2f", speed), "--output", raw}
 		if c.Language == "hi" {
@@ -92,14 +128,14 @@ func sayLocal(ctx context.Context, c Choice, script, out, work string, seconds f
 		stop()
 		if err != nil {
 			lines := strings.Split(strings.TrimSpace(string(msg)), "\n")
-			return fmt.Errorf("reading the script aloud: %v: %s", err, lines[len(lines)-1])
+			return "", 0, fmt.Errorf("reading the script aloud: %v: %s", err, lines[len(lines)-1])
 		}
 		if seconds <= 0 {
 			break
 		}
 		got, err := run.Duration(raw)
 		if err != nil {
-			return err
+			return "", 0, err
 		}
 		next := max(0.95, min(1.3, speed*got/seconds))
 		if math.Abs(got-seconds) < seconds*0.08 || math.Abs(next-speed) < 0.03 {
@@ -107,7 +143,7 @@ func sayLocal(ctx context.Context, c Choice, script, out, work string, seconds f
 		}
 		speed = next
 	}
-	return join([]string{raw}, out, 1)
+	return raw, used, nil
 }
 
 // sayEspeak uses espeak-ng: instant, robotic, only for testing the timing.
