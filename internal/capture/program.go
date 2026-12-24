@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -320,9 +321,13 @@ func (p Program) Film(ctx context.Context, dir string) (*Film, error) {
 	filming, enough := context.WithCancel(ctx)
 	defer enough()
 	done := make(chan error, 1)
+	pointer := "0" // nobody moves it: then it only lies on the picture
+	if slices.ContainsFunc(p.Steps, func(s Step) bool { return spot.MatchString(s.Target) }) {
+		pointer = "1"
+	}
 	began = time.Now()
 	go func() {
-		done <- grab(filming, []string{"-f", "x11grab", "-framerate", fmt.Sprint(fps), "-video_size", fmt.Sprintf("%dx%d", p.Width, p.Height), "-i", display}, p.length(), f.Clip)
+		done <- grab(filming, []string{"-f", "x11grab", "-draw_mouse", pointer, "-framerate", fmt.Sprint(fps), "-video_size", fmt.Sprintf("%dx%d", p.Width, p.Height), "-i", display}, p.length(), f.Clip)
 	}()
 	if err := act(); err != nil {
 		return nil, err
