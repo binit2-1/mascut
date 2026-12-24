@@ -131,7 +131,10 @@ func (s *Service) OpenPath(path string) (ProjectInfo, error) {
 	case filepath.Base(path) == "plan.json":
 		return s.OpenProject(filepath.Dir(path))
 	}
-	dir := run.ProjectOf(path)
+	dir, made := run.ProjectOf(path)
+	if made && dir == "" {
+		return ProjectInfo{}, fmt.Errorf("%s was made on another computer, or before Mascut's settings were cleared. Pick the plan.json in its project folder instead", filepath.Base(path))
+	}
 	if dir == "" {
 		return ProjectInfo{}, fmt.Errorf("%s was not exported by Mascut, so there is no project to open. Pick a video Mascut made, or the plan.json in a project folder", filepath.Base(path))
 	}
