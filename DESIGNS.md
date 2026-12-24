@@ -65,3 +65,13 @@ These are the rules the code and the UI follow. If you add something that breaks
 - **Create from audio:** one dialog: choose a recording, a shape, an AI. Then the same line of steps shows the draft being made.
 - For supported text shots and overlays, show the font first in the settings panel. Group bundled and project fonts in the picker, with **Add font** beside it. Captions have their own font control.
 - Shared desktop controls use local shadcn/ui primitives with Mascut’s theme tokens and Geist fonts. The timeline ruler uses a horizontal resize cursor to indicate dragging in either direction.
+
+## Website (`web/`)
+
+- **Page:** `#111113`, tiles `#19191c`, text `#f4f4f5` and `#a6a6ae`, blue `#2f7df6`. Always dark. No shadows; thin outlines (`rgb(255 255 255 / 0.1)`) around recordings.
+- **Type:** Fraunces Light for headlines, Geist for text, Geist Mono for every digit (a font face that holds only digits stands first in each list).
+- **Icons:** white Phosphor glyphs, filled, on a glossy rounded tile. Each feature has a colour of its own.
+- **Order:** hero with the README video, two large cards (the draft, the changes), feature grid, install, questions, download.
+- **Recordings:** made with `mascut capture web` from a demo project, silent, loaded only when they are near the screen. Each has a still and a sentence that says what it shows.
+- **Motion:** Torph for words that change, Stageshow for the three drawn scenes, both quiet with reduced motion. The hero preview can be paused.
+- **Phones:** one column, targets at least 44 px high for main actions, nothing wider than the screen.
