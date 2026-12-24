@@ -127,14 +127,19 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 		return nil, err
 	}
 	c := &Chrome{cmd: cmd, dir: dir}
-	wsURL := make(chan string, 1)
+	wsURL, ended := make(chan string, 1), make(chan string, 1)
 	go func() {
+		said := ""
 		sc := bufio.NewScanner(stderr)
 		for sc.Scan() {
 			if m := devtoolsRe.FindStringSubmatch(sc.Text()); m != nil {
 				wsURL <- m[1]
 			}
+			if line := strings.TrimSpace(sc.Text()); line != "" {
+				said = line
+			}
 		}
+		ended <- said
 	}()
 	var browserURL string
 	select {
@@ -142,6 +147,12 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 	case <-ctx.Done():
 		c.Close()
 		return nil, ctx.Err()
+	case said := <-ended:
+		c.Close()
+		if strings.Contains(said, "no-sandbox") && os.Getuid() == 0 {
+			return nil, errors.New("Chrome does not run as root. Run Mascut as a normal user")
+		}
+		return nil, fmt.Errorf("Chrome ended at once: %s", said)
 	case <-time.After(20 * time.Second):
 		c.Close()
 		return nil, fmt.Errorf("chrome did not start within 20 s")
