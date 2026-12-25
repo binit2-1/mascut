@@ -54,6 +54,6 @@ export const FAQ: { question: string; answer: string }[] = [
   {
     question: "Is Mascut open source?",
     answer:
-      "The source code is public on GitHub, and you can read it and build the app yourself. No open-source licence has been chosen yet.",
+      "Yes. Mascut's code is on GitHub under the MIT licence, so you can read it, change it and build the app yourself. Fonts and other parts by other people keep their own licences.",
   },
 ];

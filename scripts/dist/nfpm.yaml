@@ -7,7 +7,7 @@ description: |
   Make explainer videos with a drawn narrator.
   A desktop editor and a command for coding agents.
 section: video
-license: Proprietary
+license: MIT
 contents:
   - { src: dist/work/linux/mascut, dst: /usr/bin/mascut, file_info: { mode: 0755 } }
   - { src: dist/work/linux/mascut-gui, dst: /usr/bin/mascut-gui, file_info: { mode: 0755 } }
@@ -17,6 +17,7 @@ contents:
   - { src: dist/work/linux/icon-128.png, dst: /usr/share/icons/hicolor/128x128/apps/mascut.png }
   - { src: dist/work/linux/icon-256.png, dst: /usr/share/icons/hicolor/256x256/apps/mascut.png }
   - { src: dist/work/linux/icon-512.png, dst: /usr/share/icons/hicolor/512x512/apps/mascut.png }
+  - { src: LICENSE, dst: /usr/share/doc/mascut/LICENSE }
   - { src: dist/work/linux/THIRD-PARTY.txt, dst: /usr/share/doc/mascut/THIRD-PARTY.txt }
 overrides:
   deb:

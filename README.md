@@ -37,15 +37,12 @@ sudo pacman -U mascut-<version>-1-x86_64.pkg.tar.zst
 
 Then open **Mascut** from your app menu. To connect your AI (Claude, Codex, Antigravity or OpenCode), or if something does not work, see [INSTALL.md](INSTALL.md).
 
-## Local setup
+## Contribute
 
-You need Go 1.26+, Node.js 22.19+, pnpm, FFmpeg, Chrome or Chromium, and the [Wails](https://wails.io/docs/gettingstarted/installation) CLI. On Linux also the GTK 3 and WebKitGTK 4.1 development packages.
-
-```bash
-git clone https://github.com/binit2-1/mascut.git
-cd mascut
-make gui        # the app: gui/build/bin/mascut-gui
-make install    # the mascut command, and the skill for your AI agent
-```
+Setup for Ubuntu, Fedora and Arch, how the code is organised, and how to send a change: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Commands and everything else: [docs/GUIDE.md](docs/GUIDE.md)
+
+## Licence
+
+[MIT](LICENSE). The Mascut name, logo and the character Binit, and files by other people, [are not part of it](CONTRIBUTING.md#licence).
