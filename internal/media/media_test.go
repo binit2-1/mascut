@@ -40,7 +40,10 @@ func TestFiles(t *testing.T) {
 	build(t, "-f", "lavfi", "-i", "color=red:s=4400x1100", "-frames:v", "1", in("huge.jpg"))
 	build(t, "-f", "lavfi", "-i", "color=red@0.0:s=200x200,format=rgba,drawbox=x=50:y=50:w=60:h=60:color=blue@1:t=fill:replace=1", "-frames:v", "1", in("sticker.png"))
 	build(t, "-f", "lavfi", "-i", "testsrc=s=320x180:d=2", in("clip.mp4"))
-	build(t, "-display_rotation", "90", "-i", in("clip.mp4"), "-c", "copy", in("phone.mov"))
+	// A clip filmed upright. FFmpeg before 6, as on Ubuntu 22.04, says it another way.
+	if run.FFmpeg("-display_rotation", "90", "-i", in("clip.mp4"), "-c", "copy", in("phone.mov")) != nil {
+		build(t, "-i", in("clip.mp4"), "-c", "copy", "-metadata:s:v:0", "rotate=90", in("phone.mov"))
+	}
 	write(t, in("broken.mp4"), "this is no video")
 	write(t, in("empty.png"), "")
 	write(t, in("notes.txt"), "hello")

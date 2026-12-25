@@ -49,7 +49,7 @@ func TestAntigravityAnswers(t *testing.T) {
 if [ "$1" = conversations ]; then exit; fi
 echo '{"event":"init","init":{}}'
 echo '{"event":"step_update","step_update":{"state":"DONE","step_type":"agent_response","text_delta":"Hi"}}'
-echo '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"Hi\n"}}'
+printf '%s\n' '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"Hi\n"}}'
 `)
 	var got string
 	a, err := Ask(context.Background(), Request{Engine: "agy", Prompt: "x"}, func(e Event) { got += e.Kind + e.Text })
