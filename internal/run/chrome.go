@@ -30,7 +30,9 @@ import (
 type Chrome struct {
 	cmd  *exec.Cmd
 	dir  string
+	lock *os.File // see inUse
 	conn *websocket.Conn
+	end  sync.Once
 	mu   sync.Mutex
 	next int
 }
@@ -102,10 +104,12 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp("", "mascut-chrome-")
+	closeLeftovers()
+	dir, lock, err := chromeDir()
 	if err != nil {
 		return nil, err
 	}
+	c := &Chrome{dir: dir, lock: lock}
 	cmd := proc.CommandContext(ctx, bin,
 		"--headless=new", "--remote-debugging-port=0", "--password-store=basic", // basic: never ask for the desktop wallet
 		"--user-data-dir="+dir,
@@ -117,16 +121,17 @@ func StartChromeContext(ctx context.Context, w, h int) (*Chrome, error) {
 	proc.Family(cmd) // so Close can end all of it
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
+		c.Close()
 		return nil, err
 	}
 	if Verbose {
 		fmt.Fprintln(os.Stderr, "$", cmd.String())
 	}
 	if err := cmd.Start(); err != nil {
-		os.RemoveAll(dir)
+		c.Close()
 		return nil, err
 	}
-	c := &Chrome{cmd: cmd, dir: dir}
+	c.cmd = cmd
 	wsURL, ended := make(chan string, 1), make(chan string, 1)
 	go func() {
 		said := ""
@@ -323,8 +328,11 @@ func (c *Chrome) ScreenshotPNG(w io.Writer, clip *Rect) error {
 	return err
 }
 
-// Close stops the browser and removes its profile directory.
-func (c *Chrome) Close() {
+// Close stops the browser and removes its profile directory. A second call
+// waits for the first and does nothing.
+func (c *Chrome) Close() { c.end.Do(c.close) }
+
+func (c *Chrome) close() {
 	if c.conn != nil {
 		c.conn.Close()
 	}
@@ -335,10 +343,8 @@ func (c *Chrome) Close() {
 		_ = c.cmd.Process.Kill()
 		_ = c.cmd.Wait()
 	}
-	for range 20 {
-		if os.RemoveAll(c.dir) == nil {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
+	if c.lock != nil {
+		c.lock.Close()
 	}
+	removeDir(c.dir)
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -32,7 +33,9 @@ import (
 // internal/gui, so all logic is shared with the CLI and unit-tested there.
 // Only the native dialogs and events live here.
 type App struct {
-	ctx          context.Context
+	ctx          context.Context // ends when the window closes
+	stop         context.CancelFunc
+	jobs         sync.WaitGroup // long work that has something to clean up
 	svc          *gui.Service
 	exportMu     sync.Mutex
 	exportCancel context.CancelFunc
@@ -47,12 +50,24 @@ var audioFiles = []runtime.FileFilter{{DisplayName: "Audio or video", Pattern: "
 func NewApp() *App { return &App{svc: gui.New()} }
 
 func (a *App) startup(ctx context.Context) {
-	a.ctx = ctx
+	a.ctx, a.stop = context.WithCancel(ctx)
 	go func() {
 		if err := skill.Refresh(); err != nil { // the agents' copy, where one is installed
 			fmt.Fprintln(os.Stderr, "mascut: the skill was not refreshed:", err)
 		}
 	}()
+}
+
+// shutdown runs when the window was closed. An export or a draft in the middle
+// ends its hidden Chromes and removes its half-made file before Mascut is gone.
+func (a *App) shutdown(context.Context) {
+	a.stop()
+	ended := make(chan struct{})
+	go func() { a.jobs.Wait(); close(ended) }()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second): // the next start cleans up the rest
+	}
 }
 
 func (a *App) Settings() gui.Settings                          { return a.svc.Settings() }
@@ -216,7 +231,9 @@ func (a *App) startAgent() (context.Context, func(), error) {
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.agentCancel = cancel
+	a.jobs.Add(1)
 	return ctx, func() {
+		defer a.jobs.Done()
 		cancel()
 		a.agentMu.Lock()
 		a.agentCancel = nil
@@ -333,6 +350,8 @@ func (a *App) Record(r gui.Recording) ([]string, error) {
 		return nil, errors.New("something is being recorded already")
 	}
 	a.recordStop = stop
+	a.jobs.Add(1)
+	defer a.jobs.Done()
 	a.recordMu.Unlock()
 	defer func() { a.recordMu.Lock(); a.recordStop = nil; a.recordMu.Unlock() }()
 	if r.What == "screen" { // Mascut itself is not what they want to show
@@ -474,6 +493,8 @@ func (a *App) ExportVideo(dir, quality string) (string, error) {
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.exportCancel = cancel
+	a.jobs.Add(1)
+	defer a.jobs.Done()
 	a.exportMu.Unlock()
 	defer func() {
 		cancel()

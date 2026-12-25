@@ -52,6 +52,7 @@ func main() {
 		BackgroundColour: &options.RGBA{R: r, G: g, B: b, A: 255}, // saved app theme
 		Linux:            &linux.Options{Icon: icon},              // the window on X11; elsewhere it comes from the desktop file
 		OnStartup:        app.startup,
+		OnShutdown:       app.shutdown,
 		Bind:             []interface{}{app},
 	})
 	if err != nil {

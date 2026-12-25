@@ -22,8 +22,8 @@ func scratchDir() (string, error) {
 
 // Scratch keeps working files on the disk. On many systems /tmp lives in the
 // memory, where the clips of a few drafts leave too little for Chrome. It also
-// clears what stopped runs left there two days ago or earlier. A TMPDIR that
-// is already set is respected.
+// clears what stopped runs left there two days ago or earlier, and ends the
+// Chromes of a killed one at once. A TMPDIR that is already set is respected.
 func Scratch() {
 	if os.Getenv("TMPDIR") != "" {
 		return
@@ -33,8 +33,12 @@ func Scratch() {
 		return
 	}
 	os.Setenv("TMPDIR", dir)
+	closeLeftovers()
 	old, _ := os.ReadDir(dir)
 	for _, e := range old {
+		if _, err := os.Stat(filepath.Join(dir, e.Name(), inUse)); err == nil {
+			continue // still in use, however old
+		}
 		if i, err := e.Info(); err == nil && strings.HasPrefix(e.Name(), "mascut-") && time.Since(i.ModTime()) > 48*time.Hour {
 			os.RemoveAll(filepath.Join(dir, e.Name()))
 		}

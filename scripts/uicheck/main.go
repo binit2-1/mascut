@@ -462,7 +462,16 @@ func button(text string) string {
 
 func main() {
 	var u *user
+	// Stopped in the middle, it closes its Chrome. The next step then fails, and
+	// everything below cleans up on the way out. A second request ends it at once.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	context.AfterFunc(ctx, stop)
 	defer func() {
+		if ctx.Err() != nil {
+			_ = recover()
+			fmt.Println("stopped")
+			os.Exit(130)
+		}
 		if u != nil && u.bad {
 			os.Exit(1)
 		}
@@ -543,14 +552,13 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	// mascut capture web <address> --mine --do "..."
 	if mode == "serve" {
 		fmt.Println(srv.URL + "/#editor")
-		stop := make(chan os.Signal, 1)
-		signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-		<-stop
+		<-ctx.Done()
 		return
 	}
-	c, err := run.StartChrome(1440, 860)
+	c, err := run.StartChromeContext(ctx, 1440, 860)
 	check(err)
 	defer c.Close()
+	context.AfterFunc(ctx, c.Close)
 	u = &user{c: c, out: os.Args[2]}
 	plan := func() string { b, _ := os.ReadFile(dir + "/plan.json"); return string(b) }
 	text := func() map[string]any { // the newest free text layer
