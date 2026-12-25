@@ -342,7 +342,8 @@ func measure(path string) (w, h int, d float64, err error) {
 	if err != nil {
 		return 0, 0, 0, err
 	}
-	turned, _ := run.Output("ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "stream_side_data=rotation:frame_side_data=rotation", "-of", "csv=p=0", path)
+	// This name means the side data of streams and frames, and every FFmpeg knows it.
+	turned, _ := run.Output("ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "side_data=rotation", "-of", "csv=p=0", path)
 	if t := strings.TrimSpace(turned); strings.Contains(t, "90") || strings.Contains(t, "270") {
 		w, h = h, w
 	}
