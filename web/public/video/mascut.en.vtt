@@ -1,0 +1,127 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.860
+This video was edited by the app it's advertising.
+
+00:00:02.860 --> 00:00:06.400
+So if it looks bad... that's awkward. Hi. I'm Binit.
+
+00:00:06.400 --> 00:00:09.060
+The honored one... Sorry. The drawn one.
+
+00:00:09.060 --> 00:00:11.980
+I love the videos of Fireship, Manware and Green Code.
+
+00:00:11.980 --> 00:00:13.660
+I wanted to make some like that.
+
+00:00:13.660 --> 00:00:15.240
+Then I saw how much cutting it takes.
+
+00:00:15.240 --> 00:00:16.360
+So I built Mascut.
+
+00:00:16.360 --> 00:00:20.880
+It makes roughly that kind of videos, inspired by theirs, with my own face on it.
+
+00:00:20.880 --> 00:00:22.700
+I mean, a drawing whatsoever.
+
+00:00:22.700 --> 00:00:25.000
+Here's how it works. You type one idea.
+
+00:00:25.000 --> 00:00:27.620
+Say: why do programmers hate time zones?
+
+00:00:27.620 --> 00:00:30.100
+First, it writes a script and reads it out.
+
+00:00:30.100 --> 00:00:31.720
+Or you record it yourself, like I did.
+
+00:00:31.720 --> 00:00:34.060
+Then it finds the exact moment of every word.
+
+00:00:34.060 --> 00:00:35.860
+That's how it knows when to cut.
+
+00:00:35.860 --> 00:00:40.080
+Next, it plans a picture for every sentence, and goes looking. Real logos.
+
+00:00:40.080 --> 00:00:42.080
+Real articles. And yes... memes!
+
+00:00:42.080 --> 00:00:44.990
+Then it looks at its own video, and fixes what's wrong.
+
+00:00:44.990 --> 00:00:46.650
+And you don't get a locked file.
+
+00:00:46.650 --> 00:00:48.370
+You get a timeline. This one.
+
+00:00:48.370 --> 00:00:50.210
+It's the video you're watching right now.
+
+00:00:50.210 --> 00:00:52.830
+I click my own face, and say, I pick "angry".
+
+00:00:52.830 --> 00:00:56.830
+And now I'm angry! Undo. Too lazy to click? Same. Just ask.
+
+00:00:56.830 --> 00:00:59.490
+Make the title yellow, and add a cat...
+
+00:00:59.490 --> 00:01:01.810
+Nobody needed the cat. But I'm keeping the cat.
+
+00:01:01.810 --> 00:01:05.650
+Want it longer? Say what comes next, and the same video keeps growing.
+
+00:01:05.650 --> 00:01:07.790
+But why not use just Remotion?
+
+00:01:07.790 --> 00:01:11.230
+Remotion is great, if you want to build videos in React.
+
+00:01:11.230 --> 00:01:12.610
+Every project is a code project.
+
+00:01:12.610 --> 00:01:13.790
+Here, there's no code.
+
+00:01:13.790 --> 00:01:16.930
+The script, the timing, the memes, the talking face: all built in.
+
+00:01:16.930 --> 00:01:20.808
+And it's light. The app is 54 megabytes, once.
+
+00:01:20.808 --> 00:01:25.028
+On my laptop, a fresh Remotion project took 259. Per project.
+
+00:01:25.028 --> 00:01:27.088
+That's node modules for you.
+
+00:01:27.088 --> 00:01:29.768
+Want your own character? Describe one, or draw it.
+
+00:01:29.768 --> 00:01:32.508
+Mascut moves the lips. The voice is really me.
+
+00:01:32.508 --> 00:01:33.648
+It's not magic.
+
+00:01:33.648 --> 00:01:39.088
+One minute of video takes ten to twenty minutes, and you bring your own AI, like Claude, Codex.
+
+00:01:39.088 --> 00:01:41.348
+Which is exactly one lunch. Mascut.
+
+00:01:41.348 --> 00:01:43.948
+Free to download, for Windows, Ubuntu or Arch.
+
+00:01:43.948 --> 00:01:45.648
+Now go make something. The honored one...
+
+00:01:45.648 --> 00:01:47.868
+is going back to being a drawing.

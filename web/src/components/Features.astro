@@ -1,0 +1,114 @@
+---
+import {
+  ClosedCaptioningIcon,
+  CursorClickIcon,
+  FilmStripIcon,
+  HardDrivesIcon,
+  ImagesIcon,
+  MusicNotesIcon,
+  RobotIcon,
+  SmileyIcon,
+  UploadSimpleIcon,
+} from "@phosphor-icons/react/dist/ssr";
+import Clip from "./Clip.astro";
+import Moods from "./Moods";
+import Songs from "./Songs";
+import Captions from "./stages/Captions";
+import Publish from "./stages/Publish";
+import Recording from "./stages/Recording";
+import Tile from "./Tile.astro";
+
+const agents = [
+  ["Claude Code", "your Claude plan"],
+  ["Codex", "your ChatGPT plan"],
+  ["Antigravity", "your Google account"],
+  ["OpenCode", "has free models"],
+];
+---
+
+<section id="features" class="mx-auto max-w-[1240px] px-5 py-14">
+  <h2 class="max-w-[20ch] text-[clamp(1.9rem,3.6vw,2.75rem)] leading-tight">Everything a funny explainer needs</h2>
+  <div class="mt-9 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+    <Tile title="A real timeline, not a locked file" tone="#2f7df6" class="md:col-span-2 lg:col-span-4">
+      <FilmStripIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">
+        Script, text, stickers, video and voice each have their own row. Click anything to move, split or restyle it.
+      </Fragment>
+      <Clip
+        name="timeline"
+        width={1440}
+        height={810}
+        label="Mascut’s editor. A sticker is selected on the timeline, its text changes from QUICK to QUICKER, and the video plays with the new sticker."
+        class="mt-auto ml-6 w-[calc(100%-24px)] rounded-tl-xl shadow-[0_0_0_1px_rgb(255_255_255/0.1)]"
+      />
+    </Tile>
+
+    <Tile title="Captions on every word" tone="#e0a100" class="lg:col-span-2">
+      <ClosedCaptioningIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Mascut hears the exact moment of each word, so captions and cuts land on it.</Fragment>
+      <div class="mt-auto" aria-hidden="true"><Captions client:visible /></div>
+    </Tile>
+
+    <Tile title="A character with 17 moods" tone="#ff6a2b" class="lg:col-span-2">
+      <SmileyIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Describe your own or draw it. Its mouth follows the voice. This is Milo, he is included.</Fragment>
+      <Moods client:visible />
+    </Tile>
+
+    <Tile title="Pictures, GIFs and clips" tone="#12a56c" class="lg:col-span-2">
+      <ImagesIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Search free sources in the app. Author and licence are kept, and the credits write themselves.</Fragment>
+      <Clip
+        name="find"
+        width={812}
+        height={720}
+        label="The Find online tab. Someone searches for: Apollo 11, and photos appear with the names of their authors."
+        class="mt-auto ml-6 w-[calc(100%-24px)] rounded-tl-xl shadow-[0_0_0_1px_rgb(255_255_255/0.1)]"
+      />
+    </Tile>
+
+    <Tile title="Bring the AI you already use" tone="#8b5cf6" class="lg:col-span-2">
+      <RobotIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Mascut works through the agent on your computer. No extra key, no extra bill.</Fragment>
+      <ul class="mt-auto grid gap-2 px-6 pb-6">
+        {
+          agents.map(([name, plan]) => (
+            <li class="flex min-h-[60px] items-center justify-between gap-3 rounded-xl bg-white/5 px-4 text-[15px]">
+              <span class="font-medium">{name}</span>
+              <span class="text-right text-sm text-soft">{plan}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </Tile>
+
+    <Tile title="Films your website, app or screen" tone="#ef4565" class="lg:col-span-3">
+      <CursorClickIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Tell it what to click. The camera goes to each click by itself.</Fragment>
+      <div class="mt-auto" aria-hidden="true"><Recording client:visible /></div>
+    </Tile>
+
+    <Tile title="Ready to publish" tone="#0ea5b7" class="lg:col-span-3">
+      <UploadSimpleIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Three thumbnails, three titles, a description with chapters, tags and subtitles. You post it yourself.</Fragment>
+      <div class="mt-auto" aria-hidden="true"><Publish client:visible /></div>
+    </Tile>
+
+    <Tile title="Music and sound effects" tone="#d946a6" class="lg:col-span-3">
+      <MusicNotesIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Songs by mood that any video may use, set quietly under the voice. Plus 32 sound effects.</Fragment>
+      <p class="mt-auto px-6 pb-6">
+        <span class="font-mono text-[clamp(3.2rem,6vw,4.5rem)] leading-none font-medium tracking-tight"><Songs client:visible /></span>
+        <span class="ml-2 text-soft">songs</span>
+      </p>
+    </Tile>
+
+    <Tile title="Made on your computer" tone="#5b6475" class="lg:col-span-3">
+      <HardDrivesIcon slot="icon" size={22} weight="fill" />
+      <Fragment slot="text">Projects and finished videos stay on your disk. Mascut never posts anything for you.</Fragment>
+      <p class="mt-auto px-6 pb-7 font-serif text-[clamp(1.6rem,2.6vw,2.1rem)] leading-tight">
+        No account, no watermark, no waiting in a queue.
+      </p>
+    </Tile>
+  </div>
+</section>

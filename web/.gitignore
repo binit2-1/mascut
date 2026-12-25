@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.astro/
+# The site shows real recordings; the project ignores videos everywhere else.
+!public/video/*.mp4

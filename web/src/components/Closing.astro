@@ -1,0 +1,73 @@
+---
+import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr";
+import { REPO, VERSION } from "../data/site";
+import Logo from "./Logo.astro";
+
+// What he goes through while you read. Without a script, or with less motion, he stays excited.
+const REST = "excited";
+const FEELINGS = ["thinking", "idea", "proud", REST];
+---
+
+<section class="mx-auto max-w-[1240px] px-5 pt-14">
+  <div class="relative overflow-clip rounded-card bg-[linear-gradient(165deg,#3b7ff0,#1d4fb8_75%)] px-6 pt-12 text-center sm:px-10 lg:text-left">
+    <div class="lg:max-w-[60%] lg:pb-14">
+      <h2 class="text-[clamp(2rem,4.4vw,3.2rem)] leading-[1.08]">You have an idea. Mascut has the time.</h2>
+      <p class="mx-auto mt-4 max-w-[48ch] leading-7 text-white/90 lg:mx-0">
+        One minute of video takes about 10 to 20 minutes to make, and most of that Mascut works alone.
+      </p>
+      <a href="#install" class="pill mt-7 bg-white text-[17px] text-[#17171a]">
+        <DownloadSimpleIcon size={20} weight="bold" aria-hidden="true" /> Download Mascut
+      </a>
+    </div>
+    <div
+      class="relative mx-auto mt-8 -mb-8 aspect-[462/640] w-52 lg:absolute lg:right-20 lg:bottom-0 lg:m-0 lg:-mb-8 lg:w-[258px]"
+      data-feelings
+    >
+      {
+        FEELINGS.map((name) => (
+          <img
+            src={`/binit/${name}.webp`}
+            alt={name === REST ? "Binit, a drawn boy in a grey hoodie, cheers with both fists up" : ""}
+            width="462"
+            height="640"
+            loading="lazy"
+            class:list={["absolute inset-0 size-full", name !== REST && "invisible"]}
+          />
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<footer class="mx-auto flex max-w-[1240px] flex-wrap items-start justify-between gap-x-10 gap-y-8 px-5 pt-14 pb-12 text-[15px]">
+  <div>
+    <Logo />
+    <p class="mt-3 text-sm text-soft">Version {VERSION}. Made by <a class="underline underline-offset-4 hover:text-ink" href="https://github.com/binit2-1">Binit</a>.</p>
+    <p class="mt-1 text-sm text-soft">Server photo in the recordings: Kevin Ache, Unsplash.</p>
+  </div>
+  <nav aria-label="Footer" class="flex flex-wrap gap-x-1 gap-y-1 text-soft">
+    <a class="rounded-lg px-3 py-2.5 hover:text-ink" href={`${REPO}/releases/latest`}>Downloads</a>
+    <a class="rounded-lg px-3 py-2.5 hover:text-ink" href={`${REPO}/blob/main/docs/GUIDE.md`}>Guide</a>
+    <a class="rounded-lg px-3 py-2.5 hover:text-ink" href={REPO}>Source on GitHub</a>
+    <a class="rounded-lg px-3 py-2.5 hover:text-ink" href={`${REPO}/issues`}>Report a problem</a>
+  </nav>
+</footer>
+
+<script>
+  const box = document.querySelector("[data-feelings]");
+  const faces = [...(box?.children ?? [])];
+  if (box && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let at = faces.length - 1;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    new IntersectionObserver(([seen]) => {
+      clearInterval(timer);
+      if (!seen?.isIntersecting) return;
+      timer = setInterval(() => {
+        at = (at + 1) % faces.length;
+        faces.forEach((face, i) => {
+          face.classList.toggle("invisible", i !== at);
+        });
+      }, 1700);
+    }).observe(box);
+  }
+</script>

@@ -1,0 +1,86 @@
+---
+import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr";
+import { REPO, SYSTEMS, VERSION } from "../data/site";
+import CopyButton from "./CopyButton";
+---
+
+<section id="install" class="mx-auto max-w-[920px] px-5 py-14">
+  <h2 class="text-center text-[clamp(1.9rem,3.6vw,2.75rem)] leading-tight">Install Mascut</h2>
+  <p class="mx-auto mt-3 max-w-[56ch] text-center leading-7 text-soft">
+    Version {VERSION}, free, for 64-bit computers. Then connect your AI under Preferences, AI agents.
+  </p>
+  <fieldset class="tabs mt-8 rounded-card bg-card p-3">
+    <legend class="sr-only">Your system</legend>
+    <div class="grid grid-cols-4 gap-1 rounded-[18px] bg-page p-1">
+      {
+        SYSTEMS.map((s, i) => (
+          <label class="relative grid min-h-11 cursor-pointer place-items-center rounded-[14px] text-[15px] text-soft hover:text-ink has-checked:bg-raised has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-[#7db2ff]">
+            <input
+              type="radio"
+              name="system"
+              id={`tab-${s.id}`}
+              checked={i === 0}
+              class="absolute inset-0 cursor-pointer opacity-0"
+            />
+            {s.name}
+          </label>
+        ))
+      }
+    </div>
+    {
+      SYSTEMS.map((s) => (
+        <section class="panel px-3 pt-7 pb-4 sm:px-6" data-panel={s.id} aria-label={`Install Mascut on ${s.name}`}>
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="text-lg font-medium">Mascut for {s.name}</h3>
+              <p class="mt-0.5 text-sm text-soft">{s.needs}</p>
+            </div>
+            <a href={s.url} class="glossy pill text-[15px]" download>
+              <DownloadSimpleIcon size={18} weight="bold" aria-hidden="true" /> Download for {s.name}
+            </a>
+          </div>
+          <ol class="mt-7 grid gap-6">
+            {s.steps.map((step, n) => (
+              <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2">
+                <span class="font-mono text-soft" aria-hidden="true">
+                  {n + 1}
+                </span>
+                <div>
+                  <p class="leading-6">{step.text}</p>
+                  {step.code && (
+                    <div class="mt-3 flex items-start gap-3 rounded-xl bg-page p-2 pl-4">
+                      <pre
+                        class="min-w-0 flex-1 overflow-x-auto py-2 font-mono text-[13px] leading-6"
+                        tabindex="0"
+                        set:text={step.code}
+                      />
+                      <CopyButton client:visible text={step.code} />
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))
+    }
+  </fieldset>
+  <p class="mt-5 text-center text-sm text-soft">
+    <a class="underline underline-offset-4 hover:text-ink" href={`${REPO}/blob/main/INSTALL.md`}>Full install guide</a>
+    <span aria-hidden="true" class="px-2">·</span>
+    <a class="underline underline-offset-4 hover:text-ink" href={`${REPO}/releases/latest`}>All files and checksums</a>
+  </p>
+</section>
+
+<style>
+  /* Tabs without a script: the chosen system decides which panel is shown. */
+  .panel {
+    display: none;
+  }
+  .tabs:has(#tab-windows:checked) [data-panel="windows"],
+  .tabs:has(#tab-ubuntu:checked) [data-panel="ubuntu"],
+  .tabs:has(#tab-fedora:checked) [data-panel="fedora"],
+  .tabs:has(#tab-arch:checked) [data-panel="arch"] {
+    display: block;
+  }
+</style>

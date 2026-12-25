@@ -1,0 +1,37 @@
+---
+/** A silent recording that plays while it is on the screen. A still stands in
+ * its place first, so the recording is downloaded only when somebody gets there,
+ * and nothing plays for people who asked for less motion. */
+interface Props {
+  name: string;
+  /** What it shows, in words: for screen readers, search engines and AIs. */
+  label: string;
+  width: number;
+  height: number;
+  class?: string;
+}
+const { name, label, width, height, class: extra } = Astro.props;
+---
+
+<div class:list={["relative overflow-hidden", extra]} style={`aspect-ratio:${width}/${height}`}>
+  <img
+    src={`/video/${name}.webp`}
+    srcset={`/video/${name}-720.webp 720w, /video/${name}.webp ${width}w`}
+    sizes="(min-width: 1024px) 800px, calc(100vw - 88px)"
+    {width}
+    {height}
+    alt={label}
+    loading="lazy"
+    decoding="async"
+    class="absolute inset-0 size-full object-cover object-top"
+  />
+  <video
+    class="absolute inset-0 size-full object-cover object-top"
+    data-clip
+    data-src={`/video/${name}.mp4`}
+    muted
+    loop
+    playsinline
+    preload="none"
+    aria-hidden="true"></video>
+</div>
