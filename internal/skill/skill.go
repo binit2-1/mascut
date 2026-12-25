@@ -281,7 +281,13 @@ func Commit(workspace, msg string) (bool, error) {
 	if _, err := git("diff", "--cached", "--quiet"); err == nil {
 		return false, nil // nothing staged
 	}
-	if out, err := git("commit", "-q", "-m", msg); err != nil {
+	commit := []string{"commit", "-q", "-m", msg}
+	if _, err := git("var", "GIT_AUTHOR_IDENT"); err != nil {
+		// Git was never told who uses it, as on most computers. That is no
+		// reason to fail: these commits only keep the history of the skill.
+		commit = append([]string{"-c", "user.name=Mascut", "-c", "user.email=mascut@localhost"}, commit...)
+	}
+	if out, err := git(commit...); err != nil {
 		return false, fmt.Errorf("git commit: %s", out)
 	}
 	return true, nil

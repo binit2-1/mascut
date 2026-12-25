@@ -3,6 +3,7 @@ package skill
 import (
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -127,5 +128,36 @@ func TestGlobalReachesCodexAndLeavesTheHomeAlone(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(home, f)); err == nil {
 			t.Errorf("%s does not belong in a home folder", f)
 		}
+	}
+}
+
+// Most computers have a git that nobody told a name. A project is made there too.
+func TestCommitWithoutAGitName(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("needs git")
+	}
+	none := filepath.Join(t.TempDir(), "gitconfig")
+	os.WriteFile(none, []byte("[user]\n\tuseConfigOnly = true\n"), 0o644) // do not guess one either
+	t.Setenv("GIT_CONFIG_GLOBAL", none)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	ws := t.TempDir()
+	if _, err := Install(ws, false); err != nil { // makes the first commit
+		t.Fatal(err)
+	}
+
+	// A name that is there is used.
+	os.WriteFile(none, []byte("[user]\n\tname = Ada\n\temail = ada@example.com\n"), 0o644)
+	os.WriteFile(filepath.Join(ws, "AGENTS.md"), []byte("changed"), 0o644)
+	if done, err := Commit(ws, "second"); err != nil || !done {
+		t.Fatal(done, err)
+	}
+	cmd := exec.Command("git", "log", "--format=%an")
+	cmd.Dir = ws
+	if out, _ := cmd.Output(); string(out) != "Ada\nMascut\n" {
+		t.Errorf("%q", out)
 	}
 }
