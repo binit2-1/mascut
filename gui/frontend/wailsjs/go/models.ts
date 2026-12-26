@@ -193,6 +193,36 @@ export namespace gui {
 	        this.nowQuick = source["nowQuick"];
 	    }
 	}
+	export class Need {
+	    frames?: number[];
+	    guides?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Need(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.frames = source["frames"];
+	        this.guides = source["guides"];
+	    }
+	}
+	export class Look {
+	    at: number;
+	    before: string;
+	    after: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Look(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.before = source["before"];
+	        this.after = source["after"];
+	    }
+	}
 	export class NewPart {
 	    title?: string;
 	    request: string;
@@ -284,6 +314,9 @@ export namespace gui {
 	    voiceOf?: string;
 	    extend?: NewPart[];
 	    revision: string;
+	    looks?: Look[];
+	    ok?: boolean;
+	    need?: Need;
 	
 	    static createFrom(source: any = {}) {
 	        return new AgentProposal(source);
@@ -301,6 +334,9 @@ export namespace gui {
 	        this.voiceOf = source["voiceOf"];
 	        this.extend = this.convertValues(source["extend"], NewPart);
 	        this.revision = source["revision"];
+	        this.looks = this.convertValues(source["looks"], Look);
+	        this.ok = source["ok"];
+	        this.need = this.convertValues(source["need"], Need);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -586,6 +622,7 @@ export namespace gui {
 	        this.text = source["text"];
 	    }
 	}
+	
 	export class MediaNote {
 	    shows: string;
 	    use: string;
@@ -604,6 +641,7 @@ export namespace gui {
 	        this.hidden = source["hidden"];
 	    }
 	}
+	
 	
 	export class NewVideo {
 	    audio: string;
@@ -1903,6 +1941,8 @@ export namespace theme {
 	    active: string;
 	    activeScale: number;
 	    box: boolean;
+	    typeface?: string;
+	    words?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new CaptionStyle(source);
@@ -1922,6 +1962,8 @@ export namespace theme {
 	        this.active = source["active"];
 	        this.activeScale = source["activeScale"];
 	        this.box = source["box"];
+	        this.typeface = source["typeface"];
+	        this.words = source["words"];
 	    }
 	}
 

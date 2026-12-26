@@ -1272,6 +1272,9 @@
   color: var(--accent);
   font-size: 12px;
 }
+.editor .chat-box textarea:focus-visible {
+  outline: none; /* the whole box shows it, see above */
+}
 .chat-box textarea {
   display: block;
   width: 100%;
@@ -1293,9 +1296,42 @@
   align-items: center;
   gap: 4px;
 }
-.chat-tools select {
+.chat-tools .agent-select {
+  max-width: 190px;
   border-color: transparent;
+}
+.chat-looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+  padding: 2px 4px 8px;
+}
+.chat-looks > span {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.chat-looks button {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 0;
+  border: 0;
   background: none;
+}
+.chat-looks img {
+  width: 100%;
+  border-radius: 5px;
+}
+.ai-logo-mono {
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+.ai-logo {
+  flex: none;
 }
 .chat-send {
   display: grid;
@@ -2024,7 +2060,7 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.agent-models label {
+.agent-model {
   display: grid;
   gap: 4px;
   font-size: 12px;

@@ -44,7 +44,7 @@ func extending(u *user, dir, work string) {
 if [ "$1" = auth ]; then echo '{"loggedIn":true}'; exit; fi
 q=$(cat)
 case "$q" in
-*"You are proposing edits"*) cat '`+work+`/chat' ;;
+*"User request:"*) cat '`+work+`/chat' ;;
 *"Write only the new part"*) if [ -e '`+work+`/fail' ]; then echo "limit reached" >&2; exit 1; fi; cat '`+work+`/script' ;;
 *) sleep 1; cat '`+work+`/board' ;;
 esac
@@ -107,7 +107,8 @@ esac
 
 	// By hand, with an AI that has reached its limit.
 	check(os.WriteFile(filepath.Join(work, "fail"), nil, 0o644))
-	u.click(`document.querySelector("[aria-label='Add a part']")`)
+	u.click(`document.querySelector(".chat-tools [aria-label='Add something']")`)
+	u.click(`[...document.querySelectorAll("[role=menuitem]")].find(b=>b.textContent.includes("Add a part"))`)
 	u.wait(`!!document.querySelector("dialog.create[open] #part-title")`)
 	u.write("Say why people love it anyway")
 	nap(500 * time.Millisecond)

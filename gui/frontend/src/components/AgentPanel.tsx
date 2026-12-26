@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   NotePencil,
   Paperclip,
+  Plus,
   Sparkle,
   Stop,
   Warning,
@@ -27,7 +28,7 @@ import {
 } from "@phosphor-icons/react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { gui } from "../../wailsjs/go/models";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { Api, type agent, errorText } from "../lib/api";
@@ -80,13 +81,10 @@ const ideas = [
   { title: "Suggest scenes to add", icon: Sparkle },
   { title: "Make the opening punchier", icon: Sparkle },
   { title: "Add stickers where the video feels empty", icon: Sparkle },
-  {
-    title: "Make a first draft",
-    icon: Sparkle,
-    prompt:
-      "Build the first visual draft for this script and voiceover. Plan a strong opening, vary the shot types, and use the available project media where relevant.",
-  },
 ];
+// A whole draft is made by the video maker, which plans, checks and looks at
+// all of it. It becomes a new project, so nothing here is lost.
+const wantsDraft = /\b(first|whole|complete|full) draft\b/i;
 
 // Each project keeps its chat while the app is open.
 const chats = new Map<string, Message[]>();
@@ -160,6 +158,28 @@ function partialReply(raw: string): string {
   }
 }
 
+// How it was and how it would be. Press a picture to go there.
+function Looks({ looks, onSeek }: { looks: gui.Look[]; onSeek: (time: number) => void }) {
+  return (
+    <div className="chat-looks">
+      <span>Before</span>
+      <span>After</span>
+      {looks.map((l) => (
+        <button
+          key={l.at}
+          type="button"
+          title={`Go to ${l.at.toFixed(1)} s`}
+          aria-label={`Before and after at ${l.at.toFixed(1)} seconds`}
+          onClick={() => onSeek(l.at)}
+        >
+          <img src={l.before} alt="" draggable={false} />
+          <img src={l.after} alt="" draggable={false} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AssistantMessage() {
   const id = useAuiState((s) => s.message.id);
   const { messages, revision, applying, apply, addPart, seconds, onSeek } = useChat();
@@ -201,6 +221,7 @@ function AssistantMessage() {
       )}
       {!!m.changes?.length && (
         <div className="chat-changes">
+          {!!m.proposal?.looks?.length && <Looks looks={m.proposal.looks} onSeek={onSeek} />}
           <ul>
             {m.changes.map((c, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a suggestion never changes
@@ -288,7 +309,7 @@ export default function AgentPanel({
   const patch = (id: string, change: (m: Message) => Partial<Message>) =>
     setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...change(m) } : m)));
 
-  const ask = async (text: string, prompt = text) => {
+  const ask = async (text: string) => {
     if (!text.trim() || active.current) return;
     // "Here is an audio, create a video out of this", "create a video on Go in
     // 30 sec": a new video is a job of its own, always in the house style.
@@ -311,6 +332,20 @@ export default function AgentPanel({
       if (recording) onFiles([]);
       return;
     }
+    const spoken = p?.audio?.narration;
+    if (wantsDraft.test(text) && spoken) {
+      setMessages((list) => [
+        ...list,
+        { id: crypto.randomUUID(), role: "user", text },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          text: "I'll make the whole draft from this voice, as a new project. This one stays as it is. Check the shape, then press Create video.",
+        },
+      ]);
+      onCreateVideo("", /^([/\\]|[a-z]:)/i.test(spoken) ? spoken : `${dir}/${spoken}`);
+      return;
+    }
     active.current = true;
     const history = messages.filter((m) => !m.failed).map(({ role, text }) => ({ role, text }));
     const id = crypto.randomUUID();
@@ -327,7 +362,10 @@ export default function AgentPanel({
         raw += e.text;
         const reply = partialReply(raw);
         patch(id, () => ({ text: reply }));
-      } else patch(id, (m) => ({ steps: addStep(m.steps ?? [], e) }));
+      } else {
+        if (e.kind === "step") raw = ""; // what comes next is a new answer
+        patch(id, (m) => ({ steps: addStep(m.steps ?? [], e) }));
+      }
     });
     const finish = (m: Partial<Message>) =>
       patch(id, () => ({ ...m, running: false, seconds: Math.round((Date.now() - startedAt) / 1000) }));
@@ -336,7 +374,7 @@ export default function AgentPanel({
         dir,
         gui.AgentRequest.createFrom({
           engine,
-          text: prompt,
+          text,
           at: playhead.time,
           selected: about,
           only: about.length > 0,
@@ -390,7 +428,8 @@ export default function AgentPanel({
     if (!m.proposal || applying) return;
     setApplying(true);
     try {
-      onSaved(await Api.ApplyProposal(dir, m.proposal));
+      // The pictures were only for the person.
+      onSaved(await Api.ApplyProposal(dir, gui.AgentProposal.createFrom({ ...m.proposal, looks: [] })));
       setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, applied: true } : x)));
     } catch (err) {
       setMessages((list) => [
@@ -454,8 +493,8 @@ export default function AgentPanel({
                 <button type="button" onClick={() => onCreateVideo()}>
                   <Waveform size={16} /> Create a new video
                 </button>
-                {ideas.map(({ title, icon: Icon, prompt }) => (
-                  <button key={title} type="button" onClick={() => void ask(title, prompt)}>
+                {ideas.map(({ title, icon: Icon }) => (
+                  <button key={title} type="button" onClick={() => void ask(title)}>
                     <Icon size={16} /> {title}
                   </button>
                 ))}
@@ -495,6 +534,21 @@ export default function AgentPanel({
                   aria-label="Ask about the whole video instead"
                   title="Ask about the whole video instead"
                   onClick={onClearSelection}
+                >
+                  <X size={12} />
+                </Button>
+              </p>
+            )}
+            {attachFrame && (
+              <p className="chat-context">
+                <FrameCorners size={14} />
+                <span>The current frame</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Do not show it the frame"
+                  onClick={() => setAttachFrame(false)}
                 >
                   <X size={12} />
                 </Button>
@@ -550,6 +604,41 @@ export default function AgentPanel({
               aria-label="Message to the AI"
             />
             <div className="chat-tools">
+              <Menu
+                side="top"
+                trigger={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={busy}
+                    aria-label="Add something"
+                    title="Attach a file or a frame, add a part, or start a new video"
+                  >
+                    <Plus size={17} />
+                  </Button>
+                }
+              >
+                <MenuItem
+                  icon={<Paperclip size={16} />}
+                  onClick={() =>
+                    void Api.PickAttachment()
+                      .then((f) => f && onAttach(f))
+                      .catch(() => {})
+                  }
+                >
+                  Attach a picture, clip or sound
+                </MenuItem>
+                <MenuItem icon={<FrameCorners size={16} />} onClick={() => setAttachFrame(true)}>
+                  Show it the current frame
+                </MenuItem>
+                <MenuItem icon={<FilmStrip size={16} />} onClick={onAddPart}>
+                  Add a part to this video
+                </MenuItem>
+                <MenuItem icon={<FilmSlate size={16} />} onClick={() => onCreateVideo()}>
+                  Create a new video
+                </MenuItem>
+              </Menu>
               <AgentSelect
                 engine={engine}
                 accounts={accounts}
@@ -557,53 +646,6 @@ export default function AgentPanel({
                 title={account?.signedIn ? `Uses the ${engineName} account on this computer` : undefined}
                 disabled={busy}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={busy}
-                aria-label="Add a part"
-                title="Add a part to this video"
-                onClick={onAddPart}
-              >
-                <FilmStrip />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Create a new video"
-                title="Create a new video"
-                onClick={() => onCreateVideo()}
-              >
-                <FilmSlate />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={busy}
-                aria-label="Attach a file"
-                title="Attach a picture, a clip, a recording, a song or a sound. You can also drop it here."
-                onClick={() =>
-                  void Api.PickAttachment()
-                    .then((f) => f && onAttach(f))
-                    .catch(() => {})
-                }
-              >
-                <Paperclip />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-pressed={attachFrame}
-                aria-label="Show it the current frame"
-                title="Show it the current frame"
-                onClick={() => setAttachFrame(!attachFrame)}
-              >
-                <FrameCorners />
-              </Button>
               {messages.length > 0 && !busy && (
                 <Button
                   type="button"

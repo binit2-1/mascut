@@ -659,7 +659,12 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	u.expect("its thinking can be opened again", strings.Contains(u.js(`document.querySelector(".cot").innerText`), "red sticker"))
 	u.shot("chat-thinking")
 
-	u.js(`(()=>{const s=document.querySelector(".chat-tools select");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"codex");s.dispatchEvent(new Event("change",{bubbles:true}))})()`)
+	u.expect("clicking the message box draws no second border", strings.Contains(u.js(`(()=>{const t=document.querySelector(".chat-box textarea");t.focus();return getComputedStyle(t).outlineStyle})()`), "none"))
+	u.click(`document.querySelector(".chat-tools .agent-select")`)
+	u.wait(`document.querySelectorAll("[data-slot=select-item]").length>4`)
+	u.shot("models")
+	u.expect("every model of Claude has its mark", u.js(`(()=>{const l=[...document.querySelectorAll('[data-slot=select-item][data-value^="claude\t"]')];return l.length>3&&l.every(i=>i.querySelector("img.ai-logo"))})()`) == "true")
+	u.click(`document.querySelector('[data-slot=select-item][data-value^="codex\t"]')`)
 	nap(200 * time.Millisecond)
 	u.expect("a signed-out AI offers to sign in", u.js(`!!document.querySelector(".chat-account button")`) == "true")
 	u.shot("chat-signed-out")
