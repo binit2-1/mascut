@@ -22,6 +22,7 @@ type Account struct {
 	Plan      string `json:"plan"`      // for example "pro"; empty if not told
 	Note      string `json:"note"`
 	Models    bool   `json:"models"` // it can list its models
+	Full      bool   `json:"full"`   // it can get full access
 }
 
 // Accounts checks every agent. Email addresses are never read out.
@@ -32,7 +33,7 @@ func Accounts(ctx context.Context) []Account {
 	out := make([]Account, len(all))
 	var wg sync.WaitGroup
 	for i, e := range all {
-		out[i] = Account{Engine: e.ID, Name: e.Name, Installed: installed(e.Program), CanSignIn: len(e.Login) > 0, Note: e.Note, Models: e.models != nil}
+		out[i] = Account{Engine: e.ID, Name: e.Name, Installed: installed(e.Program), CanSignIn: len(e.Login) > 0, Note: e.Note, Models: e.models != nil, Full: e.Full}
 		if !out[i].Installed {
 			continue
 		}

@@ -17,6 +17,7 @@ type Engine struct {
 	Name    string // what people call it
 	Program string
 	Web     bool     // it can search the web
+	Full    bool     // Mascut knows how to give it full access
 	Main    string   // the model for planning, or "" for the agent's own default
 	Quick   string   // the model for simple, frequent checks
 	Login   []string // the command that signs in by opening the browser, if any
@@ -42,6 +43,30 @@ type call struct {
 type reply struct{ answer, problem, session string }
 
 func always(string) bool { return true }
+
+// role is who the agent is told it is.
+func role(full bool) string {
+	if full {
+		return systemFull
+	}
+	return system
+}
+
+// doing shows a command or file as one short line, so the person can follow
+// what an agent with full access does.
+func doing(what, detail string) Event {
+	detail = strings.Join(strings.Fields(detail), " ")
+	if r := []rune(detail); len(r) > 160 {
+		detail = string(r[:160]) + "…"
+	}
+	return Event{"tool", strings.TrimSpace(what + " " + detail)}
+}
+
+// CanFull reports whether an agent can get full access.
+func CanFull(engine string) bool {
+	e, err := find(engine)
+	return err == nil && e.Full
+}
 
 var known = []*Engine{&claude, &codex, &antigravity, &opencode}
 

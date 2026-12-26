@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,13 +17,16 @@ import (
 // Antigravity has no way to switch its tools off, so everything they could
 // reach is denied. It looks at a picture by reading the file, so with pictures
 // it may read its own working folder and nothing around it.
-var antigravity = Engine{ID: "antigravity", Name: "Antigravity", Program: "agy", Web: true,
+var antigravity = Engine{ID: "antigravity", Name: "Antigravity", Program: "agy", Web: true, Full: true,
 	Main: "gemini-4-hydrogen-medium", Quick: "gemini-helium-low",
 	Login: []string{"agy", "login"},
 	sees:  always, call: askAntigravity, read: readAntigravity, signed: antigravityAccount,
 	models: antigravityModels, forget: antigravityForget}
 
 func askAntigravity(r Request, model, work string) (call, error) {
+	if r.Full {
+		return fullAntigravity(r, model, work)
+	}
 	deny := []string{"command(*)", "write_file(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)"}
 	prompt := system + "\nUse no tools"
 	switch {
@@ -73,6 +77,29 @@ func askAntigravity(r Request, model, work string) (call, error) {
 		c.args = append(c.args, "--model", model)
 	}
 	c.args = append(c.args, "-p=") // the question comes from stdin
+	return c, nil
+}
+
+func fullAntigravity(r Request, model, work string) (call, error) {
+	prompt := systemFull + "\n\n"
+	if len(r.Images) > 0 {
+		prompt += "Look at every one of these pictures first:\n" + strings.Join(r.Images, "\n") + "\n\n"
+	}
+	// Services the person connected stay out, like their mail.
+	rules := filepath.Join(work, "rules.json")
+	if err := os.WriteFile(rules, []byte(`{"allowNonWorkspaceAccess":true,"permissions":{"allow":[],"deny":["mcp(*)"]}}`), 0o600); err != nil {
+		return call{}, err
+	}
+	msg, err := json.Marshal(map[string]any{"event": "user", "message": map[string]string{"content": prompt + r.Prompt}})
+	if err != nil {
+		return call{}, err
+	}
+	c := call{stdin: string(msg) + "\n", args: []string{"--input-format", "stream-json", "--output-format", "stream-json",
+		"--dangerously-skip-permissions", "--settings", rules}}
+	if model != "" {
+		c.args = append(c.args, "--model", model)
+	}
+	c.args = append(c.args, "-p=")
 	return c, nil
 }
 
@@ -129,7 +156,9 @@ func readAntigravity(line []byte, out *reply, on func(Event)) {
 			Thinking string `json:"thinking_delta"`
 			Tool     string `json:"tool_name"`
 			Info     struct {
-				Parameters struct{ Query string }
+				Parameters struct {
+					Query, CommandLine, Path, URL string
+				}
 			} `json:"tool_info"`
 		} `json:"step_update"`
 		Result struct {
@@ -155,6 +184,9 @@ func readAntigravity(line []byte, out *reply, on func(Event)) {
 		on(Event{"thinking", e.Step.Thinking})
 	case e.Step.Type == "agent_response" && e.Step.Text != "":
 		on(Event{"text", e.Step.Text})
+	case e.Step.Tool != "" && e.Step.Tool != "search_web" && e.Step.State == "DONE":
+		p := e.Step.Info.Parameters
+		on(doing("Used "+strings.ReplaceAll(e.Step.Tool, "_", " "), cmp.Or(p.CommandLine, p.Path, p.URL, p.Query)))
 	case e.Step.Tool == "search_web" && e.Step.State == "DONE" && e.Step.Info.Parameters.Query != "":
 		on(Event{"search", e.Step.Info.Parameters.Query})
 	}

@@ -1,6 +1,7 @@
 // Package agent asks a coding agent installed on this computer (Claude Code,
 // Codex, Antigravity, OpenCode or one described by the person) one question and streams what it is doing while it works. The agent
-// gets no access to files or commands: Mascut does the work itself.
+// gets no access to files or commands: Mascut does the work itself. Only where
+// the person switched on full access may it use the computer like in a terminal.
 package agent
 
 import (
@@ -18,7 +19,7 @@ import (
 
 // Event is something worth showing while the agent works.
 type Event struct {
-	Kind string `json:"kind"` // step | thinking | text | search; while a video is made also project | script | plan | ask
+	Kind string `json:"kind"` // step | thinking | text | search | tool (what it does on the computer, with full access); while a video is made also project | script | plan | ask
 	Text string `json:"text"` // thinking and text arrive in pieces, to be joined
 }
 
@@ -30,6 +31,8 @@ type Request struct {
 	Images []string // PNG or JPEG files to look at
 	Web    bool     // may search the web, if the agent can
 	Effort string   // "", low, medium, high
+	Full   bool     // may read files and run commands: only when the person switched it on
+	Dir    string   // with Full: where it works and puts new files
 	Tier   string   // "" for the engine's own default model, Fast for simple checks
 }
 
@@ -48,6 +51,9 @@ func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
 	}
 	if !installed(e.Program) {
 		return "", fmt.Errorf("%s is not installed on this computer", e.Name)
+	}
+	if r.Full && !e.Full {
+		return "", fmt.Errorf("%s cannot get full access from Mascut", e.Name)
 	}
 	model := Model(r.Engine, r.Tier)
 	if len(r.Images) > 0 && !e.sees(model) {
@@ -71,6 +77,9 @@ func Ask(ctx context.Context, r Request, on func(Event)) (string, error) {
 	cmd := proc.CommandContext(ctx, e.Program, c.args...)
 	cmd.Env = append(os.Environ(), c.env...)
 	cmd.Dir = work
+	if r.Full && r.Dir != "" {
+		cmd.Dir = r.Dir
+	}
 	cmd.Stdin = strings.NewReader(c.stdin)
 	cmd.WaitDelay = 3 * time.Second // do not wait for its helpers when stopped
 	said := &tail{}

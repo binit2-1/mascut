@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"path/filepath"
@@ -13,15 +14,20 @@ import (
 
 // OpenCode runs many models, also free ones. Every tool is denied, and what it
 // keeps of a question goes into a database that is thrown away.
-var opencode = Engine{ID: "opencode", Name: "OpenCode", Program: "opencode",
+var opencode = Engine{ID: "opencode", Name: "OpenCode", Program: "opencode", Full: true,
 	Note: "Free models have a daily limit, and some makers may use what you send to improve them.",
 	call: askOpenCode, read: readOpenCode, sees: openCodeSees, signed: openCodeAccount,
 	models: openCodeModels, trouble: openCodeTrouble}
 
 func askOpenCode(r Request, model, work string) (call, error) {
 	deny := map[string]string{"*": "deny"}
+	if r.Full { // the rest stays denied: helpers, and services the person connected
+		for _, tool := range []string{"bash", "read", "edit", "glob", "grep", "list", "skill", "webfetch", "websearch", "external_directory"} {
+			deny[tool] = "allow"
+		}
+	}
 	rules, err := json.Marshal(map[string]any{"permission": deny, "share": "disabled", "autoupdate": false,
-		"agent": map[string]any{"mascut": map[string]any{"mode": "primary", "prompt": system, "permission": deny}}})
+		"agent": map[string]any{"mascut": map[string]any{"mode": "primary", "prompt": role(r.Full), "permission": deny}}})
 	if err != nil {
 		return call{}, err
 	}
@@ -45,8 +51,18 @@ func readOpenCode(line []byte, out *reply, on func(Event)) {
 	var e struct {
 		Type string `json:"type"`
 		Part struct {
-			ID   string `json:"id"`
-			Text string `json:"text"`
+			ID    string `json:"id"`
+			Text  string `json:"text"`
+			Tool  string `json:"tool"`
+			State struct {
+				Input struct {
+					Command string `json:"command"`
+					File    string `json:"filePath"`
+					URL     string `json:"url"`
+					Pattern string `json:"pattern"`
+					Name    string `json:"name"`
+				} `json:"input"`
+			} `json:"state"`
 		} `json:"part"`
 		Error struct {
 			Name string `json:"name"`
@@ -64,6 +80,11 @@ func readOpenCode(line []byte, out *reply, on func(Event)) {
 		on(Event{"text", e.Part.Text})
 	case "reasoning":
 		on(Event{"thinking", e.Part.Text + "\n\n"})
+	case "tool_use":
+		in := e.Part.State.Input
+		out.answer = "" // what it said before was not the answer yet
+		on(doing(map[string]string{"bash": "Ran", "read": "Read", "edit": "Wrote", "write": "Wrote", "webfetch": "Opened", "skill": "Used the skill"}[e.Part.Tool],
+			cmp.Or(in.Command, in.File, in.URL, in.Pattern, in.Name, e.Part.Tool)))
 	case "error":
 		if out.problem = e.Error.Data.Message; out.problem == "" {
 			out.problem = e.Error.Name

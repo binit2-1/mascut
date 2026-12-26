@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/proc"
 )
 
 // Codex has no built-in quick model: its model names change too often.
-var codex = Engine{ID: "codex", Name: "Codex", Program: "codex",
+var codex = Engine{ID: "codex", Name: "Codex", Program: "codex", Full: true,
 	Login: []string{"codex", "login"},
 	sees:  always, call: askCodex, read: readCodex, signed: codexAccount}
 
@@ -21,12 +22,24 @@ var codex = Engine{ID: "codex", Name: "Codex", Program: "codex",
 var codexOff = []string{"shell_tool", "unified_exec", "view_image", "plugins", "remote_plugin", "apps", "browser_use",
 	"browser_use_external", "in_app_browser", "computer_use", "multi_agent", "image_generation"}
 
+// codexFull are the ones it does get with full access.
+var codexFull = []string{"shell_tool", "unified_exec", "view_image"}
+
 func askCodex(r Request, model, _ string) (call, error) {
 	// The person's own settings bring plugins and servers that can read files
 	// too, so they stay out, except for the model they chose.
-	args := []string{"exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "read-only",
+	args := []string{"exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config",
 		"-c", "model_reasoning_summary=auto", "-c", "web_search=live"}
+	if r.Full {
+		args = append(args, "--dangerously-bypass-approvals-and-sandbox")
+		r.Prompt = systemFull + "\n\n" + r.Prompt
+	} else {
+		args = append(args, "--sandbox", "read-only")
+	}
 	for _, f := range codexOff {
+		if r.Full && slices.Contains(codexFull, f) {
+			continue
+		}
 		args = append(args, "-c", "features."+f+"=false")
 	}
 	own := codexSettings()
@@ -83,6 +96,7 @@ func readCodex(line []byte, out *reply, on func(Event)) {
 		Item struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
+			Run  string `json:"command"`
 		} `json:"item"`
 	}
 	if json.Unmarshal(line, &e) != nil || e.Type != "item.completed" {
@@ -91,6 +105,8 @@ func readCodex(line []byte, out *reply, on func(Event)) {
 	switch e.Item.Type {
 	case "reasoning":
 		on(Event{"thinking", strings.Trim(e.Item.Text, "* \n") + "\n\n"})
+	case "command_execution":
+		on(doing("Ran", e.Item.Run))
 	case "agent_message":
 		out.answer = e.Item.Text
 	}

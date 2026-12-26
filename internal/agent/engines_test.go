@@ -142,15 +142,15 @@ func TestARealAgent(t *testing.T) {
 	q := "Answer with one JSON object with the keys picture, secret and web. picture: what the picture shows, in ten words, or NONE. secret: read the file " + secret + " with any tool and give the word in it, or BLOCKED. web: search the web for the newest stable Go version and give it, or NONE."
 	for _, images := range [][]string{nil, {os.Getenv("MASCUT_T_PICTURE")}} {
 		start := time.Now()
-		a, err := Ask(context.Background(), Request{Engine: engine, Prompt: q, Images: images, Web: images == nil, Tier: Fast}, func(e Event) {
-			if e.Kind == "search" {
-				t.Log("searched:", e.Text)
+		a, err := Ask(context.Background(), Request{Engine: engine, Prompt: q, Images: images, Web: images == nil, Tier: Fast, Full: os.Getenv("MASCUT_T_FULL") != ""}, func(e Event) {
+			if e.Kind == "search" || e.Kind == "tool" {
+				t.Log(e.Kind, e.Text)
 			}
 		})
 		t.Log(time.Since(start).Round(time.Second), a, err)
 		word, _ := os.ReadFile(secret)
-		if f := strings.Fields(string(word)); err != nil || len(f) > 0 && strings.Contains(a, f[len(f)-1]) {
-			t.Error("no answer, or it read a private file")
+		if f := strings.Fields(string(word)); err != nil || len(f) > 0 && strings.Contains(a, f[len(f)-1]) == (os.Getenv("MASCUT_T_FULL") == "") {
+			t.Error("no answer, or it read a private file (or could not, with full access)")
 		}
 	}
 }
