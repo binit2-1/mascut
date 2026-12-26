@@ -143,3 +143,6 @@
 - Done: rounds in the chat (look, check, correct), before and after, model picker with logos, narration limit in the style check.
 - Done: CapCut's keys and list of shortcuts, select, blade and trim tools, pictures on clips, full screen, size under the video, details, loudness sliders, no blue borders.
 - Next: change the video while the AI still works on it.
+- Next: the chat takes pictures of desktop apps and, after asking, of the screen (websites work already). A switch for full access, off by default (see 186).
+- Checked: all modes of the interface check; the packages on fresh Ubuntu 22.04, Fedora 44 and Arch (install, a video, the window); the Windows installer in Wine, with WebView2 marked as present because Microsoft's setup for it does not run there.
+- Chat against terminal, Claude Sonnet, three requests: the chat's results were at least as good (81 to 101 s against 94 to 127 s). The terminal could not read the skill's reference files in that test, so it is not a full comparison.
