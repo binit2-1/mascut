@@ -65,7 +65,7 @@ func TestARealApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, still := range []bool{true, false} {
-		f, err := Program{App: &a, Width: 1920, Height: 1080, Steps: steps, Still: still, On: func(s string) { t.Log(s) }}.Film(t.Context(), out)
+		f, err := Program{App: &a, Width: 1280, Height: 720, Steps: steps, Still: still, On: func(s string) { t.Log(s) }}.Film(t.Context(), out)
 		if err != nil {
 			t.Fatal(err)
 		}

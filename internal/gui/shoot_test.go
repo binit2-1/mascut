@@ -88,7 +88,7 @@ func TestAPictureOfAnAppNeedsAYes(t *testing.T) {
 	// Allowed: it is taken once, also when the AI sends its change again.
 	do := `type "2+2"; press Enter`
 	r := ask(AgentRequest{}, with("app", "Calculator", do), with("app", "Calculator", do), `{"ok":true}`)
-	if len(asks) != 1 || asks[0].Name != "Calculator" || asks[0].Steps != do || len(*apps) != 1 || !(*apps)[0].Still || (*apps)[0].App == nil {
+	if len(asks) != 1 || asks[0].Name != "Calculator" || asks[0].Steps != do || len(*apps) != 1 || !(*apps)[0].Still || (*apps)[0].App == nil || (*apps)[0].Width > 1300 {
 		t.Errorf("asked %+v, opened %d", asks, len(*apps))
 	}
 	if len(r.Found) != 1 || strings.Contains(string(r.Edits[0].Value), "@pic") {
@@ -155,4 +155,28 @@ func TestFilesAndCommandsOnlyWithFullAccess(t *testing.T) {
 			t.Errorf("full %v: it is told the wrong thing", x.full)
 		}
 	}
+}
+
+// Set MASCUT_T_CHAT to a request, and MASCUT_T_FULL for full access, to see
+// what a real Claude does with it. Nothing is captured for real.
+func TestARealChat(t *testing.T) {
+	text := os.Getenv("MASCUT_T_CHAT")
+	if text == "" {
+		t.Skip("MASCUT_T_CHAT is not set")
+	}
+	s, dir := setup(t)
+	s.allowed = make(chan bool, 1)
+	t.Setenv("MASCUT_LIBRARY", t.TempDir())
+	camera(t)
+	shooting(t)
+	r, err := s.Propose(context.Background(), dir, AgentRequest{Engine: "claude", Text: text, Full: os.Getenv("MASCUT_T_FULL") != ""}, func(e agent.Event) {
+		if e.Kind == "allow" {
+			go s.AnswerAllow(true)
+		}
+		if e.Kind != "text" && e.Kind != "thinking" {
+			t.Log(e.Kind, e.Text)
+		}
+	})
+	edits, _ := json.Marshal(r.Edits)
+	t.Logf("%v\n%s\n%s\nfound %d", err, r.Summary, edits, len(r.Found))
 }

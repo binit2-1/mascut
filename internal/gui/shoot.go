@@ -164,10 +164,6 @@ func (s *Service) shoot(ctx context.Context, t *talk, n *draft.Need) (assets.Ent
 		t.step("You did not allow a picture of %s", cmp.Or(w.Name, "the screen"))
 		return none, errRefused
 	}
-	spec, err := plan.LookupFormat(t.p.Format)
-	if err != nil {
-		return none, err
-	}
 	work, err := os.MkdirTemp("", "mascut-shoot-")
 	if err != nil {
 		return none, err
@@ -176,7 +172,8 @@ func (s *Service) shoot(ctx context.Context, t *talk, n *draft.Need) (assets.Ent
 	on := func(m string) { t.step("%s", m) }
 	var f *capture.Film
 	if n.How == "app" {
-		f, err = shoots.app(ctx, capture.Program{App: &app, Width: spec.Width, Height: spec.Height, Steps: steps, Still: !n.Film, On: on}, work)
+		width, height := appSize(t.p)
+		f, err = shoots.app(ctx, capture.Program{App: &app, Width: width, Height: height, Steps: steps, Still: !n.Film, On: on}, work)
 	} else {
 		if w.Wait > 0 {
 			t.step("Taking it in %d seconds: bring up what should be seen", w.Wait)
@@ -216,15 +213,26 @@ func (s *Service) shoot(ctx context.Context, t *talk, n *draft.Need) (assets.Ent
 
 var errRefused = errors.New("the person did not allow it. Do not ask for it again: go on without it, or say in the summary what they could do")
 
+// appSize is the screen an app gets: smaller than the video, so its words are
+// big enough to read there.
+func appSize(p *plan.Plan) (width, height int) {
+	spec, err := plan.LookupFormat(p.Format)
+	if err != nil {
+		return 1280, 720
+	}
+	return spec.Width * 2 / 3, spec.Height * 2 / 3
+}
+
 // captureHelp tells the AI what can be pictured on this computer.
-func captureHelp(full bool) string {
+func captureHelp(p *plan.Plan, full bool) string {
 	var b strings.Builder
 	b.WriteString("On this computer, \"how\" can also be:\n")
 	if err := shoots.hidden(); err != nil {
 		fmt.Fprintf(&b, "- no desktop apps. If the person asks for one, tell them why: %v\n", err)
 	} else {
-		b.WriteString(`- "app": a desktop program that is installed here, in a window that fills the frame. "query" is its name in the system's menu, for example {"key":"calc","show":"the calculator with 2+2","how":"app","query":"Calculator","do":"type \"2+2\"; press Enter; wait 1"}. "do" may be left out; its steps are: wait 1, type "words", press Enter (or Escape, Tab, Space, Down, Up, Left, Right), click "640,360" in pixels of the frame. With "film":true it becomes a clip of these steps, otherwise a picture after them. The app opens as if for the first time, without the person's files, accounts and settings: for those, use "screen".
-`)
+		width, height := appSize(p)
+		fmt.Fprintf(&b, `- "app": a desktop program that is installed here, in a window that fills the frame. "query" is its name in the system's menu, for example {"key":"calc","show":"the calculator with 2+2","how":"app","query":"Calculator","do":"type \"2+2\"; press Enter; wait 1"}. "do" may be left out; its steps are: wait 1, type "words", press Enter (or Escape, Tab, Space, Down, Up, Left, Right), click "640,360" in pixels of the window, which is %d wide and %d high. With "film":true it becomes a clip of these steps, otherwise a picture after them. The app opens as if for the first time, without the person's files, accounts and settings: for those, use "screen".
+`, width, height)
 	}
 	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
 		b.WriteString(`- "screen": what the person has on their own screen. They choose what is on it. Only when they ask for their screen or for something that is open there. "film":true makes a clip of 8 seconds.

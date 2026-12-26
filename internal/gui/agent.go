@@ -437,7 +437,7 @@ func proposePrompt(p *plan.Plan, q AgentRequest, mine media.List) (string, error
 	if p.OwnOnly {
 		help = draft.OwnMediaHelp + "\nThis overrides what is said about new media above. If the person asks for a meme or photo, tell them that this video is set to use only own material."
 	}
-	help += "\n" + captureHelp(q.Full)
+	help += "\n" + captureHelp(p, q.Full)
 	return fmt.Sprintf(`%s
 %s%s
 %sPlayhead: %.3fs (an attached image is the frame at that time). Selected items: %s. ("music" is the background music, "beat" is a whole sentence.)

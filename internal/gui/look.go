@@ -214,7 +214,7 @@ func (s *Service) converse(ctx context.Context, t *talk, revision string) (Agent
 		looks++
 		if len(worse) > 0 {
 			styled = true
-			t.step("The check found %d things to improve", len(worse))
+			t.step("The check found %s to improve", map[bool]string{true: "one thing", false: fmt.Sprint(len(worse), " things")}[len(worse) == 1])
 		}
 		var pictures []string
 		if see {
