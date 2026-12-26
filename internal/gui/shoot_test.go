@@ -3,6 +3,7 @@
 package gui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -201,7 +202,7 @@ func TestItAsksForFilesAndCommands(t *testing.T) {
 }
 
 // Set MASCUT_T_CHAT to a request, and MASCUT_T_FULL for full access, to see
-// what a real Claude does with it. Nothing is captured for real.
+// what a real Claude, or MASCUT_T_ENGINE, does with it. Nothing is captured for real.
 func TestARealChat(t *testing.T) {
 	text := os.Getenv("MASCUT_T_CHAT")
 	if text == "" {
@@ -212,7 +213,7 @@ func TestARealChat(t *testing.T) {
 	t.Setenv("MASCUT_LIBRARY", t.TempDir())
 	camera(t)
 	shooting(t)
-	r, err := s.Propose(context.Background(), dir, AgentRequest{Engine: "claude", Text: text, Full: os.Getenv("MASCUT_T_FULL") != ""}, func(e agent.Event) {
+	r, err := s.Propose(context.Background(), dir, AgentRequest{Engine: cmp.Or(os.Getenv("MASCUT_T_ENGINE"), "claude"), Text: text, Full: os.Getenv("MASCUT_T_FULL") != ""}, func(e agent.Event) {
 		if e.Kind == "allow" {
 			go s.AnswerAllow(true)
 		}
