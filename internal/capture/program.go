@@ -196,6 +196,7 @@ func shell(ctx context.Context, command string) *exec.Cmd {
 // so nothing of the person's desktop gets into the clip.
 type Program struct {
 	Run     string
+	App     *App // instead of Run: an installed app, opened as if for the first time
 	Dir     string
 	Width   int
 	Height  int
@@ -258,8 +259,21 @@ func (p Program) Film(ctx context.Context, dir string) (*Film, error) {
 		}
 	}
 	env = append(env, "DISPLAY="+display, "GDK_BACKEND=x11", "QT_QPA_PLATFORM=xcb", "SDL_VIDEODRIVER=x11", "ELECTRON_OZONE_PLATFORM_HINT=x11", "XDG_SESSION_TYPE=x11", "LIBGL_ALWAYS_SOFTWARE=1")
-	p.On("Starting " + p.Run)
 	app := shell(ctx, p.Run)
+	if p.App != nil {
+		p.Run = p.App.Name
+		fresh, err := os.MkdirTemp("", "mascut-app-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(fresh)
+		args := p.App.Args
+		if env, args, err = alone(env, args, fresh); err != nil {
+			return nil, err
+		}
+		app = proc.CommandContext(ctx, args[0], args[1:]...)
+	}
+	p.On("Starting " + p.Run)
 	app.Dir, app.Env = p.Dir, env
 	proc.Family(app)
 	var said strings.Builder
@@ -336,6 +350,28 @@ func (p Program) Film(ctx context.Context, dir string) (*Film, error) {
 		return nil, err
 	}
 	return f, media.Remember(f.Clip, f.Spots)
+}
+
+// alone gives an app a home and a message bus of its own. So nothing private is
+// in the picture, there is no sound, and one that is open already does not
+// answer instead, on the person's real desktop.
+func alone(env, args []string, home string) ([]string, []string, error) {
+	var out []string
+	for _, e := range env {
+		name, _, _ := strings.Cut(e, "=")
+		if name != "HOME" && name != "DBUS_SESSION_BUS_ADDRESS" && !strings.HasPrefix(name, "PULSE_") && !(strings.HasPrefix(name, "XDG_") && strings.HasSuffix(name, "_HOME")) && name != "XDG_RUNTIME_DIR" {
+			out = append(out, e)
+		}
+	}
+	runtime := filepath.Join(home, "run")
+	if err := os.Mkdir(runtime, 0o700); err != nil {
+		return nil, nil, err
+	}
+	out = append(out, "HOME="+home, "XDG_RUNTIME_DIR="+runtime)
+	if _, err := exec.LookPath("dbus-run-session"); err != nil {
+		return nil, nil, errors.New("opening an app on its own needs dbus-run-session (Ubuntu: dbus-daemon, Arch: dbus, Fedora: dbus-daemon)")
+	}
+	return out, append([]string{"dbus-run-session", "--"}, args...), nil
 }
 
 // length is the asked one, or what the steps take.
@@ -424,6 +460,9 @@ func (s Step) native(ctx context.Context, env []string) error {
 		key := map[string]string{"enter": "Return", "escape": "Escape", "tab": "Tab", "space": "space", "down": "Down", "up": "Up", "left": "Left", "right": "Right"}[s.Text]
 		return run("key", key)
 	case "click", "point", "type":
+		if s.Do == "type" && s.Target == "" { // where the program put the cursor itself
+			return run("type", "--delay", "70", "--", s.Text)
+		}
 		m := spot.FindStringSubmatch(s.Target)
 		if m == nil {
 			return fmt.Errorf("in a program, say where in pixels: %s at \"640,360\". Take a picture first (--shot) to see where things are", s.Do)

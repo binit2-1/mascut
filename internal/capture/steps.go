@@ -24,6 +24,7 @@ const Help = `wait 1.5 | scroll 900 | scroll to "Pricing" | scroll to bottom | p
 var (
 	quoted  = `(?:"([^"]+)"|'([^']+)'|“([^”]+)”|(\S.*?))`
 	typing  = regexp.MustCompile(`(?i)^type\s+` + quoted + `\s+(?:into|in|at)\s+` + quoted + `$`)
+	words   = regexp.MustCompile(`(?i)^type\s+(?:"([^"]+)"|'([^']+)'|“([^”]+)”)$`)
 	at      = regexp.MustCompile(`(?i)^(?:(click)(?:\s+(?:on|at))?|(point)(?:\s+(?:at|to))?|(scroll)\s+to|(mark))\s+` + quoted + `$`)
 	numbers = regexp.MustCompile(`(?i)^(wait|scroll)\s+(-?[\d.]+)\s*(?:s|px|seconds?|pixels?)?$`)
 	press   = regexp.MustCompile(`(?i)^press\s+(enter|escape|tab|space|down|up|left|right)$`)
@@ -93,6 +94,9 @@ func parse(s string) (Step, error) {
 	}
 	if m := typing.FindStringSubmatch(s); m != nil {
 		return Step{Do: "type", Text: first(m[1:5]), Target: first(m[5:9])}, nil
+	}
+	if m := words.FindStringSubmatch(s); m != nil { // a program only: the cursor is somewhere already
+		return Step{Do: "type", Text: first(m[1:])}, nil
 	}
 	if m := press.FindStringSubmatch(s); m != nil {
 		return Step{Do: "press", Text: strings.ToLower(m[1])}, nil

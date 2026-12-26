@@ -16,12 +16,12 @@ import (
 )
 
 func TestParse(t *testing.T) {
-	steps, err := Parse(`wait 1.5; click "Sign in; now"`, "type \"me@example.com\" into 'E-mail'\nscroll 600\nscroll to bottom", `point at #price`, `mark "It’s about time"`, "press Enter", "shot", `click at "30,40"`)
+	steps, err := Parse(`wait 1.5; click "Sign in; now"`, "type \"me@example.com\" into 'E-mail'\nscroll 600\nscroll to bottom", `point at #price`, `mark "It’s about time"`, "press Enter", "shot", `click at "30,40"`, `type "2+2"`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Step{{Do: "wait", Num: 1.5}, {Do: "click", Target: "Sign in; now"}, {Do: "type", Text: "me@example.com", Target: "E-mail"}, {Do: "scroll", Num: 600},
-		{Do: "scroll", Target: "bottom"}, {Do: "point", Target: "#price"}, {Do: "mark", Target: "It’s about time"}, {Do: "press", Text: "enter"}, {Do: "shot"}, {Do: "click", Target: "30,40"}}
+		{Do: "scroll", Target: "bottom"}, {Do: "point", Target: "#price"}, {Do: "mark", Target: "It’s about time"}, {Do: "press", Text: "enter"}, {Do: "shot"}, {Do: "click", Target: "30,40"}, {Do: "type", Text: "2+2"}}
 	if fmt.Sprint(steps) != fmt.Sprint(want) {
 		t.Errorf("got  %v\nwant %v", steps, want)
 	}

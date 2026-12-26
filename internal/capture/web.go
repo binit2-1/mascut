@@ -557,6 +557,9 @@ func (k *camera) do(s Step) error {
 	}
 	var spot *struct{ X, Y, Scroll float64 }
 	name, _ := json.Marshal(s.Target)
+	if s.Target == "" {
+		return errors.New(`on a website, say where: type "words" into "the field"`)
+	}
 	for try := range 5 { // it may still be on its way
 		v, err := k.c.Eval(fmt.Sprintf("__film.spot(%s,%q)", name, s.Do))
 		if err != nil {
