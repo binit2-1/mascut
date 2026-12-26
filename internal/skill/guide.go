@@ -42,3 +42,14 @@ func Guide(start string, names ...string) string {
 	}
 	return b.String()
 }
+
+// Pages are guides without the house style, for an AI that has it already.
+func Pages(names ...string) string {
+	var b strings.Builder
+	for _, n := range names {
+		if text, err := mascut.Files.ReadFile("templates/skill/references/" + n + ".md"); err == nil {
+			b.WriteString("<guide name=\"" + n + "\">\n" + strings.TrimSpace(string(text)) + "\n</guide>\n")
+		}
+	}
+	return b.String()
+}
