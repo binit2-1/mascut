@@ -329,6 +329,9 @@ func Fireship(p *plan.Plan) []Issue {
 		}
 	}
 	figures(p, add)
+	if !p.OwnOnly { // there text carries the video
+		writtenOut(p, add)
+	}
 	n := float64(len(shots))
 	if p.OwnOnly { // the shares of photos, memes and words do not apply
 		if p.Duration() > 40 && builds == 0 {
