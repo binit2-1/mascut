@@ -66,7 +66,8 @@ func recordings(u *user, dir, work, url string) {
 		spots := pl.Assets[l[0].ID].Spots
 		u.expect("it remembers the click", len(spots) == 1 && spots[0].Click)
 		b := &pl.Beats[0]
-		b.Shots, b.Visual = nil, plan.Visual{Type: "screen", Asset: l[0].ID}
+		from := max(0, spots[0].At-1) // the click falls into this short sentence
+		b.Shots, b.Visual = nil, plan.Visual{Type: "screen", Asset: l[0].ID, Trim: []float64{from, from + b.End - b.Start}}
 		check(pr.Save(pl))
 		check(u.c.Navigate(url + "/?zoom#editor"))
 		u.wait(`!!document.querySelector(".tl-block")`)

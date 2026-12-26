@@ -19,6 +19,11 @@ func askProject(dir string) {
 	check(exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=220:d=5", song).Run())
 	p.Assets["song"] = plan.Asset{File: song, Kind: "audio", Source: "own", License: "own"}
 	p.Audio.Music, p.Audio.Voice = "song", &plan.Reader{Engine: "local"}
+	for _, i := range []int{0, 4} { // two sentences with a second shot
+		if b := &p.Beats[i]; len(b.Shots) == 0 {
+			b.Shots = []plan.Shot{{At: 1, Visual: plan.Visual{Type: "kinetic", Text: "SECOND"}}}
+		}
+	}
 	check(plan.Save(filepath.Join(dir, "plan.json"), p))
 }
 
@@ -104,7 +109,7 @@ func asking(u *user, dir, work string) {
 	if u.expect("the chat is about the sentence: "+u.js(chip), strings.Contains(u.js(chip), "Sentence")); u.bad {
 		return
 	}
-	answer(`{"summary":"Shorter.","edits":[],"say":[{"beat":"b02","text":"No chips, no Frontier AI."}]}`)
+	answer(`{"summary":"Shorter.","edits":[],"say":[{"beat":"b02","text":"Very fast."}]}`)
 	send("make it shorter")
 	u.shot("new-words")
 	before := read(dir)
@@ -117,7 +122,7 @@ func asking(u *user, dir, work string) {
 	}
 	after := read(dir)
 	grown := after.Duration() - before.Duration()
-	u.expect(fmt.Sprintf("the sentence is read again and the video is %.2fs longer", grown), after.Beats[1].Text == "No chips, no Frontier AI." && grown < -0.5 && after.Audio.Narration == "audio/narration-2.wav")
+	u.expect(fmt.Sprintf("the sentence is read again and the video is %.2fs longer", grown), after.Beats[1].Text == "Very fast." && grown < -0.5 && after.Audio.Narration == "audio/narration-2.wav")
 	u.expect("the first sentence keeps its place", after.Beats[0].End == before.Beats[0].End)
 	u.shot("read-again")
 	if out := os.Getenv("UICHECK_KEEP"); out != "" { // to listen to

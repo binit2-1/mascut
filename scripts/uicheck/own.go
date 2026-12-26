@@ -104,7 +104,7 @@ esac
 	u.wait(`document.querySelector(".chat").innerText.includes("Your sign-in page now shows there")`)
 	text, _ := os.ReadFile(asked)
 	parts := strings.Split(string(text), "=====")
-	u.expect("the AI is told what the files show, once", len(parts) == 3 && strings.Contains(parts[1], "the sign-in page of an app") && strings.Contains(parts[1], "my new office"))
+	u.expect("the AI is told what the files show, once", strings.Count(string(text), "An editor who cannot see them") == 1 && strings.Contains(parts[1], "the sign-in page of an app") && strings.Contains(parts[1], "my new office"))
 	u.expect("a private file is never shown to it", !strings.Contains(parts[0], "secret"))
 	u.expect("it hears which file belongs to the message", strings.Contains(parts[1], "Attached to this message: @my-demo"))
 	u.click(button("Apply change"))

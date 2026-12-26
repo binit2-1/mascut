@@ -176,7 +176,7 @@ func hearing(u *user, dir, work, url string) {
 	q, _ := os.ReadFile(filepath.Join(work, "asked"))
 	u.expect("the AI is told what it is", strings.Contains(string(q), `Attached file:1 is "my boom.wav"`) && strings.Contains(string(q), "sfx:"))
 	word := strings.Fields(before.Beats[1].Text)[1]
-	answer(fmt.Sprintf(`{"summary":"It plays after “%s”.","edits":[{"op":"insert","ref":{"beat":%q},"word":%q,"sound":{"asset":"file:1","gain":0.3}}]}`, word, before.Beats[1].ID, word))
+	answer(fmt.Sprintf(`{"summary":"It plays after “%s”.","edits":[{"op":"insert","ref":{"beat":%q},"word":%q,"sound":{"asset":"file:1","gain":0.2}}]}`, word, before.Beats[1].ID, word))
 	send("play it after " + word)
 	u.shot("chat-sound")
 	n := len(effects(read(dir)))
