@@ -234,7 +234,8 @@ export function AgentSettings() {
       <h2>AI agents</h2>
       <p className="muted">
         Mascut uses the agents on this computer with the sign-in they already have: Claude Code, Codex,
-        Antigravity and OpenCode. They see your words and small pictures, never your files or folders.
+        Antigravity and OpenCode. They see your words and small pictures, but not your files or folders,
+        unless you give one full access in the chat.
       </p>
       {here.length === 0 && <p>{looked ? "None is installed yet." : "Looking which ones are here…"}</p>}
       <ul>

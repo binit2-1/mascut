@@ -30,8 +30,10 @@ type need struct {
 	Else  *need    `json:"else,omitempty"`  // taken when nobody finds the first
 	Words string   `json:"words,omitempty"` // where a meme has words of its own: top | bottom
 	URL   string   `json:"url,omitempty"`
-	Do    string   `json:"do,omitempty"` // what happens on a page while it is filmed
-	Of    string   `json:"of,omitempty"` // one of the person's own pictures, to be cut out
+	Do    string   `json:"do,omitempty"`   // what happens on a page while it is filmed
+	Film  bool     `json:"film,omitempty"` // an app or the screen: a clip, not a picture
+	Path  string   `json:"path,omitempty"` // a file an AI with full access made or found
+	Of    string   `json:"of,omitempty"`   // one of the person's own pictures, to be cut out
 
 	found []candidate
 	sheet string // the picture the AI judges

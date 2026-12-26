@@ -20,6 +20,7 @@ import {
   NotePencil,
   Paperclip,
   Plus,
+  ShieldWarning,
   Sparkle,
   Stop,
   Warning,
@@ -36,7 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { gui } from "../../wailsjs/go/models";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
-import { Api, type agent, errorText } from "../lib/api";
+import { Api, errorText } from "../lib/api";
 import { type Creation, startPart } from "../lib/creation";
 import { describeEdit, describeSelection } from "../lib/describe";
 import { fileName } from "../lib/drop";
@@ -44,6 +45,7 @@ import type { PPlan, Ref } from "../lib/editor";
 import { wantsNewVideo } from "../lib/newVideo";
 import type { Playhead } from "../lib/playhead";
 import { AgentSelect, useAgents } from "./Agents";
+import { AllowCard, FullAccessDialog, useFullAccess, type Wish } from "./Allow";
 import { addStep, ChainOfThought, type Step } from "./ChainOfThought";
 import { lengthName } from "./PartDialog";
 
@@ -282,6 +284,10 @@ export default function AgentPanel({
   onAttach,
 }: Props) {
   const { engine, setEngine, accounts, setAccounts, account, name: engineName } = useAgents();
+  const [fullOn, setFull] = useFullAccess(engine);
+  const full = fullOn && !!account?.full;
+  const [askFull, setAskFull] = useState(false);
+  const [wish, setWish] = useState<Wish | null>(null);
   const [attachFrame, setAttachFrame] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => chats.get(dir) ?? []);
   const [busy, setBusy] = useState(false);
@@ -367,8 +373,10 @@ export default function AgentPanel({
         raw += e.text;
         const reply = partialReply(raw);
         patch(id, () => ({ text: reply }));
-      } else {
-        if (e.kind === "step") raw = ""; // what comes next is a new answer
+      } else if (e.kind === "allow") setWish(JSON.parse(e.text));
+      else if (e.kind === "answered") setWish(null);
+      else {
+        if (e.kind === "step" || e.kind === "tool") raw = ""; // what comes next is a new answer
         patch(id, (m) => ({ steps: addStep(m.steps ?? [], e) }));
       }
     });
@@ -385,6 +393,7 @@ export default function AgentPanel({
           only: about.length > 0,
           frame: attachFrame,
           history,
+          full,
           files,
           own,
         }),
@@ -424,6 +433,7 @@ export default function AgentPanel({
       finish({ text: stopped ? "Stopped." : message, failed: !stopped });
     } finally {
       off();
+      setWish(null);
       active.current = false;
       setBusy(false);
     }
@@ -528,7 +538,29 @@ export default function AgentPanel({
               )}
             </div>
           )}
+          {wish && <AllowCard key={JSON.stringify(wish)} wish={wish} who={engineName} />}
           <ComposerPrimitive.Root className="chat-box">
+            {full && (
+              <p
+                className="chat-context"
+                data-full
+                title={`${engineName} may read your files and run commands`}
+              >
+                <ShieldWarning size={14} weight="fill" />
+                <span>Full access to this computer</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={busy}
+                  aria-label="Turn full access off"
+                  title="Turn full access off"
+                  onClick={() => setFull(false)}
+                >
+                  <X size={12} />
+                </Button>
+              </p>
+            )}
             {about.length > 0 && (
               <p className="chat-context" title="Only this will change">
                 <span>{describeSelection(p, about)}</span>
@@ -637,6 +669,11 @@ export default function AgentPanel({
                   <DropdownMenuItem onClick={() => onCreateVideo()}>
                     <FilmSlate /> Create a new video
                   </DropdownMenuItem>
+                  {account?.full && !full && (
+                    <DropdownMenuItem onClick={() => setAskFull(true)}>
+                      <ShieldWarning /> Give {engineName} full access…
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               <AgentSelect
@@ -669,6 +706,14 @@ export default function AgentPanel({
               )}
             </div>
           </ComposerPrimitive.Root>
+          {askFull && (
+            <FullAccessDialog
+              who={engineName}
+              note={account?.note}
+              onGive={() => setFull(true)}
+              onClose={() => setAskFull(false)}
+            />
+          )}
         </ThreadPrimitive.Root>
       </ChatContext.Provider>
     </AssistantRuntimeProvider>

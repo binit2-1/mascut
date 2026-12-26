@@ -137,4 +137,76 @@ func asking(u *user, dir, work string) {
 	u.click(`document.querySelector(".tl-beat[data-pick=b01]")`)
 	u.click(`document.querySelector(".chat-context button")`)
 	u.expect("the chip can be removed", u.js(chip) == "")
+
+	// It wants a picture of an app: a card asks first, and no is no. Xvfb is
+	// only pretended, so nothing can open.
+	check(os.WriteFile(filepath.Join(work, "bin", "Xvfb"), []byte("#!/bin/sh\nexit 1\n"), 0o755))
+	apps := filepath.Join(work, "share", "applications")
+	check(os.MkdirAll(apps, 0o755))
+	check(os.WriteFile(filepath.Join(apps, "calc.desktop"), []byte("[Desktop Entry]\nType=Application\nName=Test Calculator\nExec=false\n"), 0o644))
+	check(os.Setenv("XDG_DATA_HOME", filepath.Join(work, "share")))
+	args := filepath.Join(work, "args")
+	turns := func(texts ...string) {
+		check(os.RemoveAll(filepath.Join(work, "turn")))
+		for i, a := range texts {
+			line, _ := json.Marshal(map[string]string{"type": "result", "result": a})
+			check(os.WriteFile(filepath.Join(work, fmt.Sprint("turn", i)), append(line, '\n'), 0o644))
+		}
+		check(os.WriteFile(claude, []byte("#!/bin/sh\nif [ \"$1\" = auth ]; then echo '{\"loggedIn\":true}'; exit; fi\ncd "+work+"\necho \"$@\" >"+args+"\ncat >"+asked+
+			"\nn=$(cat turn 2>/dev/null || echo 0)\necho $((n+1)) >turn\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"ls charts\"}}]}}'\ncat turn$n\n"), 0o755))
+	}
+	write := func(text string) {
+		u.click(`document.querySelector(".chat-box textarea")`)
+		u.write(text)
+		nap(200 * time.Millisecond)
+		u.click(`document.querySelector(".chat-send")`)
+	}
+	turns(`{"summary":"x","media":[{"key":"c","show":"the calculator","how":"app","query":"Test Calculator","do":"type \"2+2\"; press Enter"}],"edits":[{"op":"set","ref":{"beat":"b01","kind":"shot","index":0},"value":{"type":"image","asset":"@c"}}]}`,
+		`{"summary":"Then I leave it as it is.","edits":[]}`)
+	write("show the calculator")
+	u.wait(`!!document.querySelector(".allow")`)
+	card := u.js(`document.querySelector(".allow").innerText`)
+	u.expect("it asks before it opens an app, and says what it does there", strings.Contains(card, "Test Calculator") && strings.Contains(card, "2+2"))
+	u.shot("allow-app")
+	u.click(`document.querySelector(".allow button:last-child")`)
+	u.wait(`!document.querySelector(".allow")&&!document.querySelector('.chat-send[aria-label="Stop"]')`)
+	u.expect("no is no", strings.Contains(u.js(last+`.innerText`), "leave it as it is"))
+	given, _ := os.ReadFile(args)
+	u.expect("it has no access to files and commands", strings.Contains(string(given), "--restricted") && !strings.Contains(string(given), "Bash"))
+
+	turns(`{"summary":"x","media":[{"key":"s","show":"your screen","how":"screen"}],"edits":[{"op":"set","ref":{"beat":"b01","kind":"shot","index":0},"value":{"type":"image","asset":"@s"}}]}`,
+		`{"summary":"Fine, without it.","edits":[]}`)
+	write("show my screen")
+	u.wait(`!!document.querySelector(".allow")`)
+	u.shot("allow-screen")
+	u.click(`document.querySelector(".allow button:last-child")`)
+	u.wait(`!document.querySelector('.chat-send[aria-label="Stop"]')`)
+
+	// Full access: off, until somebody reads what it means and turns it on.
+	entry := `[...document.querySelectorAll("[role=menuitem]")].find(b=>b.textContent.includes("full access"))`
+	open := func() {
+		u.click(`document.querySelector('.chat-tools button[aria-label="Add something"]')`)
+		u.wait(`!!` + entry)
+		u.click(entry)
+		u.wait(`!!document.querySelector(".full-access[open]")`)
+	}
+	open()
+	u.shot("full-access")
+	u.click(`document.querySelector(".full-access footer button:first-child")`)
+	nap(300 * time.Millisecond)
+	u.expect("it stays off", u.js(`String(!document.querySelector(".chat-context[data-full]"))`) == "true")
+	open()
+	u.click(`document.querySelector(".full-access footer button:last-child")`)
+	u.wait(`!!document.querySelector(".chat-context[data-full]")&&!document.querySelector(".full-access")`)
+	turns(`{"summary":"There are two charts.","edits":[]}`)
+	write("which charts do I have?")
+	u.wait(`!document.querySelector('.chat-send[aria-label="Stop"]')`)
+	given, _ = os.ReadFile(args)
+	u.expect("now it may use the computer", strings.Contains(string(given), "--allowedTools Bash") && !strings.Contains(string(given), "--restricted"))
+	u.click(last + `.querySelector(".cot-head")`)
+	nap(400 * time.Millisecond)
+	u.expect("the steps show what it ran", strings.Contains(u.js(last+`.innerText`), "Ran ls charts"))
+	u.shot("full-access-on")
+	u.click(`document.querySelector(".chat-context[data-full] button")`)
+	u.expect("one press turns it off", u.js(`String(!document.querySelector(".chat-context[data-full]"))`) == "true")
 }

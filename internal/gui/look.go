@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/assets"
 	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
@@ -27,7 +28,8 @@ import (
 // The chat works like an agent in a terminal: it may look at the video, tries
 // its change on a copy, sees what the style check says and how it looks, and
 // corrects it. Mascut does the looking and checking, so the AI needs no access
-// to the computer, and it is the same for every agent.
+// to the computer, unless the person gives it (Full), and it is the same for
+// every agent.
 
 const (
 	maxFixes = 2 // answers that cannot be used
@@ -82,6 +84,10 @@ type talk struct {
 	prompt string
 	images []string
 	found  map[string]plan.Asset
+
+	work    string                  // where an AI with full access works
+	shot    map[string]assets.Entry // apps and screens that were captured
+	refused map[string]bool         // and those the person did not allow
 }
 
 func (t *talk) step(f string, a ...any) {
@@ -96,13 +102,19 @@ func (s *Service) converse(ctx context.Context, t *talk, revision string) (Agent
 	}
 	defer os.RemoveAll(work)
 	rules := chatRules(t.dir, t.q.Engine)
+	if t.q.Full {
+		if t.work = filepath.Join(work, "agent"); os.Mkdir(t.work, 0o700) != nil {
+			return none, fmt.Errorf("there is no room for the AI to work in")
+		}
+		t.prompt += fullRules(t.pr.Dir, t.work)
+	}
 	base := t.prompt // the question itself; what happened since comes behind it
 	var best *AgentProposal
 	var shown []shot
 	var fixes, needs, looks int
 	styled := false
 	for {
-		answer, err := agent.Ask(ctx, agent.Request{Engine: t.q.Engine, System: rules, Prompt: t.prompt, Images: t.images, Web: true}, t.on)
+		answer, err := agent.Ask(ctx, agent.Request{Engine: t.q.Engine, System: rules, Prompt: t.prompt, Images: t.images, Web: true, Full: t.q.Full, Dir: t.work}, t.on)
 		if ctx.Err() != nil {
 			return none, ctx.Err()
 		}
@@ -145,7 +157,7 @@ func (s *Service) converse(ctx context.Context, t *talk, revision string) (Agent
 			}
 		}
 		if problem == nil {
-			problem = s.check(ctx, t.pr, t.p, t.q, &r, t.found, t.on)
+			problem = s.check(ctx, t, &r)
 		}
 		if ctx.Err() != nil {
 			return none, ctx.Err()

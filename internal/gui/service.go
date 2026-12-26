@@ -30,12 +30,13 @@ type Service struct {
 	found        found
 	answers      chan string // to the question a draft is waiting with
 	decisions    chan draft.Decision
+	allowed      chan bool
 }
 
 // New uses ~/.config/mascut/gui.json for settings.
 func New() *Service {
 	dir, _ := os.UserConfigDir()
-	return &Service{SettingsPath: filepath.Join(dir, "mascut", "gui.json"), answers: make(chan string), decisions: make(chan draft.Decision)}
+	return &Service{SettingsPath: filepath.Join(dir, "mascut", "gui.json"), answers: make(chan string), decisions: make(chan draft.Decision), allowed: make(chan bool, 1)}
 }
 
 // Settings are the GUI's own preferences (not part of any video).

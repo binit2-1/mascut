@@ -2,16 +2,17 @@
 // it is done. Shaped after prompt-kit's Chain of Thought and Text Shimmer
 // (prompt-kit.com, MIT), with Mascut's icons and colours.
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Brain, CaretDown, CheckCircle, Circle, GlobeSimple } from "@phosphor-icons/react";
+import { Brain, CaretDown, CheckCircle, Circle, GlobeSimple, TerminalWindow } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 
-export type Step = { kind: "step" | "thinking" | "search"; text: string };
+export type Step = { kind: "step" | "thinking" | "search" | "tool"; text: string };
 
-const icons = { step: CheckCircle, thinking: Brain, search: GlobeSimple };
+const icons = { step: CheckCircle, thinking: Brain, search: GlobeSimple, tool: TerminalWindow };
 
 /** Adds a live event. Thinking arrives in pieces; a blank line ends a thought. */
 export function addStep(steps: Step[], e: { kind: string; text: string }): Step[] {
-  if (e.kind === "step" || e.kind === "search") return [...steps, { kind: e.kind, text: e.text }];
+  if (e.kind === "step" || e.kind === "search" || e.kind === "tool")
+    return [...steps, { kind: e.kind, text: e.text }];
   if (e.kind !== "thinking") return steps;
   const last = steps.at(-1);
   const open = last?.kind === "thinking" && !last.text.endsWith("\n\n");

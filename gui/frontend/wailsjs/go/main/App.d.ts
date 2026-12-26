@@ -26,6 +26,8 @@ export function AgentChoice(arg1:string):Promise<gui.AgentChoice>;
 
 export function AgentModels(arg1:string):Promise<Array<agent.ModelInfo>>;
 
+export function AnswerAllow(arg1:boolean):Promise<void>;
+
 export function AnswerCreate(arg1:string):Promise<void>;
 
 export function ApplyAtRevision(arg1:string,arg2:string,arg3:Array<plan.Edit>):Promise<gui.EditResult>;

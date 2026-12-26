@@ -216,6 +216,9 @@ func (a *App) AddCharacter(dir, revision, id, mood string, at float64) (gui.Edit
 // AnswerCreate answers the question an "ask" event put. "" skips it.
 func (a *App) AnswerCreate(text string) { a.svc.AnswerCreate(text) }
 
+// AnswerAllow answers an "allow" event of the chat: may this be captured?
+func (a *App) AnswerAllow(yes bool) { a.svc.AnswerAllow(yes) }
+
 // ReviewCreate approves what a "review" event showed, or asks for a change.
 func (a *App) ReviewCreate(d draft.Decision) { a.svc.ReviewCreate(d) }
 

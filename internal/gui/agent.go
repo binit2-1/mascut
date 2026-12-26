@@ -12,11 +12,11 @@ import (
 	"strings"
 
 	"github.com/wrenlyte/mascut/internal/agent"
+	"github.com/wrenlyte/mascut/internal/assets"
 	"github.com/wrenlyte/mascut/internal/draft"
 	"github.com/wrenlyte/mascut/internal/media"
 	"github.com/wrenlyte/mascut/internal/pipeline"
 	"github.com/wrenlyte/mascut/internal/plan"
-	"github.com/wrenlyte/mascut/internal/project"
 	"github.com/wrenlyte/mascut/internal/skill"
 	"github.com/wrenlyte/mascut/internal/voice"
 )
@@ -31,6 +31,7 @@ type AgentRequest struct {
 	Frame    bool        `json:"frame"` // show it the picture at the playhead
 	History  []AgentTurn `json:"history"`
 	Files    []string    `json:"files,omitempty"` // audio the person attached to the message
+	Full     bool        `json:"full,omitempty"`  // the person switched on full access for this agent
 	Own      []string    `json:"own,omitempty"`   // names of their pictures and clips they attached
 }
 
@@ -78,6 +79,7 @@ func (s *Service) Propose(ctx context.Context, dir string, q AgentRequest, on fu
 		on = func(agent.Event) {}
 	}
 	q.Only = q.Only && len(q.Selected) > 0
+	q.Full = q.Full && agent.CanFull(q.Engine)
 	pr, p, err := openPlan(dir)
 	if err != nil {
 		return none, err
@@ -127,7 +129,8 @@ func (s *Service) Propose(ctx context.Context, dir string, q AgentRequest, on fu
 	if err != nil {
 		return none, err
 	}
-	return s.converse(ctx, &talk{pr: pr, p: p, q: q, mine: mine, dir: dir, on: on, prompt: prompt, images: images, found: map[string]plan.Asset{}}, revision)
+	return s.converse(ctx, &talk{pr: pr, p: p, q: q, mine: mine, dir: dir, on: on, prompt: prompt, images: images, found: map[string]plan.Asset{},
+		shot: map[string]assets.Entry{}, refused: map[string]bool{}}, revision)
 }
 
 // outside is a change to something that was not selected.
@@ -148,7 +151,8 @@ func middle(p *plan.Plan, selected []plan.Ref) (float64, bool) {
 }
 
 // check finds the new pictures of a proposal and tries it out on a copy.
-func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, q AgentRequest, r *AgentProposal, found map[string]plan.Asset, on func(agent.Event)) error {
+func (s *Service) check(ctx context.Context, t *talk, r *AgentProposal) error {
+	pr, p, q, on := t.pr, t.p, t.q, t.on
 	if len(r.Edits) > 100 {
 		return fmt.Errorf("the proposal has too many changes. Ask for a smaller edit")
 	}
@@ -175,7 +179,7 @@ func (s *Service) check(ctx context.Context, pr *project.Project, p *plan.Plan, 
 		r.VoiceOf = q.Files[r.Voice.File-1]
 		return nil
 	}
-	if err := s.find(ctx, pr, p, q.Engine, r, found, on); err != nil {
+	if err := s.find(ctx, t, r); err != nil {
 		return err
 	}
 	if len(r.Edits) == 0 {
@@ -245,23 +249,34 @@ func sayable(p *plan.Plan, q AgentRequest, r *AgentProposal) error {
 
 // find gets the new pictures and puts their ids where the edits say "@key".
 // found keeps them between two attempts.
-func (s *Service) find(ctx context.Context, pr *project.Project, p *plan.Plan, engine string, r *AgentProposal, found map[string]plan.Asset, on func(agent.Event)) error {
-	if p.OwnOnly {
-		r.Media = nil
+func (s *Service) find(ctx context.Context, t *talk, r *AgentProposal) error {
+	p, found := t.p, t.found
+	if p.OwnOnly { // an app and the screen are the person's own
+		r.Media = slices.DeleteFunc(r.Media, func(n *draft.Need) bool { return !ours(n) })
 	}
 	var open []*draft.Need
 	ids := map[string]string{}
+	r.Found = map[string]plan.Asset{}
 	for _, n := range r.Media {
 		n.Key = strings.TrimPrefix(strings.TrimSpace(n.Key), "@")
 		if n.Key == "" {
 			return fmt.Errorf("a new picture needs a key")
 		}
 		n.Asset, n.Lost = "", false
+		if ours(n) {
+			e, err := s.shoot(ctx, t, n)
+			if err != nil {
+				return err
+			}
+			a := e.Asset
+			a.File = e.File
+			ids[n.Key], found[e.ID] = e.ID, a
+			continue
+		}
 		open = append(open, n)
 	}
-	r.Found = map[string]plan.Asset{}
 	if len(open) > 0 {
-		got, err := draft.Find(ctx, pr, p, engine, open, on)
+		got, err := draft.Find(ctx, t.pr, p, t.q.Engine, open, t.on)
 		if err != nil {
 			return err
 		}
@@ -422,6 +437,7 @@ func proposePrompt(p *plan.Plan, q AgentRequest, mine media.List) (string, error
 	if p.OwnOnly {
 		help = draft.OwnMediaHelp + "\nThis overrides what is said about new media above. If the person asks for a meme or photo, tell them that this video is set to use only own material."
 	}
+	help += "\n" + captureHelp(q.Full)
 	return fmt.Sprintf(`%s
 %s%s
 %sPlayhead: %.3fs (an attached image is the frame at that time). Selected items: %s. ("music" is the background music, "beat" is a whole sentence.)

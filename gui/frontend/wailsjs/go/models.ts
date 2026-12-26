@@ -9,6 +9,7 @@ export namespace agent {
 	    plan: string;
 	    note: string;
 	    models: boolean;
+	    full: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Account(source);
@@ -24,6 +25,7 @@ export namespace agent {
 	        this.plan = source["plan"];
 	        this.note = source["note"];
 	        this.models = source["models"];
+	        this.full = source["full"];
 	    }
 	}
 	export class Choice {
@@ -128,6 +130,8 @@ export namespace draft {
 	    words?: string;
 	    url?: string;
 	    do?: string;
+	    film?: boolean;
+	    path?: string;
 	    of?: string;
 	    asset?: string;
 	    lost?: boolean;
@@ -147,6 +151,8 @@ export namespace draft {
 	        this.words = source["words"];
 	        this.url = source["url"];
 	        this.do = source["do"];
+	        this.film = source["film"];
+	        this.path = source["path"];
 	        this.of = source["of"];
 	        this.asset = source["asset"];
 	        this.lost = source["lost"];
@@ -380,6 +386,7 @@ export namespace gui {
 	    frame: boolean;
 	    history: AgentTurn[];
 	    files?: string[];
+	    full?: boolean;
 	    own?: string[];
 	
 	    static createFrom(source: any = {}) {
@@ -396,6 +403,7 @@ export namespace gui {
 	        this.frame = source["frame"];
 	        this.history = this.convertValues(source["history"], AgentTurn);
 	        this.files = source["files"];
+	        this.full = source["full"];
 	        this.own = source["own"];
 	    }
 	

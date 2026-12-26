@@ -26,6 +26,10 @@ export function AgentModels(arg1) {
   return window['go']['main']['App']['AgentModels'](arg1);
 }
 
+export function AnswerAllow(arg1) {
+  return window['go']['main']['App']['AnswerAllow'](arg1);
+}
+
 export function AnswerCreate(arg1) {
   return window['go']['main']['App']['AnswerCreate'](arg1);
 }

@@ -1293,6 +1293,17 @@
   color: var(--accent);
   font-size: 12px;
 }
+.chat-context[data-full] {
+  color: var(--warning);
+}
+.allow strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.allow code {
+  overflow-wrap: anywhere;
+}
 .editor .chat-box textarea:focus-visible {
   outline: none; /* the whole box shows it, see above */
 }
@@ -2338,4 +2349,38 @@
   font: inherit;
   font-size: 11.5px;
   text-align: center;
+}
+
+/* ---- Full access --------------------------------------------------------- */
+.np-dialog.full-access {
+  width: min(480px, 94vw);
+  padding: 20px 24px;
+  line-height: 1.5;
+}
+.full-access h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--fg);
+  font-size: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.full-access h2 svg {
+  color: var(--warning);
+}
+.full-access p,
+.full-access ul {
+  margin: 0 0 10px;
+}
+.full-access ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.full-access footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }
