@@ -28,7 +28,12 @@ import {
 } from "@phosphor-icons/react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuItem } from "@/components/ui/menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { gui } from "../../wailsjs/go/models";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { Api, type agent, errorText } from "../lib/api";
@@ -604,41 +609,36 @@ export default function AgentPanel({
               aria-label="Message to the AI"
             />
             <div className="chat-tools">
-              <Menu
-                side="top"
-                trigger={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={busy}
-                    aria-label="Add something"
-                    title="Attach a file or a frame, add a part, or start a new video"
-                  >
-                    <Plus size={17} />
-                  </Button>
-                }
-              >
-                <MenuItem
-                  icon={<Paperclip size={16} />}
-                  onClick={() =>
-                    void Api.PickAttachment()
-                      .then((f) => f && onAttach(f))
-                      .catch(() => {})
-                  }
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={busy}
+                  aria-label="Add something"
+                  title="Attach a file or a frame, add a part, or start a new video"
+                  render={<Button type="button" variant="ghost" size="icon-sm" />}
                 >
-                  Attach a picture, clip or sound
-                </MenuItem>
-                <MenuItem icon={<FrameCorners size={16} />} onClick={() => setAttachFrame(true)}>
-                  Show it the current frame
-                </MenuItem>
-                <MenuItem icon={<FilmStrip size={16} />} onClick={onAddPart}>
-                  Add a part to this video
-                </MenuItem>
-                <MenuItem icon={<FilmSlate size={16} />} onClick={() => onCreateVideo()}>
-                  Create a new video
-                </MenuItem>
-              </Menu>
+                  <Plus size={17} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" className="w-auto">
+                  <DropdownMenuItem
+                    onClick={() =>
+                      void Api.PickAttachment()
+                        .then((f) => f && onAttach(f))
+                        .catch(() => {})
+                    }
+                  >
+                    <Paperclip /> Attach a picture, clip or sound
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAttachFrame(true)}>
+                    <FrameCorners /> Show it the current frame
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onAddPart}>
+                    <FilmStrip /> Add a part to this video
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onCreateVideo()}>
+                    <FilmSlate /> Create a new video
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <AgentSelect
                 engine={engine}
                 accounts={accounts}

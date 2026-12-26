@@ -1,7 +1,21 @@
 // The AI agents on this computer: which one is used, and with which models.
-import { useEffect, useState } from "react";
+import { CaretDown } from "@phosphor-icons/react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectGroup, SelectItem } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Api, agent, errorText, type gui } from "../lib/api";
 import { AiLogo } from "./AiLogo";
 
@@ -78,6 +92,10 @@ export function AgentSelect({
     : ["claude", "codex", ...(["claude", "codex"].includes(engine) ? [] : [engine])].map((id) =>
         agent.Account.createFrom({ engine: id, name: agentName(id), plan: "" }),
       );
+  const [host, setHost] = useState<HTMLElement>(); // the dialog it is in
+  const findHost = useCallback((el: HTMLElement | null) => {
+    if (el) setHost(el.closest("dialog") ?? undefined);
+  }, []);
   const [models, setModels] = useState<Record<string, agent.ModelInfo[]>>({});
   const [chosen, setChosen] = useState<Record<string, gui.AgentChoice>>({});
   const read = (id: string) => {
@@ -92,8 +110,7 @@ export function AgentSelect({
   useEffect(() => {
     if (accounts.find((a) => a.engine === engine)?.signedIn) read(engine);
   }, [engine, accounts]);
-  const pick = (value: string) => {
-    const [id, model = ""] = value.split("\t");
+  const pick = (id: string, model: string) => {
     if (id !== engine) onEngine(id);
     const before = chosen[id];
     if (!before || (before.main ?? "") === model) return;
@@ -104,59 +121,106 @@ export function AgentSelect({
   const main = chosen[engine]?.main ?? "";
   const nameOf = (id: string, model: string) => models[id]?.find((m) => m.id === model)?.name ?? model;
   const account = known.find((a) => a.engine === engine);
+  const others = known.filter((a) => a.engine !== engine);
   return (
-    <Select
-      value={`${engine}\t${main}`}
-      onValue={pick}
-      onOpen={() => {
-        for (const a of known) if (a.signedIn && a.models) read(a.engine);
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) for (const a of known) if (a.signedIn && a.models) read(a.engine);
       }}
-      label={label}
-      title={title}
-      disabled={disabled}
-      className="agent-select"
-      shown={
-        <>
-          <AiLogo of={main || engine} or={engine} />
-          <span className="truncate">
-            {main ? nameOf(engine, main) : (account?.name ?? agentName(engine))}
-          </span>
-        </>
-      }
     >
-      {known.map((a) => {
-        const list = a.signedIn ? (models[a.engine] ?? []) : [];
-        const own = chosen[a.engine]?.nowMain;
-        const plan = a.plan ? `${a.plan[0].toUpperCase()}${a.plan.slice(1)}` : "";
-        return (
-          <SelectGroup key={a.engine} label={[a.name, plan].filter(Boolean).join(" ")}>
-            <SelectItem
-              value={`${a.engine}\t`}
-              note={
-                a.signedIn === false && accounts.length
-                  ? a.installed
-                    ? "Not signed in"
-                    : "Not installed"
-                  : !chosen[a.engine]?.main && own
-                    ? nameOf(a.engine, own)
-                    : undefined
-              }
-            >
-              <AiLogo of={a.engine} /> {list.length ? "Its usual model" : a.name}
-            </SelectItem>
-            {list.map((m) => (
-              <SelectItem
-                key={m.id}
-                value={`${a.engine}\t${m.id}`}
-                note={[m.free && "Free", !m.pictures && "Cannot see pictures"].filter(Boolean).join(", ")}
-              >
-                <AiLogo of={`${m.id} ${m.name}`} or={a.engine} /> {m.name}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        );
-      })}
-    </Select>
+      <DropdownMenuTrigger
+        ref={findHost}
+        disabled={disabled}
+        aria-label={label}
+        title={title}
+        render={<Button type="button" variant="outline" size="sm" className="agent-select" />}
+      >
+        <AiLogo of={main || engine} or={engine} />
+        <span className="truncate">{main ? nameOf(engine, main) : (account?.name ?? agentName(engine))}</span>
+        {!main && account?.signedIn && <span className="text-muted-foreground">Auto</span>}
+        <CaretDown size={12} className="text-muted-foreground" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent container={host} className="w-auto min-w-48">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {[account?.name ?? agentName(engine), planOf(account)].filter(Boolean).join(" ")}
+          </DropdownMenuLabel>
+          <ModelItems
+            engine={engine}
+            models={account?.signedIn ? models[engine] : undefined}
+            now={chosen[engine]?.main ? undefined : chosen[engine]?.nowMain}
+            value={main}
+            onPick={(model) => pick(engine, model)}
+          />
+        </DropdownMenuGroup>
+        {others.length > 0 && <DropdownMenuSeparator />}
+        {others.map((a) =>
+          a.signedIn && models[a.engine]?.length ? (
+            <DropdownMenuSub key={a.engine}>
+              <DropdownMenuSubTrigger>
+                <AiLogo of={a.engine} /> {a.name}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent container={host}>
+                <ModelItems
+                  engine={a.engine}
+                  models={models[a.engine]}
+                  now={chosen[a.engine]?.main ? undefined : chosen[a.engine]?.nowMain}
+                  onPick={(model) => pick(a.engine, model)}
+                />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            <DropdownMenuItem key={a.engine} data-engine={a.engine} onClick={() => onEngine(a.engine)}>
+              <AiLogo of={a.engine} /> {a.name}
+              {accounts.length > 0 && !a.signedIn && (
+                <span className="ml-auto pl-4 text-xs text-muted-foreground">
+                  {a.installed ? "Not signed in" : "Not installed"}
+                </span>
+              )}
+            </DropdownMenuItem>
+          ),
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const planOf = (a?: agent.Account) => (a?.plan ? `${a.plan[0].toUpperCase()}${a.plan.slice(1)}` : "");
+
+// Auto first: then Mascut, or the agent itself, takes what fits.
+function ModelItems({
+  engine,
+  models = [],
+  now,
+  value,
+  onPick,
+}: {
+  engine: string;
+  models?: agent.ModelInfo[];
+  now?: string; // what Auto means today
+  value?: string; // nothing is marked without it
+  onPick: (model: string) => void;
+}) {
+  return (
+    <DropdownMenuRadioGroup value={value ?? null} onValueChange={onPick}>
+      <DropdownMenuRadioItem value="" closeOnClick data-engine={engine} data-model="">
+        <AiLogo of={engine} /> Auto
+        {now && (
+          <span className="text-xs text-muted-foreground">
+            {models.find((m) => m.id === now)?.name ?? now}
+          </span>
+        )}
+      </DropdownMenuRadioItem>
+      {models.map((m) => (
+        <DropdownMenuRadioItem key={m.id} value={m.id} closeOnClick data-engine={engine} data-model={m.id}>
+          <AiLogo of={`${m.id} ${m.name}`} or={engine} />
+          <span className="whitespace-nowrap">{m.name}</span>
+          <span className="text-xs whitespace-nowrap text-muted-foreground">
+            {[m.free && "Free", !m.pictures && "Cannot see pictures"].filter(Boolean).join(", ")}
+          </span>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
   );
 }
 
@@ -233,32 +297,26 @@ function Models({ engine }: { engine: string }) {
   const pick = (part: "main" | "quick", label: string, now: string) => (
     <div className="agent-model">
       <span>{label}</span>
-      <Select
-        value={choice[part] ?? ""}
-        label={`${agentName(engine)}: ${label}`}
-        onValue={(id) => change(part, id)}
-        shown={
-          <>
-            <AiLogo of={choice[part] || now || engine} or={engine} />
-            <span className="truncate">
-              {choice[part] ? say(choice[part] ?? "") : `Mascut chooses${now ? ` (${say(now)})` : ""}`}
-            </span>
-          </>
-        }
-      >
-        <SelectItem value="" note={!choice[part] && now ? say(now) : undefined}>
-          <AiLogo of={engine} /> Mascut chooses
-        </SelectItem>
-        {all.map((m) => (
-          <SelectItem
-            key={m.id}
-            value={m.id}
-            note={[m.free && "Free", !m.pictures && "Cannot see pictures"].filter(Boolean).join(", ")}
-          >
-            <AiLogo of={`${m.id} ${m.name}`} or={engine} /> {m.name}
-          </SelectItem>
-        ))}
-      </Select>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`${agentName(engine)}: ${label}`}
+          render={<Button type="button" variant="outline" size="sm" />}
+        >
+          <AiLogo of={choice[part] || now || engine} or={engine} />
+          <span className="truncate">{choice[part] ? say(choice[part] ?? "") : "Auto"}</span>
+          {!choice[part] && now && <span className="text-muted-foreground">{say(now)}</span>}
+          <CaretDown size={12} className="text-muted-foreground" aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-auto min-w-48">
+          <ModelItems
+            engine={engine}
+            models={all}
+            now={choice[part] ? undefined : now}
+            value={choice[part] ?? ""}
+            onPick={(id) => change(part, id)}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
   return (

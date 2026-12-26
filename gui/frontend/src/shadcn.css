@@ -41,6 +41,7 @@
 @layer base {
   :where(
     [data-slot="button"],
+    [data-slot="dropdown-menu-trigger"],
     [data-slot="tabs-trigger"],
     [data-slot="input"],
     [data-slot="textarea"],

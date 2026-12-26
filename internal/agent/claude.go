@@ -24,10 +24,10 @@ var claude = Engine{ID: "claude", Name: "Claude", Program: "claude", Web: true, 
 // kind, so the list does not get old.
 func claudeModels(context.Context) ([]ModelInfo, error) {
 	return []ModelInfo{
-		{ID: "fable", Name: "Claude Fable", Pictures: true},
-		{ID: "opus", Name: "Claude Opus", Pictures: true},
-		{ID: "sonnet", Name: "Claude Sonnet", Pictures: true},
-		{ID: "haiku", Name: "Claude Haiku", Pictures: true},
+		{ID: "fable", Name: "Fable", Pictures: true},
+		{ID: "opus", Name: "Opus", Pictures: true},
+		{ID: "sonnet", Name: "Sonnet", Pictures: true},
+		{ID: "haiku", Name: "Haiku", Pictures: true},
 	}, nil
 }
 
