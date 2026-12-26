@@ -137,3 +137,9 @@
 - Done after that: exact word timing, voice-led preview, collages, GIF stickers, moving cutouts, `mascut assets meme`, guides `collage.md` and `memes.md`.
 - Done after the first export was reviewed: clean cutouts for objects, plan check before downloads, measured overlaps, words and logos on time, video from one line of text.
 - Next: the one-minute test video, and feeding what it teaches back into the rules.
+
+## The chat checks its work, an editor that feels familiar (2026-12-26)
+
+- Done: rounds in the chat (look, check, correct), before and after, model picker with logos, narration limit in the style check.
+- Done: CapCut's keys and list of shortcuts, select, blade and trim tools, pictures on clips, full screen, size under the video, details, loudness sliders, no blue borders.
+- Next: change the video while the AI still works on it.

@@ -100,12 +100,13 @@ make gui                       # → gui/build/bin/mascut-gui
 Open a project or create one through **Projects**. In **Editor**, use **Script & voice** to draft the
 narration, choose the voice that reads it, and align the beats. Import local media in **Media**, or use **Find online**
 to search photos, GIFs, stickers and videos and add one at the playhead. Use **Inspector** for the selected element, **Audio** for levels, sound effects and music by mood,
-and **Captions** for style, word corrections, and timing. The export controls offer Draft and Final MP4 quality and let you
-cancel an in-progress render. Drop files anywhere: pictures and clips go into **Media**; for an audio file Mascut asks whether it is your voice, music or a
+and **Captions** for style, word corrections, and timing. **Export** saves the best quality, the arrow beside it has a quick draft, and you can
+cancel while it runs. Drop files anywhere: pictures and clips go into **Media**; for an audio file Mascut asks whether it is your voice, music or a
 sound effect. On the start screen a dropped recording starts a new video, and over the AI chat it joins your message
-("play this when I say panic"). In **AI**, choose one of the agents on your computer, then
-request edits or a first visual draft. You can attach the frame at the playhead. Review the proposal
-before applying it as one undoable edit. **Publish kit**, next to Export, makes three thumbnails, titles, a description with credits, tags and
+("play this when I say panic"). In **AI**, choose one of the agents on your computer and its model, then
+request edits or a first draft (a new project). The AI can look at the video, and it looks at a bigger change before you
+see it. You get small pictures of before and after, and nothing changes until you press **Apply**, which is one undoable edit.
+Press **?** for all keyboard shortcuts; the keys of CapCut and Premiere work. **Publish kit**, next to Export, makes three thumbnails, titles, a description with credits, tags and
 subtitles for you to copy; **Edit** opens a thumbnail in the editor, and it is drawn again when you come back.
 
 Select a title, kinetic text, code shot, or text overlay and use **Inspector → Font family**.

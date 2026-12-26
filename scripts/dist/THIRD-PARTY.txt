@@ -29,6 +29,10 @@ FFmpeg (sound and video), only in the Windows installer, https://ffmpeg.org
     Source code: https://github.com/FFmpeg/FFmpeg/commit/fc652537fd
     Build scripts and the sources of its libraries: https://github.com/BtbN/FFmpeg-Builds
 
+Lobe Icons (the shapes of the AI logos), https://github.com/lobehub/lobe-icons
+    MIT License, Copyright (c) 2023 LobeHub. The text of the license is the same
+    as above. The logos are trademarks of their companies and only name them.
+
 Fetched when they are first needed:
     Rhubarb Lip Sync (MIT), https://github.com/DanielSWolf/rhubarb-lip-sync
     a listening model of OpenAI Whisper (MIT), https://huggingface.co/ggerganov/whisper.cpp
