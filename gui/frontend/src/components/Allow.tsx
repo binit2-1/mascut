@@ -1,19 +1,21 @@
 // What the AI may do on this computer: one picture at a time, or everything.
-import { Camera, ShieldWarning } from "@phosphor-icons/react";
+import { Camera, ShieldWarning, TerminalWindow } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Api } from "../lib/api";
 
-/** What the AI wants to take a picture of; internal/gui/shoot.go. */
+/** What the AI wants to do; internal/gui/shoot.go. */
 export type Wish = {
-  what: "app" | "screen";
+  what: "app" | "screen" | "computer";
+  /** computer: what for, in the AI's own words */
+  why?: string;
   name?: string;
   steps?: string;
   film?: boolean;
   wait?: number;
 };
 
-/** Asks before an app is opened or the screen is captured. */
+/** Asks before an app is opened, the screen is captured, or files and commands are used. */
 export function AllowCard({ wish: w, who }: { wish: Wish; who: string }) {
   const [sent, setSent] = useState(false);
   const answer = (yes: boolean) => {
@@ -24,9 +26,24 @@ export function AllowCard({ wish: w, who }: { wish: Wish; who: string }) {
   return (
     <section className="build-ask allow" role="alert" aria-label="Permission">
       <strong>
-        <Camera size={16} /> {w.film ? `Film ${thing}?` : `Take a picture of ${thing}?`}
+        {w.what === "computer" ? <TerminalWindow size={16} /> : <Camera size={16} />}{" "}
+        {w.what === "computer"
+          ? `Let ${who} use your computer for this request?`
+          : w.film
+            ? `Film ${thing}?`
+            : `Take a picture of ${thing}?`}
       </strong>
-      {w.what === "app" ? (
+      {w.what === "computer" ? (
+        <>
+          <p>
+            {who} says: “{w.why}”
+          </p>
+          <p>
+            Until this answer is finished, it can then read your files, run commands and use its skills, not
+            only what it says here. The next request asks again.
+          </p>
+        </>
+      ) : w.what === "app" ? (
         <p>
           Mascut opens it on a hidden screen, without your files and accounts. {who} sees the{" "}
           {w.film ? "clip" : "picture"}.
@@ -95,7 +112,8 @@ export function FullAccessDialog({
       </ul>
       <p>
         You are not asked before each step. A website or file it reads could try to trick it, so turn this on
-        only when you need it. You don't need it for pictures of websites, apps or your screen.
+        only when you need it. With it off, {who} asks you when a request needs your files or commands, and
+        gets them for that request only.
       </p>
       <p>The video itself still changes only when you press Apply.</p>
       {note && <p>{note}</p>}

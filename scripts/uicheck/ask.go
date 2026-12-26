@@ -182,6 +182,20 @@ func asking(u *user, dir, work string) {
 	u.click(`document.querySelector(".allow button:last-child")`)
 	u.wait(`!document.querySelector('.chat-send[aria-label="Stop"]')`)
 
+	// Files and commands: asked for, and given for one request only.
+	for _, yes := range []bool{false, true} {
+		turns(`{"need":{"access":"Read sales.csv in your Documents and draw a chart from it"}}`, `{"summary":"That was it.","edits":[]}`)
+		write("a chart of my sales")
+		u.wait(`!!document.querySelector(".allow")`)
+		card = u.js(`document.querySelector(".allow").innerText`)
+		u.expect("it asks before it uses files and commands, and says what for", strings.Contains(card, "sales.csv") && strings.Contains(card, "for this request"))
+		u.shot("allow-computer")
+		u.click(`document.querySelector(".allow button:` + map[bool]string{true: "first", false: "last"}[yes] + `-child")`)
+		u.wait(`!document.querySelector(".allow")&&!document.querySelector('.chat-send[aria-label="Stop"]')`)
+		given, _ = os.ReadFile(args)
+		u.expect("it gets them only after a yes", strings.Contains(string(given), "--allowedTools Bash") == yes)
+	}
+
 	// Full access: off, until somebody reads what it means and turns it on.
 	entry := `[...document.querySelectorAll("[role=menuitem]")].find(b=>b.textContent.includes("full access"))`
 	open := func() {

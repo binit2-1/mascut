@@ -42,6 +42,7 @@ const (
 type Need struct {
 	Frames []float64 `json:"frames,omitempty"`
 	Guides []string  `json:"guides,omitempty"`
+	Access string    `json:"access,omitempty"` // what it would do with files and commands
 }
 
 // Look is one moment before and after the change, as small data: pictures.
@@ -102,17 +103,18 @@ func (s *Service) converse(ctx context.Context, t *talk, revision string) (Agent
 	}
 	defer os.RemoveAll(work)
 	rules := chatRules(t.dir, t.q.Engine)
+	t.work = filepath.Join(work, "agent")
+	if err := os.Mkdir(t.work, 0o700); err != nil {
+		return none, err
+	}
 	if t.q.Full {
-		if t.work = filepath.Join(work, "agent"); os.Mkdir(t.work, 0o700) != nil {
-			return none, fmt.Errorf("there is no room for the AI to work in")
-		}
 		t.prompt += fullRules(t.pr.Dir, t.work)
 	}
 	base := t.prompt // the question itself; what happened since comes behind it
 	var best *AgentProposal
 	var shown []shot
 	var fixes, needs, looks int
-	styled := false
+	styled, asked := false, false
 	for {
 		answer, err := agent.Ask(ctx, agent.Request{Engine: t.q.Engine, System: rules, Prompt: t.prompt, Images: t.images, Web: true, Full: t.q.Full, Dir: t.work}, t.on)
 		if ctx.Err() != nil {
@@ -141,6 +143,18 @@ func (s *Service) converse(ctx context.Context, t *talk, revision string) (Agent
 		if problem == nil && best != nil && (r.OK || r.Need != nil || same(r.Edits, best.Edits) && len(r.Say)+len(r.Media) == 0) {
 			best.Summary = cmp.Or(r.Summary, best.Summary)
 			break
+		}
+		if problem == nil && r.Need != nil && r.Need.Access != "" && !asked {
+			asked = true
+			note, err := s.access(ctx, t, r.Need.Access)
+			if err != nil {
+				return none, err
+			}
+			base += note
+			t.prompt = base
+			if len(r.Need.Frames)+len(r.Need.Guides) == 0 {
+				continue
+			}
 		}
 		if problem == nil && r.Need != nil {
 			if needs++; needs > maxNeeds {

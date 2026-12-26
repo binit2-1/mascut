@@ -157,6 +157,49 @@ func TestFilesAndCommandsOnlyWithFullAccess(t *testing.T) {
 	}
 }
 
+func TestItAsksForFilesAndCommands(t *testing.T) {
+	s, dir := setup(t)
+	s.allowed = make(chan bool, 1)
+	t.Setenv("MASCUT_LIBRARY", t.TempDir())
+	camera(t)
+	shooting(t)
+	pic := filepath.Join(t.TempDir(), "chart.png")
+	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=64x64", "-frames:v", "1", pic).CombinedOutput(); err != nil {
+		t.Fatalf("%s", out)
+	}
+	file := strings.Replace(with("file", "", ""), `"how"`, `"path":"`+pic+`","how"`, 1)
+	want := `{"need":{"access":"Read sales.csv\nand draw a chart"}}`
+	for _, yes := range []bool{true, false} {
+		var asks []Wish
+		on := func(e agent.Event) {
+			if e.Kind == "allow" {
+				var w Wish
+				json.Unmarshal([]byte(e.Text), &w)
+				asks = append(asks, w)
+				go s.AnswerAllow(yes)
+			}
+		}
+		q := AgentRequest{Engine: "claude", Text: "a chart of my sales"}
+		answers(t, want, map[bool]string{true: file, false: `{"summary":"Then not.","edits":[]}`}[yes], `{"ok":true}`)
+		r, err := s.Propose(context.Background(), dir, q, on)
+		if err != nil || len(asks) != 1 || asks[0].What != "computer" || asks[0].Why != "Read sales.csv and draw a chart" {
+			t.Fatalf("yes %v: asked %+v, %v", yes, asks, err)
+		}
+		if (len(r.Found) == 1) != yes || strings.Contains(asked(t, 1), "full access to this computer") != yes || strings.Contains(asked(t, 1), "did not allow") == yes {
+			t.Errorf("yes %v: %+v\n%s", yes, r, asked(t, 1))
+		}
+		if strings.Contains(asked(t, 0), "full access to this computer") {
+			t.Error("it has access before the answer, or still from the last message")
+		}
+		// It may not ask again and again.
+		asks = nil
+		answers(t, want, want, want, want, want, want)
+		if _, err := s.Propose(context.Background(), dir, q, on); err == nil || len(asks) != 1 {
+			t.Errorf("yes %v: asked %d times, %v", yes, len(asks), err)
+		}
+	}
+}
+
 // Set MASCUT_T_CHAT to a request, and MASCUT_T_FULL for full access, to see
 // what a real Claude does with it. Nothing is captured for real.
 func TestARealChat(t *testing.T) {

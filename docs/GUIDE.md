@@ -111,8 +111,9 @@ subtitles for you to copy; **Edit** opens a thumbnail in the editor, and it is d
 
 In the chat you can also ask for a picture or clip of a website, of an app on this computer ("show the calculator with 2+2")
 or of your screen. Apps open on a hidden screen, as if for the first time. Mascut asks before it opens an app or captures
-your screen. The + button has **Full access**: the AI can then read your files, run commands and use its skills, like in a
-terminal. It is off until you turn it on, and the video still changes only when you press Apply.
+your screen. When a request needs your files, a command or one of the AI's own skills ("make a chart from sales.csv in my
+Documents"), the AI says what it wants to do and Mascut asks you; a yes counts for that request only. To not be asked each
+time, turn on **Full access** with the + button. It is off until you do, and the video still changes only when you press Apply.
 
 Select a title, kinetic text, code shot, or text overlay and use **Inspector → Font family**.
 **Add font** imports and immediately applies a TTF, OTF, WOFF, or WOFF2 file. Imported fonts are
