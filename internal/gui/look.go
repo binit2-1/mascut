@@ -202,7 +202,7 @@ func (s *Service) converse(ctx context.Context, t *talk, revision string) (Agent
 		looks++
 		if len(worse) > 0 {
 			styled = true
-			t.step("The style check found %d things to improve", len(worse))
+			t.step("The check found %d things to improve", len(worse))
 		}
 		var pictures []string
 		if see {
@@ -229,7 +229,7 @@ func reviewText(r *AgentProposal, worse []string, pictures bool) string {
 		b.WriteString("The attached picture shows the changed moments with it, each with its time. Look closely: does it do what the person asked? Is every text readable and inside the frame? Does anything cover a face, a text or a logo? Is a picture wrong or ugly?\n")
 	}
 	if len(worse) > 0 {
-		b.WriteString("The style check found these problems, which were not there before:\n- " + strings.Join(worse, "\n- ") + "\nFix them, unless the person asked for exactly that.\n")
+		b.WriteString("The check found these problems, which were not there before:\n- " + strings.Join(worse, "\n- ") + "\nFix them, unless the person asked for exactly that.\n")
 	}
 	b.WriteString(`If it is good as it is, return only {"ok":true}. Otherwise send the whole JSON again: the summary and all edits, starting from the original plan above, not only what is different.` + "\n")
 	return b.String()
@@ -459,16 +459,20 @@ var digits = regexp.MustCompile(`[0-9]+(\.[0-9]+)?`)
 // was there before is not the AI's fault, also when its numbers are different.
 func styleLost(before, after *plan.Plan) []string {
 	key := func(i validate.Issue) string { return i.Beat + digits.ReplaceAllString(i.Msg, "#") }
+	all := func(p *plan.Plan) []validate.Issue { // also what `mascut plan validate` tells an agent in a terminal
+		return append(validate.Fireship(p), validate.Check(p, validate.Defaults())...)
+	}
 	had := map[string]int{}
-	for _, i := range validate.Fireship(before) {
+	for _, i := range all(before) {
 		had[key(i)]++
 	}
 	var out []string
-	for _, i := range validate.Fireship(after) {
+	for _, i := range all(after) {
+		text := strings.TrimPrefix(i.Beat+": "+i.Msg, ": ")
 		if k := key(i); had[k] > 0 {
 			had[k]--
-		} else {
-			out = append(out, strings.TrimPrefix(i.Beat+": "+i.Msg, ": "))
+		} else if !slices.Contains(out, text) {
+			out = append(out, text)
 		}
 	}
 	return out[:min(len(out), 8)]
