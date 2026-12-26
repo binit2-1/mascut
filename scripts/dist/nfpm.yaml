@@ -23,14 +23,15 @@ overrides:
   deb:
     depends: [libgtk-3-0, libwebkit2gtk-4.1-0, libgomp1, ffmpeg, gstreamer1.0-plugins-good]
     # Not Chromium (a snap there) and not yt-dlp (years old there): see INSTALL.md.
-    recommends: [git, fontconfig]
-    # To film a program or the screen for a video.
-    suggests: [xvfb, xdotool, gstreamer1.0-tools, gstreamer1.0-pipewire]
+    # xvfb, xdotool and dbus open an app on a hidden screen, for a picture of it.
+    recommends: [git, fontconfig, xvfb, xdotool, dbus]
+    # To film the person's own screen.
+    suggests: [gstreamer1.0-tools, gstreamer1.0-pipewire]
   rpm:
     # ffmpeg is the one from RPM Fusion: Fedora's own ffmpeg-free has no x264, which every export needs.
     depends: [gtk3, webkit2gtk4.1, libgomp, ffmpeg, fontconfig, gstreamer1-plugins-good]
-    recommends: [git]
-    suggests: [xorg-x11-server-Xvfb, xdotool, gstreamer1, pipewire-gstreamer]
+    recommends: [git, xorg-x11-server-Xvfb, xdotool, dbus-daemon]
+    suggests: [gstreamer1, pipewire-gstreamer]
   archlinux:
     depends: [gtk3, webkit2gtk-4.1, gcc-libs, ffmpeg, fontconfig, gst-plugins-good]
     suggests: [xorg-server-xvfb, xdotool, gst-plugin-pipewire]

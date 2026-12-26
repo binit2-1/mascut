@@ -63,6 +63,8 @@ These are the rules the code and the UI follow. If you add something that breaks
 - Keep export preset selection next to Export. While exporting, display progress and a Cancel action. Give errors a visible dismissal control.
 - Inspector timing fields use integer frames and convert to absolute project time. The caption editor uses seconds for individual word timing.
 - **AI chat:** your messages in a grey bubble on the right, answers as plain text on the left, the typing box at the bottom with the round send button inside it. While it works, "Thinking" shimmers above a line of steps; when it answers, they fold into "Thought for 12s". Changes come with small pictures of before and after, are listed in plain words with their time (click to jump there), and have one **Apply** button. Never show JSON. The **+** holds everything that can be added, with words.
+- Before the AI takes a picture of an app or the screen, a card above the typing box asks: what, what it does there, who sees it. Allow, or Don't allow.
+- **Full access** is in the + menu and opens a window that says what it means. While it is on, an amber line with a shield stands in the typing box, and its cross turns it off. What the AI runs then stands among its steps, with a terminal icon.
 - The chat sends the current plan, playhead time, selected items, earlier messages and an optional frame to the AI installed on this computer.
 - **Create from audio:** one dialog: choose a recording, a shape, an AI. Then the same line of steps shows the draft being made.
 - For supported text shots and overlays, show the font first in the settings panel. Group bundled and project fonts in the picker, with **Add font** beside it. Captions have their own font control.

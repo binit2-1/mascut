@@ -127,7 +127,7 @@ If you install another agent later, run it again. After that, the app keeps the 
   - Ubuntu: `sudo apt install pipx && pipx install yt-dlp` (the one from `apt` is too old)
   - Fedora: `sudo dnf install yt-dlp`
   - Arch: `sudo pacman -S yt-dlp`
-- **Filming a program or your screen** (Linux, optional). Websites and your own web projects need nothing extra:
+- **Pictures and clips of a program or your screen** (Linux). Ubuntu and Fedora install what programs need together with Mascut; the rest is optional. Websites and your own web projects need nothing extra:
   - Ubuntu: `sudo apt install xvfb xdotool gstreamer1.0-tools gstreamer1.0-pipewire`
   - Fedora: `sudo dnf install xorg-x11-server-Xvfb xdotool pipewire-gstreamer`
   - Arch: `sudo pacman -S xorg-server-xvfb xdotool gst-plugin-pipewire`
