@@ -47,7 +47,7 @@ func TestAccounts(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	fake(t, "claude", `echo '{"loggedIn":true,"subscriptionType":"pro","email":"someone@example.com"}'`)
 	a := Accounts(context.Background())
-	if a[0] != (Account{Engine: "claude", Name: "Claude", Installed: true, SignedIn: true, CanSignIn: true, Plan: "pro"}) || a[1] != (Account{Engine: "codex", Name: "Codex", CanSignIn: true}) {
+	if a[0] != (Account{Engine: "claude", Name: "Claude", Installed: true, SignedIn: true, CanSignIn: true, Plan: "pro", Models: true}) || a[1] != (Account{Engine: "codex", Name: "Codex", CanSignIn: true}) {
 		t.Fatalf("%+v", a)
 	}
 }

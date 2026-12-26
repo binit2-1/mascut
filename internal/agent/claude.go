@@ -18,7 +18,18 @@ const system = "You help make short explainer videos. You have no files or comma
 // Claude's quick tier is Sonnet.
 var claude = Engine{ID: "claude", Name: "Claude", Program: "claude", Web: true, Quick: "sonnet",
 	Login: []string{"claude", "auth", "login"},
-	sees:  always, call: askClaude, read: readClaude, signed: claudeAccount}
+	sees:  always, call: askClaude, read: readClaude, signed: claudeAccount, models: claudeModels}
+
+// claudeModels are the names Claude Code itself uses for the newest of each
+// kind, so the list does not get old.
+func claudeModels(context.Context) ([]ModelInfo, error) {
+	return []ModelInfo{
+		{ID: "fable", Name: "Claude Fable", Pictures: true},
+		{ID: "opus", Name: "Claude Opus", Pictures: true},
+		{ID: "sonnet", Name: "Claude Sonnet", Pictures: true},
+		{ID: "haiku", Name: "Claude Haiku", Pictures: true},
+	}, nil
+}
 
 func askClaude(r Request, model, work string) (call, error) {
 	tools := ""

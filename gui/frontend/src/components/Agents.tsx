@@ -1,8 +1,9 @@
 // The AI agents on this computer: which one is used, and with which models.
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Select, SelectGroup, SelectItem } from "@/components/ui/select";
 import { Api, agent, errorText, type gui } from "../lib/api";
+import { AiLogo } from "./AiLogo";
 
 /** The agent used last, and what is known about all of them. */
 export function useAgents(load = true) {
@@ -40,6 +41,19 @@ const names: Record<string, string> = {
 };
 export const agentName = (id: string) => names[id] ?? id;
 
+// Asking for the models takes a moment, so every list is asked for once.
+const lists = new Map<string, Promise<agent.ModelInfo[]>>();
+function modelsOf(engine: string): Promise<agent.ModelInfo[]> {
+  let list = lists.get(engine);
+  if (!list) {
+    list = Api.AgentModels(engine).then((l) => l ?? []);
+    list.catch(() => lists.delete(engine));
+    lists.set(engine, list);
+  }
+  return list;
+}
+
+/** Which AI does it, and with which of its models. */
 export function AgentSelect({
   engine,
   accounts,
@@ -64,22 +78,85 @@ export function AgentSelect({
     : ["claude", "codex", ...(["claude", "codex"].includes(engine) ? [] : [engine])].map((id) =>
         agent.Account.createFrom({ engine: id, name: agentName(id), plan: "" }),
       );
+  const [models, setModels] = useState<Record<string, agent.ModelInfo[]>>({});
+  const [chosen, setChosen] = useState<Record<string, gui.AgentChoice>>({});
+  const read = (id: string) => {
+    void Api.AgentChoice(id)
+      .then((c) => c && setChosen((all) => ({ ...all, [id]: c })))
+      .catch(() => {});
+    void modelsOf(id)
+      .then((l) => setModels((all) => ({ ...all, [id]: l })))
+      .catch(() => {}); // it still works with its own choice
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read only sets state
+  useEffect(() => {
+    if (accounts.find((a) => a.engine === engine)?.signedIn) read(engine);
+  }, [engine, accounts]);
+  const pick = (value: string) => {
+    const [id, model = ""] = value.split("\t");
+    if (id !== engine) onEngine(id);
+    const before = chosen[id];
+    if (!before || (before.main ?? "") === model) return;
+    void Api.ChooseModels(id, agent.Choice.createFrom({ main: model, quick: before.quick }))
+      .then(() => read(id))
+      .catch(() => read(id));
+  };
+  const main = chosen[engine]?.main ?? "";
+  const nameOf = (id: string, model: string) => models[id]?.find((m) => m.id === model)?.name ?? model;
+  const account = known.find((a) => a.engine === engine);
   return (
-    <NativeSelect
-      size="sm"
-      value={engine}
-      aria-label={label}
+    <Select
+      value={`${engine}\t${main}`}
+      onValue={pick}
+      onOpen={() => {
+        for (const a of known) if (a.signedIn && a.models) read(a.engine);
+      }}
+      label={label}
       title={title}
       disabled={disabled}
-      onChange={(e) => onEngine(e.target.value)}
+      className="agent-select"
+      shown={
+        <>
+          <AiLogo of={main || engine} or={engine} />
+          <span className="truncate">
+            {main ? nameOf(engine, main) : (account?.name ?? agentName(engine))}
+          </span>
+        </>
+      }
     >
-      {known.map((a) => (
-        <NativeSelectOption key={a.engine} value={a.engine}>
-          {a.name}
-          {a.plan ? ` ${a.plan[0].toUpperCase()}${a.plan.slice(1)}` : ""}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      {known.map((a) => {
+        const list = a.signedIn ? (models[a.engine] ?? []) : [];
+        const own = chosen[a.engine]?.nowMain;
+        const plan = a.plan ? `${a.plan[0].toUpperCase()}${a.plan.slice(1)}` : "";
+        return (
+          <SelectGroup key={a.engine} label={[a.name, plan].filter(Boolean).join(" ")}>
+            <SelectItem
+              value={`${a.engine}\t`}
+              note={
+                a.signedIn === false && accounts.length
+                  ? a.installed
+                    ? "Not signed in"
+                    : "Not installed"
+                  : !chosen[a.engine]?.main && own
+                    ? nameOf(a.engine, own)
+                    : undefined
+              }
+            >
+              <AiLogo of={a.engine} /> {list.length ? "Its usual model" : a.name}
+            </SelectItem>
+            {list.map((m) => (
+              <SelectItem
+                key={m.id}
+                value={`${a.engine}\t${m.id}`}
+                note={[m.free && "Free", !m.pictures && "Cannot see pictures"].filter(Boolean).join(", ")}
+              >
+                <AiLogo of={`${m.id} ${m.name}`} or={a.engine} /> {m.name}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        );
+      })}
+    </Select>
   );
 }
 
@@ -100,7 +177,7 @@ export function AgentSettings() {
         {here.map((a) => (
           <li key={a.engine}>
             <div>
-              <strong>{a.name}</strong>{" "}
+              <AiLogo of={a.engine} size={18} /> <strong>{a.name}</strong>{" "}
               <span className="muted">{a.signedIn ? "Ready" : "Not signed in"}</span>
               {!a.signedIn && a.canSignIn && (
                 <Button
@@ -136,7 +213,7 @@ function Models({ engine }: { engine: string }) {
   const [choice, setChoice] = useState<gui.AgentChoice | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    Promise.all([Api.AgentModels(engine), Api.AgentChoice(engine)])
+    Promise.all([modelsOf(engine), Api.AgentChoice(engine)])
       .then(([list, c]) => {
         setAll(list ?? []);
         setChoice(c);
@@ -154,27 +231,35 @@ function Models({ engine }: { engine: string }) {
       .catch((e) => setError(errorText(e)));
   };
   const pick = (part: "main" | "quick", label: string, now: string) => (
-    <label htmlFor={`${engine}-${part}`}>
-      {label}
-      <NativeSelect
-        id={`${engine}-${part}`}
-        size="sm"
+    <div className="agent-model">
+      <span>{label}</span>
+      <Select
         value={choice[part] ?? ""}
-        aria-label={`${agentName(engine)}: ${label}`}
-        onChange={(e) => change(part, e.target.value)}
+        label={`${agentName(engine)}: ${label}`}
+        onValue={(id) => change(part, id)}
+        shown={
+          <>
+            <AiLogo of={choice[part] || now || engine} or={engine} />
+            <span className="truncate">
+              {choice[part] ? say(choice[part] ?? "") : `Mascut chooses${now ? ` (${say(now)})` : ""}`}
+            </span>
+          </>
+        }
       >
-        <NativeSelectOption value="">
-          Mascut chooses{!choice[part] && now ? ` (${say(now)})` : ""}
-        </NativeSelectOption>
+        <SelectItem value="" note={!choice[part] && now ? say(now) : undefined}>
+          <AiLogo of={engine} /> Mascut chooses
+        </SelectItem>
         {all.map((m) => (
-          <NativeSelectOption key={m.id} value={m.id}>
-            {m.name}
-            {m.free ? ", free" : ""}
-            {m.pictures ? "" : ", cannot see pictures"}
-          </NativeSelectOption>
+          <SelectItem
+            key={m.id}
+            value={m.id}
+            note={[m.free && "Free", !m.pictures && "Cannot see pictures"].filter(Boolean).join(", ")}
+          >
+            <AiLogo of={`${m.id} ${m.name}`} or={engine} /> {m.name}
+          </SelectItem>
         ))}
-      </NativeSelect>
-    </label>
+      </Select>
+    </div>
   );
   return (
     <div className="agent-models">
