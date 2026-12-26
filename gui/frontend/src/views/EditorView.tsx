@@ -4,9 +4,11 @@
 
 import {
   ArrowLeft,
+  CaretDown,
   ClosedCaptioning,
   Export,
   FilmStrip,
+  Keyboard,
   Megaphone,
   MusicNote,
   Notepad,
@@ -16,9 +18,17 @@ import {
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
@@ -34,6 +44,7 @@ import PartDialog from "../components/PartDialog";
 import Player, { type Transport } from "../components/Player";
 import PublishDialog from "../components/PublishDialog";
 import SetupPanel from "../components/SetupPanel";
+import ShortcutsDialog from "../components/ShortcutsDialog";
 import Splitter, { useSize } from "../components/Splitter";
 import Timeline, { type Hidden } from "../components/Timeline";
 import { Api, errorText, type gui, type plan, type project as projectModels } from "../lib/api";
@@ -67,6 +78,20 @@ const PANELS = [
   { id: "audio", label: "Audio", icon: MusicNote },
   { id: "chat", label: "AI", icon: Sparkle },
 ] as const;
+
+const clock = (s: number) =>
+  `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+
+// A small outline in the shape of the video.
+function Shape({ of }: { of?: plan.FormatSpec }) {
+  const { width: w = 16, height: h = 9 } = of ?? {};
+  const k = 14 / Math.max(w, h);
+  return (
+    <span className="shape" aria-hidden="true">
+      <span style={{ width: w * k, height: h * k }} />
+    </span>
+  );
+}
 
 type Props = {
   onBack: () => void;
@@ -102,7 +127,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     const timer = setInterval(check, 2000);
     return () => clearInterval(timer);
   }, [openDir]);
-  const [quality, setQuality] = useState("final");
+  const [keys, setKeys] = useState(false); // the list of shortcuts
   const [publishing, setPublishing] = useState(false);
   const [adding, setAdding] = useState(false); // a part
   // A draft or a part that was stopped can carry on.
@@ -262,6 +287,20 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     return [...out].sort((a, b) => a - b);
   }, [items, duration]);
 
+  // What is left or right of the playhead goes: of what is selected, or else
+  // of the clip that shows.
+  const trimTo = useCallback(
+    (side: "start" | "end") => {
+      const t = playhead.time;
+      const over = (it?: Item) => it && t > it.start + 0.05 && t < it.end - 0.05;
+      const it = over(pickedRef.current)
+        ? pickedRef.current
+        : items.find((i) => i.track === "shots" && over(i));
+      if (it) void apply({ op: "trim", ref: it.ref, start: it.start, end: it.end, [side]: t });
+    },
+    [apply, items, playhead],
+  );
+
   // Something new over whatever is showing. Text is ready to type into.
   const addOverlay = useCallback(
     (overlay: POverlay) => {
@@ -277,11 +316,11 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     [addOverlay],
   );
 
-  // Keyboard, Premiere's keys where it has them.
+  // Keyboard: the keys of Premiere and of CapCut (ShortcutsDialog lists them).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (e.defaultPrevented || target.closest("[role=menu], [role=tablist]")) return;
+      if (e.defaultPrevented || target.closest("dialog, [role=menu], [role=listbox], [role=tablist]")) return;
       const tag = target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const time = playhead.time;
@@ -295,7 +334,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
       } else if (mod && k === "y") {
         e.preventDefault();
         void redo();
-      } else if (mod && k === "k") {
+      } else if (mod && (k === "k" || k === "b")) {
         e.preventDefault();
         void apply({ op: "split", t: time });
       } else if (mod && k === "c") {
@@ -321,7 +360,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
         );
       } else if (k === "arrowleft" || k === "arrowright") {
         e.preventDefault();
-        const d = (e.shiftKey ? 1 : 1 / fps) * (k === "arrowleft" ? -1 : 1);
+        const d = ((e.shiftKey ? 5 : 1) / fps) * (k === "arrowleft" ? -1 : 1);
         seek(time + d);
       } else if (k === "arrowup") {
         e.preventDefault();
@@ -339,6 +378,10 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
       } else if (k === "t" && !mod) {
         e.preventDefault();
         addText();
+      } else if ((k === "q" || k === "w") && !mod) {
+        trimTo(k === "q" ? "start" : "end");
+      } else if (k === "?") {
+        setKeys(true);
       } else if (k === "m" && !mod) {
         void apply({ op: "mark", t: time });
       } else if (k === "home") seek(0);
@@ -366,6 +409,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     paste,
     cuts,
     playing,
+    trimTo,
   ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the making starts or ends
@@ -395,7 +439,9 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
     }
   };
 
-  const exportVideo = async () => {
+  const format = formats.find((f) => f.id === project.format);
+
+  const exportVideo = async (quality: "final" | "draft") => {
     setResult("");
     setExporting({ done: 0, total: 1 });
     try {
@@ -447,33 +493,18 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           </div>
         ) : (
           <div className="export-actions">
-            <NativeSelect
-              size="sm"
-              value={project.format}
-              disabled={locked}
-              onChange={(e) => changeFormat(e.target.value)}
-              aria-label="Video size"
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+              onClick={() => setKeys(true)}
             >
-              {formats.map((f) => (
-                <NativeSelectOption key={f.id} value={f.id}>
-                  {f.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              <Keyboard size={19} />
+            </Button>
             {!video && (
               <>
-                <NativeSelect
-                  size="sm"
-                  aria-label="Export quality"
-                  value={quality}
-                  onChange={(e) => setQuality(e.target.value)}
-                >
-                  <NativeSelectOption value="draft">Quick draft</NativeSelectOption>
-                  <NativeSelectOption value="final">Best quality</NativeSelectOption>
-                </NativeSelect>
-                <Button type="button" size="sm" onClick={exportVideo} disabled={!ed.doc || locked}>
-                  <Export size={16} /> Export
-                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -484,6 +515,38 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
                 >
                   <Megaphone size={16} /> Publish kit
                 </Button>
+                <span className="export-split">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void exportVideo("final")}
+                    disabled={!ed.doc || locked}
+                    title="Save the video in the best quality"
+                  >
+                    <Export size={16} /> Export
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      disabled={!ed.doc || locked}
+                      aria-label="Other ways to export"
+                      render={<Button type="button" size="icon-sm" />}
+                    >
+                      <CaretDown size={13} weight="bold" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-60">
+                      <DropdownMenuItem onClick={() => void exportVideo("final")}>
+                        Best quality
+                        <DropdownMenuShortcut className="tracking-normal">For uploading</DropdownMenuShortcut>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void exportVideo("draft")}>
+                        Quick draft
+                        <DropdownMenuShortcut className="tracking-normal">
+                          Faster, to check it
+                        </DropdownMenuShortcut>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </span>
               </>
             )}
           </div>
@@ -509,6 +572,7 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
           onClose={() => setAdding(false)}
         />
       )}
+      {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {publishing && <PublishDialog dir={dir} onOpen={onOpen} onClose={() => setPublishing(false)} />}
       {result && (
         <p className="notice ok">
@@ -707,10 +771,46 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
               selection={selection}
               onSelect={ed.setSelection}
               onEdit={apply}
-            />
+            >
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={locked}
+                  aria-label="Video size"
+                  title="The shape of the video"
+                  render={<Button type="button" variant="ghost" size="sm" />}
+                >
+                  <Shape of={format} />
+                  <span className="truncate">{format?.name ?? project.format}</span>
+                  <CaretDown size={12} className="text-muted-foreground" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto min-w-56">
+                  <DropdownMenuRadioGroup
+                    value={project.format}
+                    onValueChange={(id) => void changeFormat(id)}
+                  >
+                    {formats.map((f) => (
+                      <DropdownMenuRadioItem key={f.id} value={f.id} closeOnClick>
+                        <Shape of={f} /> {f.name}
+                        <span className="text-xs text-muted-foreground">
+                          {f.width} × {f.height}
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Player>
             <Splitter dir="x" size={sideW} onSize={setSideW} invert />
             <aside className="side" aria-label="Settings" inert={locked}>
               <Inspector
+                about={[
+                  ["Name", project.title],
+                  ["Size", format ? `${format.width} × ${format.height}` : project.format],
+                  ["Length", clock(duration)],
+                  ["Frames per second", String(fps)],
+                  ["Sentences", String(ed.plan.beats.length)],
+                ]}
+                onReveal={() => void Api.RevealFile(`${dir}/plan.json`)}
                 plan={ed.plan}
                 selection={selection}
                 item={selection ? items.find((item) => sameRef(item.ref, selection)) : undefined}
@@ -758,6 +858,8 @@ export default function EditorView({ project, formats, onChanged, onBack, onCrea
             selection={selection}
             selected={selected}
             hidden={hidden}
+            thumbnails={ed.res?.thumbnails}
+            onTrim={trimTo}
             onToggleTrack={(t) => setHidden((h) => ({ ...h, [t]: !h[t] }))}
             onToggleSelect={ed.toggleSelect}
             onCopy={copy}

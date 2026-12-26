@@ -485,6 +485,9 @@ func main() {
 	if len(os.Args) > 3 {
 		mode = os.Args[3]
 	}
+	if mode == "" {
+		diagramProject(dir)
+	}
 	if mode == "ask" {
 		askProject(dir)
 	}
@@ -661,10 +664,10 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 
 	u.expect("clicking the message box draws no second border", strings.Contains(u.js(`(()=>{const t=document.querySelector(".chat-box textarea");t.focus();return getComputedStyle(t).outlineStyle})()`), "none"))
 	u.click(`document.querySelector(".chat-tools .agent-select")`)
-	u.wait(`document.querySelectorAll("[data-slot=select-item]").length>4`)
+	u.wait(`document.querySelectorAll("[role=menuitemradio][data-engine=claude]").length>4`)
 	u.shot("models")
-	u.expect("every model of Claude has its mark", u.js(`(()=>{const l=[...document.querySelectorAll('[data-slot=select-item][data-value^="claude\t"]')];return l.length>3&&l.every(i=>i.querySelector("img.ai-logo"))})()`) == "true")
-	u.click(`document.querySelector('[data-slot=select-item][data-value^="codex\t"]')`)
+	u.expect("the models of Claude are Auto, Fable, Opus, Sonnet, Haiku, with its mark", u.js(`(()=>{const l=[...document.querySelectorAll("[role=menuitemradio][data-engine=claude]")];return l.map(i=>i.innerText.trim()).join()==="Auto,Fable,Opus,Sonnet,Haiku"&&l.every(i=>i.querySelector("img.ai-logo"))})()`) == "true")
+	u.click(`document.querySelector("[role=menuitem][data-engine=codex]")`)
 	nap(200 * time.Millisecond)
 	u.expect("a signed-out AI offers to sign in", u.js(`!!document.querySelector(".chat-account button")`) == "true")
 	u.shot("chat-signed-out")
@@ -743,6 +746,7 @@ printf '%s\n' '{"type":"result","result":"{\"summary\":\"I would put a red stick
 	// No two items may cover each other.
 	u.expect("nothing overlaps in the timeline", u.js(`(()=>{const b=[...document.querySelectorAll(".tl-block")].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]);
 		return !b.some((p,i)=>b.some((q,j)=>j>i&&p[0]<q[0]+q[2]-1&&q[0]<p[0]+p[2]-1&&p[1]<q[1]+q[3]&&q[1]<p[1]+p[3]))})()`) == "true")
+	tools(u, dir)
 	u.click(`document.querySelector("[data-back]")`)
 	nap(500 * time.Millisecond)
 	u.expect("← Projects goes back", u.js(`!!document.querySelector(".home")`) == "true")

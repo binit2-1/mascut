@@ -138,12 +138,6 @@
   background: var(--panel-bg);
   overflow: hidden;
 }
-.studio-row > .player:focus-within,
-.studio-row > .bin:focus-within,
-.studio > .side:focus-within,
-.tl-wrap > .tl:focus-within {
-  border-color: var(--accent2);
-}
 .studio-row > .bin {
   overflow: auto;
 }
@@ -496,7 +490,7 @@
   background: var(--panel-bg);
 }
 .tl .tl-heads {
-  width: 168px;
+  width: 124px;
   border-right: 1px solid #000;
   background: var(--panel-bg);
 }
@@ -554,24 +548,51 @@
   color: var(--fg-muted);
 }
 
-/* Clips: a flat body with the name at the top-left, like an NLE. */
+/* Clips: what kind it is and its name, and on the video its picture. */
 .tl .tl-block {
-  align-items: flex-start;
-  padding: 3px 6px;
-  border-radius: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0; /* round corners cost frames here, see DESIGNS.md */
   color: var(--clip-text);
   font-size: 11.5px;
-  box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 0.35),
-    inset 0 16px 0 rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(0 0 0 / 0.35);
+  box-shadow: none;
 }
-.tl .tl-type {
-  display: none;
+.tl .tl-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  line-height: 18px;
+}
+.tl .tl-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl .tl-label svg {
+  flex: none;
+  opacity: 0.85;
+}
+.tl-strip {
+  flex: 1;
+  background-position: left center;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+}
+.tl .tl-block[data-selected]::after,
+.tl .tl-block[data-selected]::before {
+  z-index: 1;
 }
 .tl .tl-block[data-selected] {
-  box-shadow:
-    inset 0 0 0 2px #fff,
-    0 0 0 1px #000;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 .tl .tl-shots {
   background: #2f68a8;
@@ -1605,6 +1626,13 @@
 .find-kinds.bin-where {
   margin-bottom: 10px;
 }
+.find-form .bin-search-wrap {
+  max-width: none;
+}
+.find-form .bin-search-wrap .bin-search {
+  height: 30px;
+  border-radius: 8px;
+}
 .find-form {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -1790,8 +1818,7 @@
 }
 .audio-panel .mixer {
   display: grid;
-  grid-template-columns: 1fr 72px 64px;
-  gap: 8px;
+  gap: 4px;
   padding: 0;
 }
 .audio-panel .mixer label {
@@ -2121,4 +2148,194 @@
 .thumbs img {
   width: 100%;
   display: block;
+}
+
+/* ---- Timeline tools ------------------------------------------------------ */
+.tl-modes {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+.tl-modes [data-slot="button"] {
+  height: 24px;
+}
+.range {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.tl-zoom {
+  width: 110px;
+}
+.tl-head > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+/* ---- Under the video ----------------------------------------------------- */
+.mc-extra {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.shape {
+  display: inline-grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+}
+.shape > span {
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.player[data-full] {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+/* ---- Top bar ------------------------------------------------------------- */
+.export-actions {
+  align-items: center;
+}
+.export-split {
+  display: flex;
+  gap: 1px;
+}
+.export-split > :first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.export-split > :last-child {
+  width: 26px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* ---- Loudness ------------------------------------------------------------ */
+.level {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: auto 52px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  font-size: 13px;
+}
+.level:not(:has(> svg)) {
+  grid-template-columns: 68px minmax(0, 1fr) 40px;
+}
+.level output {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- About the video ----------------------------------------------------- */
+.insp-about {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 12px;
+  font-size: 12.5px;
+}
+.insp-about > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+}
+.insp-about dt {
+  color: var(--fg-muted);
+}
+.insp-about dd {
+  margin: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-insp > :is(strong, .muted):not(:first-child) {
+  display: block;
+  margin-top: 20px;
+}
+
+/* ---- Shortcuts ----------------------------------------------------------- */
+.np-dialog.keys {
+  width: min(860px, 94vw);
+  max-width: none;
+  max-height: 90vh;
+  padding: 20px 24px 24px;
+  overflow: auto;
+}
+.keys-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.keys-head h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.keys-head p {
+  margin: 4px 0 0;
+}
+.keys-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 20px 36px;
+  margin-top: 18px;
+}
+.keys-groups h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.keys-groups dl {
+  margin: 0;
+}
+.keys-groups dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.keys-groups dt {
+  color: var(--fg-muted);
+}
+.keys-groups dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  margin: 0;
+}
+.keys-groups dd > span {
+  display: inline-flex;
+  gap: 3px;
+}
+.keys-groups kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: center;
 }

@@ -5,6 +5,8 @@ import {
   CursorClick,
   Info,
   MagnifyingGlass,
+  Microphone,
+  MusicNote,
   Notepad,
   Pause,
   Play,
@@ -21,6 +23,7 @@ import { Api, errorText, type gui } from "../lib/api";
 import type { EditInput, PPlan } from "../lib/editor";
 import { useListen } from "../lib/listen";
 import type { Playhead } from "../lib/playhead";
+import { Level } from "./Level";
 
 type Props = {
   dir: string;
@@ -99,7 +102,7 @@ function Mixer({ plan, onEdit }: Props) {
   return (
     <div className="insp mixer">
       <Label htmlFor="mixer-music">
-        Music
+        <span>Background music</span>
         <NativeSelect
           id="mixer-music"
           value={plan.audio?.music ?? ""}
@@ -115,32 +118,20 @@ function Mixer({ plan, onEdit }: Props) {
             ))}
         </NativeSelect>
       </Label>
-      {(
-        [
-          ["Narration", "narrationGain", 1],
-          ["Music", "musicGain", 0.14],
-        ] as const
-      ).map(([label, field, fallback]) => {
-        const now = plan.audio?.[field] ?? fallback;
-        return (
-          <Label key={field} htmlFor={`mixer-${field}`}>
-            {label} %
-            <Input
-              id={`mixer-${field}`}
-              key={now}
-              type="number"
-              min={0}
-              max={100}
-              defaultValue={Math.round(now * 100)}
-              onBlur={(e) => {
-                const value = e.target.valueAsNumber / 100;
-                if (value >= 0 && value <= 1 && value !== Math.round(now * 100) / 100)
-                  onEdit({ op: "mix", field, value });
-              }}
-            />
-          </Label>
-        );
-      })}
+      <Level
+        label="Voice"
+        icon={<Microphone size={15} aria-hidden="true" />}
+        value={plan.audio?.narrationGain ?? 1}
+        onSet={(value) => onEdit({ op: "mix", field: "narrationGain", value })}
+      />
+      {!!plan.audio?.music && (
+        <Level
+          label="Music"
+          icon={<MusicNote size={15} aria-hidden="true" />}
+          value={plan.audio?.musicGain ?? 0.14}
+          onSet={(value) => onEdit({ op: "mix", field: "musicGain", value })}
+        />
+      )}
     </div>
   );
 }

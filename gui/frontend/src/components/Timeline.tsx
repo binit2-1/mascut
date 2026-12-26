@@ -1,23 +1,40 @@
 // The timeline: beats (sentences), shots, overlays and the
-// narration waveform, in absolute seconds, with Premiere's tools and keys:
-// V select, C razor, S snapping, Alt-drag duplicates, Shift-click adds to
-// the selection, = / - / \ zoom, M marker. Drag a block to move it, its
+// narration waveform, in absolute seconds, with the tools and keys of CapCut
+// and Premiere: A or V select, B or C blade, N or S snapping, Alt-drag
+// duplicates, Shift-click adds to the selection, + / - / \ zoom, M marker. Drag a block to move it, its
 // edges to trim, the line between beats to retime them. Snaps to spoken
 // words, cuts, markers and the playhead (hold Shift while dragging to stop).
 
 import {
+  ArrowLineLeft,
+  ArrowLineRight,
   ArrowUUpLeft,
   ArrowUUpRight,
+  ClosedCaptioning,
+  Code,
+  Cursor,
   Eye,
   EyeSlash,
+  FilmStrip,
+  FlowArrow,
+  type Icon,
+  Image,
   Knife,
   MagnetStraight,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
+  MapPin,
+  Microphone,
+  MusicNote,
   Scissors,
+  Smiley,
   SpeakerHigh,
   SpeakerSlash,
+  Sticker,
+  TextT,
   Trash,
+  UserCircle,
+  Waveform,
 } from "@phosphor-icons/react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -54,6 +71,8 @@ type Props = {
   selection: Ref | null;
   selected: Ref[];
   hidden: Hidden;
+  thumbnails?: Record<string, string>; // of the project's pictures and clips
+  onTrim: (side: "start" | "end") => void; // to the playhead
   onToggleTrack: (t: keyof Hidden) => void;
   onToggleSelect: (r: Ref) => void;
   onCopy: (items: Item[]) => void;
@@ -72,6 +91,29 @@ type Menu = { t: number; item: Item | null };
 type EdgeDrag = { beat: string; x0: number; t0: number; t: number; moved: boolean };
 
 const ROW = 30;
+const CLIP = 48; // a video clip: its name and a strip of its picture
+const MIN_PPS = 4;
+const MAX_PPS = 800;
+
+// The slider is even to the eye: every step zooms by the same factor.
+const zoomPart = (pps: number) => (100 * Math.log(pps / MIN_PPS)) / Math.log(MAX_PPS / MIN_PPS);
+const zoomOf = (part: number) => MIN_PPS * (MAX_PPS / MIN_PPS) ** (part / 100);
+
+const TYPES: Record<string, Icon> = {
+  code: Code,
+  diagram: FlowArrow,
+  cards: FlowArrow,
+  image: Image,
+  cutout: Image,
+  logo: Image,
+  footage: FilmStrip,
+  clip: FilmStrip,
+  screen: FilmStrip,
+  emoji: Smiley,
+  sticker: Sticker,
+  character: UserCircle,
+  sound: Waveform,
+};
 
 // Keep receiving pointer events while dragging outside the element.
 function capture(e: React.PointerEvent) {
@@ -101,6 +143,7 @@ interface BlockProps {
   selected: boolean;
   primary: boolean;
   off: boolean;
+  picture?: string;
   on: BlockHandlers;
 }
 
@@ -112,6 +155,7 @@ const sameBlock = (a: BlockProps, b: BlockProps) =>
   a.selected === b.selected &&
   a.primary === b.primary &&
   a.off === b.off &&
+  a.picture === b.picture &&
   a.item.start === b.item.start &&
   a.item.end === b.item.end &&
   a.item.type === b.item.type &&
@@ -120,6 +164,7 @@ const sameBlock = (a: BlockProps, b: BlockProps) =>
   refKey(a.item.ref) === refKey(b.item.ref);
 
 const Block = memo(function Block({ item, on, ...b }: BlockProps) {
+  const Kind = TYPES[item.type] ?? TextT;
   // The handlers need the newest item, which an unchanged block may not get
   // as a prop; its times and ref are compared above, and those are all they use.
   return (
@@ -139,8 +184,13 @@ const Block = memo(function Block({ item, on, ...b }: BlockProps) {
     >
       {b.width > 14 && (
         <>
-          <span className="tl-type">{item.type}</span>
-          <span className="tl-label">{item.label}</span>
+          <span className="tl-label">
+            {b.width > 44 && <Kind size={12} aria-hidden="true" />}
+            <span>{item.label}</span>
+          </span>
+          {b.picture && (
+            <span className="tl-strip" style={{ backgroundImage: `url("/studio/${b.picture}")` }} />
+          )}
         </>
       )}
     </div>
@@ -191,8 +241,23 @@ export default function Timeline(p: Props) {
 
   const fit = () => {
     const w = scroll.current?.clientWidth ?? 800;
-    setPps(Math.max(4, (w - 24) / Math.max(p.duration, 1)));
+    setPps(Math.max(MIN_PPS, (w - 24) / Math.max(p.duration, 1)));
   };
+  // Zooming keeps the playhead where it is, or the left edge if it is not in view.
+  const zoom = (next: number) => {
+    const el = scroll.current;
+    const to = Math.max(MIN_PPS, Math.min(MAX_PPS, next));
+    setPps(to);
+    if (!el) return;
+    const at = p.playhead.time * pps - el.scrollLeft;
+    const x = at >= 0 && at <= el.clientWidth ? at : 0;
+    const t = (x + el.scrollLeft) / pps;
+    requestAnimationFrame(() => {
+      el.scrollLeft = t * to - x;
+    });
+  };
+  const zoomRef = useRef<(factor: number) => void>(() => {});
+  zoomRef.current = (factor) => zoom(pps * factor);
   // Fit once when the timeline first has a size.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only on first layout
   useLayoutEffect(() => {
@@ -205,17 +270,28 @@ export default function Timeline(p: Props) {
   const lanes = (track: Item["track"]) =>
     p.items.reduce((n, i) => (i.track === track ? Math.max(n, i.lane + 1) : n), 1);
   // Video tracks stack upwards (V2 above V1), audio below, like an NLE.
-  const tracks = [
-    { id: "beats", code: "T1", label: "Script", h: ROW },
-    { id: "text", code: "V3", label: "Text", h: Math.max(ROW, lanes("text") * LANE + 6) },
-    { id: "overlays", code: "V2", label: "Stickers", h: Math.max(ROW + 6, lanes("overlays") * LANE + 8) },
-    { id: "shots", code: "V1", label: "Video", h: ROW + 12 },
-    { id: "voice", code: "A1", label: "Voice", h: 52 },
-    ...(p.items.some((i) => i.track === "sounds")
-      ? [{ id: "sounds", code: "A3", label: "Effects", h: Math.max(ROW, lanes("sounds") * LANE + 6) }]
-      : []),
-    ...(p.plan.audio?.music ? [{ id: "music", code: "A2", label: "Music", h: ROW }] : []),
+  const tracks: { id: string; kind: "V" | "A" | "T"; icon: Icon; label: string; h: number }[] = [
+    { id: "beats", kind: "T", icon: ClosedCaptioning, label: "Script", h: ROW },
+    { id: "text", kind: "V", icon: TextT, label: "Text", h: Math.max(ROW, lanes("text") * LANE + 6) },
+    {
+      id: "overlays",
+      kind: "V",
+      icon: Sticker,
+      label: "Stickers",
+      h: Math.max(ROW, lanes("overlays") * LANE + 6),
+    },
+    { id: "shots", kind: "V", icon: FilmStrip, label: "Video", h: CLIP + 6 },
+    { id: "voice", kind: "A", icon: Microphone, label: "Voice", h: 52 },
   ];
+  if (p.items.some((i) => i.track === "sounds"))
+    tracks.push({
+      id: "sounds",
+      kind: "A",
+      icon: Waveform,
+      label: "Effects",
+      h: Math.max(ROW, lanes("sounds") * LANE + 6),
+    });
+  if (p.plan.audio?.music) tracks.push({ id: "music", kind: "A", icon: MusicNote, label: "Music", h: ROW });
   const top: Record<string, number> = {};
   let y = 22; // ruler
   for (const t of tracks) {
@@ -352,21 +428,25 @@ export default function Timeline(p: Props) {
     p.onSeek(tAt(e.clientX));
   };
 
-  // Timeline keys: V select, C razor, S snapping, = / - zoom, \ fit.
+  // Timeline keys: A or V select, B or C blade, N or S snapping, = / - zoom
+  // (also with Ctrl), \ fit.
   // biome-ignore lint/correctness/useExhaustiveDependencies: fit reads the current size
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (e.defaultPrevented || target.closest("[role=menu], [role=tablist]")) return;
+      if (e.defaultPrevented || target.closest("dialog, [role=menu], [role=listbox], [role=tablist]")) return;
       const tag = target.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey)
-        return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "v") setTool("select");
-      else if (k === "c") setTool("razor");
-      else if (k === "s") setSnap((v) => !v);
-      else if (k === "=" || k === "+") setPps((v) => Math.min(800, v * 1.5));
-      else if (k === "-") setPps((v) => Math.max(4, v / 1.5));
+      if (k === "=" || k === "+" || k === "-") {
+        e.preventDefault(); // with Ctrl the page itself would grow
+        zoomRef.current(k === "-" ? 1 / 1.5 : 1.5);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) return;
+      if (k === "v" || k === "a") setTool("select");
+      else if (k === "c" || k === "b") setTool("razor");
+      else if (k === "s" || k === "n") setSnap((v) => !v);
       else if (k === "\\") fit();
     };
     window.addEventListener("keydown", onKey);
@@ -418,7 +498,7 @@ export default function Timeline(p: Props) {
       e.preventDefault();
       const x = e.clientX - el.getBoundingClientRect().left;
       const t = (x + el.scrollLeft) / pps;
-      const next = Math.max(4, Math.min(800, pps * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      const next = Math.max(MIN_PPS, Math.min(MAX_PPS, pps * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
       setPps(next);
       requestAnimationFrame(() => {
         el.scrollLeft = t * next - x;
@@ -481,7 +561,7 @@ export default function Timeline(p: Props) {
     const s = live ? live.start : it.start;
     const e = live ? live.end : it.end;
     const yy = top[it.track] + (it.track === "shots" ? 3 : it.lane * LANE + 3);
-    const h = it.track === "shots" ? ROW + 2 : LANE - 4;
+    const h = it.track === "shots" ? CLIP : LANE - 2;
     return { left: s * pps, width: Math.max(3, (e - s) * pps - 1), top: yy, height: h };
   };
 
@@ -525,11 +605,36 @@ export default function Timeline(p: Props) {
             <ArrowUUpRight size={17} />
           </Button>
           <span className="tl-gap" />
+          <fieldset className="tl-modes" aria-label="Tool">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-pressed={tool === "select"}
+              title="Select and move clips (A or V)"
+              aria-label="Select"
+              onClick={() => setTool("select")}
+            >
+              <Cursor size={17} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-pressed={tool === "razor"}
+              title="Blade: click a clip to cut it (B or C)"
+              aria-label="Blade"
+              onClick={() => setTool("razor")}
+            >
+              <Knife size={17} />
+            </Button>
+          </fieldset>
+          <span className="tl-gap" />
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            title="Cut at the playhead (Ctrl+K)"
+            title="Cut at the playhead (Ctrl+B)"
             onClick={() => p.onEdit({ op: "split", t: p.playhead.time })}
           >
             <Scissors size={16} /> Split
@@ -537,51 +642,91 @@ export default function Timeline(p: Props) {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            title="Delete the selected items (Del)"
+            size="icon-sm"
+            title="Remove what is left of the playhead (Q)"
+            aria-label="Trim the start to the playhead"
+            onClick={() => p.onTrim("start")}
+          >
+            <ArrowLineLeft size={17} />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title="Remove what is right of the playhead (W)"
+            aria-label="Trim the end to the playhead"
+            onClick={() => p.onTrim("end")}
+          >
+            <ArrowLineRight size={17} />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title="Delete what is selected (Del)"
+            aria-label="Delete"
             disabled={!p.selected.some((r) => ["shot", "overlay", "sound"].includes(r.kind))}
             onClick={() => p.onDelete(p.selected)}
           >
-            <Trash size={16} /> Delete
+            <Trash size={17} />
           </Button>
-          {tool === "razor" && (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setTool("select")}>
-              <Knife size={16} /> Click a clip to cut it · V to stop
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title="Add a marker at the playhead (M)"
+            aria-label="Add a marker"
+            onClick={() => p.onEdit({ op: "mark", t: p.playhead.time })}
+          >
+            <MapPin size={17} />
+          </Button>
           <span className="tl-space" />
           <Button
             type="button"
-            variant={snap ? "secondary" : "ghost"}
-            size="sm"
+            variant="ghost"
+            size="icon-sm"
             aria-pressed={snap}
-            title="Snap to cuts and words (S)"
+            title={`Snap to cuts and words is ${snap ? "on" : "off"} (N)`}
+            aria-label="Snap to cuts and words"
             onClick={() => setSnap((v) => !v)}
           >
-            <MagnetStraight size={16} /> Snap
+            <MagnetStraight size={17} weight={snap ? "fill" : "regular"} />
           </Button>
+          <span className="tl-gap" />
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            title="Zoom out (-)"
+            title="Zoom out (Ctrl -)"
             aria-label="Zoom out"
-            onClick={() => setPps((v) => Math.max(4, v / 1.5))}
+            onClick={() => zoom(pps / 1.5)}
           >
             <MagnifyingGlassMinus size={17} />
           </Button>
-          <Button type="button" variant="ghost" size="sm" title="Show the whole video (\\)" onClick={fit}>
-            Fit
-          </Button>
+          <input
+            type="range"
+            className="range tl-zoom"
+            min={0}
+            max={100}
+            step="any"
+            value={zoomPart(pps)}
+            aria-label="Zoom of the timeline"
+            title="Zoom (Ctrl and the mouse wheel)"
+            onChange={(e) => zoom(zoomOf(Number(e.target.value)))}
+            onPointerUp={(e) => e.currentTarget.blur()}
+          />
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            title="Zoom in (=)"
+            title="Zoom in (Ctrl +)"
             aria-label="Zoom in"
-            onClick={() => setPps((v) => Math.min(800, v * 1.5))}
+            onClick={() => zoom(pps * 1.5)}
           >
             <MagnifyingGlassPlus size={17} />
+          </Button>
+          <Button type="button" variant="ghost" size="sm" title="Show the whole video (\)" onClick={fit}>
+            Fit
           </Button>
         </div>
         <div className="tl-body">
@@ -593,9 +738,10 @@ export default function Timeline(p: Props) {
                 <div
                   key={t.id}
                   className={`tl-head ${off ? "tl-head-off" : ""}`}
-                  data-kind={t.code[0]}
+                  data-kind={t.kind}
                   style={{ top: top[t.id], height: t.h }}
                 >
+                  <t.icon size={15} aria-hidden="true" />
                   <span className="tl-name">{t.label}</span>
                   {key && (
                     <Button
@@ -744,6 +890,7 @@ export default function Timeline(p: Props) {
                       height={box.height}
                       selected={primary || p.selected.some((r) => sameRef(r, it.ref))}
                       primary={primary}
+                      picture={it.track === "shots" && it.asset ? p.thumbnails?.[it.asset] : undefined}
                       off={it.track !== "shots" && it.track !== "sounds" && p.hidden.overlays}
                       on={on}
                     />

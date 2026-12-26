@@ -2,9 +2,18 @@
 // mounted at full size and scaled down to fit. Click selects what is under
 // the pointer; useCanvas does the moving, resizing and typing on the video. Every change is one edit through Go.
 
-import { Pause, Play, SkipBack, SkipForward, SquaresFour } from "@phosphor-icons/react";
+import {
+  CornersIn,
+  CornersOut,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  SquaresFour,
+} from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
+import { WindowFullscreen, WindowUnfullscreen } from "../../wailsjs/runtime/runtime";
 import { Api, errorText } from "../lib/api";
 import { type EditInput, lookup, type PPlan, type Ref } from "../lib/editor";
 import { type Playhead, tc } from "../lib/playhead";
@@ -26,6 +35,8 @@ type Props = {
   onSelect: (r: Ref | null) => void;
   onEdit: (e: EditInput) => void;
   playing: boolean;
+  /** More controls under the video. */
+  children?: React.ReactNode;
 };
 
 const HANDLES = ["n", "e", "s", "w", "nw", "ne", "se", "sw", "rotate"];
@@ -66,6 +77,7 @@ export default function Player({
   onSelect,
   onEdit,
   playing,
+  children,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -76,6 +88,16 @@ export default function Player({
   const [previewError, setPreviewError] = useState("");
   const [scale, setScale] = useState(0.3);
   const [guides, setGuides] = useState(false);
+  // The video alone, on the whole screen. The page does it, not the browser:
+  // the web view of Linux cannot.
+  const [full, setFull] = useState(false);
+  const showFull = (on: boolean) => {
+    setFull(on);
+    if (on) {
+      onSelect(null);
+      WindowFullscreen();
+    } else WindowUnfullscreen();
+  };
   const [editing, setEditing] = useState<{ ref: Ref; field: string; value: string; box: Rect } | null>(null);
   const [mounted, setMounted] = useState(0);
   const L = layoutFor(doc.width, doc.height);
@@ -195,23 +217,35 @@ export default function Player({
   };
   transport.current = { toggle, seek, typeSoon: canvas.typeSoon };
 
-  // Space plays and pauses (unless typing in a field).
+  // Space plays and pauses (unless typing in a field). The listener stays the
+  // same one: a key that also redraws the editor would otherwise take it away
+  // before it is called.
+  const onKey = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (e.defaultPrevented || target.closest("dialog, [role=menu], [role=listbox], [role=tablist]")) return;
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+    const k = e.key.toLowerCase();
+    if (full && k === "escape") {
+      e.preventDefault();
+      showFull(false);
+    } else if (((e.ctrlKey || e.metaKey) && e.shiftKey && k === "f") || (k === "`" && !typing)) {
+      e.preventDefault();
+      showFull(!full);
+    } else if (e.code === "Space" && !typing) {
+      e.preventDefault();
+      toggle();
+    }
+  };
+  const keyRef = useRef(onKey);
+  keyRef.current = onKey;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (e.defaultPrevented || target.closest("[role=menu], [role=tablist]")) return;
-      const tag = target.tagName;
-      if (e.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
-        e.preventDefault();
-        toggle();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    const listen = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
 
   return (
-    <section className="player" aria-label="Video">
+    <section className="player" aria-label="Video" data-full={full || undefined}>
       {previewError && (
         <p className="preview-error" role="status">
           {previewError}
@@ -288,16 +322,29 @@ export default function Player({
           seek(next);
         }}
         extra={
-          <button
-            type="button"
-            className="mc-btn"
-            aria-pressed={guides}
-            onClick={() => setGuides((g) => !g)}
-            title="Safe-area guides"
-            aria-label="Safe-area guides"
-          >
-            <SquaresFour size={17} weight={guides ? "fill" : "regular"} />
-          </button>
+          <>
+            {!full && children}
+            <button
+              type="button"
+              className="mc-btn"
+              aria-pressed={guides}
+              onClick={() => setGuides((g) => !g)}
+              title="Show where apps cover the video"
+              aria-label="Safe-area guides"
+            >
+              <SquaresFour size={17} weight={guides ? "fill" : "regular"} />
+            </button>
+            <button
+              type="button"
+              className="mc-btn"
+              aria-pressed={full}
+              onClick={() => showFull(!full)}
+              title={full ? "Back to the editor (Esc)" : "Full screen (Ctrl+Shift+F)"}
+              aria-label={full ? "Leave full screen" : "Full screen"}
+            >
+              {full ? <CornersIn size={17} /> : <CornersOut size={17} />}
+            </button>
+          </>
         }
       />
     </section>

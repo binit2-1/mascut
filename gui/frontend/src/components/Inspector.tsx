@@ -2,6 +2,7 @@
 // change is one "set" edit on plan.json (and one undo step).
 
 import {
+  FolderOpen,
   Scissors,
   Sparkle,
   TextAlignCenter,
@@ -21,6 +22,7 @@ import type { Background } from "../renderer/types";
 import BackgroundPicker from "./BackgroundPicker";
 import { type Field, FieldInput, Row } from "./Fields";
 import FontPicker from "./FontPicker";
+import { Level } from "./Level";
 
 const VISUALS = [
   "title",
@@ -394,6 +396,9 @@ const titled = (type: string) => {
 };
 
 type Props = {
+  /** Facts about the video, for when nothing is selected. */
+  about: [string, string][];
+  onReveal: () => void;
   plan: PPlan;
   selection: Ref | null;
   item?: Item;
@@ -411,6 +416,8 @@ type Props = {
 };
 
 export default function Inspector({
+  about,
+  onReveal,
   plan,
   selection,
   item,
@@ -427,7 +434,18 @@ export default function Inspector({
   if (!selection || !obj) {
     return (
       <div className="insp empty-insp">
-        <p className="muted">Click something on the video or the timeline to change it.</p>
+        <strong>Details</strong>
+        <dl className="insp-about">
+          {about.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd title={v}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <Button type="button" variant="outline" size="sm" onClick={onReveal}>
+          <FolderOpen size={15} /> Show the project's folder
+        </Button>
         <strong>Background</strong>
         <BackgroundPicker
           value={plan.background as Background | undefined}
@@ -435,6 +453,7 @@ export default function Inspector({
           onSet={(value) => onEdit({ op: "background", value })}
           onPickFile={() => onPickBackground(null)}
         />
+        <p className="muted">Click something on the video or the timeline to change it.</p>
       </div>
     );
   }
@@ -548,14 +567,10 @@ export default function Inspector({
       {selection.kind === "music" && (
         <>
           <p className="muted">{String(obj.music)}</p>
-          <FieldInput
-            f={{ k: "musicGain", label: "Loudness (%)", kind: "number" }}
-            value={Math.round(Number(obj.musicGain ?? 0.14) * 100)}
-            assets={assets}
-            onSet={(v) => {
-              const value = Number(v) / 100;
-              if (value >= 0 && value <= 1) onEdit({ op: "mix", field: "musicGain", value });
-            }}
+          <Level
+            label="Loudness"
+            value={Number(obj.musicGain ?? 0.14)}
+            onSet={(value) => onEdit({ op: "mix", field: "musicGain", value })}
           />
         </>
       )}
@@ -564,15 +579,7 @@ export default function Inspector({
           {!!obj.asset && (
             <>
               <p className="muted">{String(obj.asset)}</p>
-              <FieldInput
-                f={{ k: "gain", label: "Loudness (%)", kind: "number" }}
-                value={Math.round(Number(obj.gain ?? 0.35) * 100)}
-                assets={assets}
-                onSet={(v) => {
-                  const value = Number(v) / 100;
-                  if (value >= 0 && value <= 1) set("gain", value);
-                }}
-              />
+              <Level label="Loudness" value={Number(obj.gain ?? 0.35)} onSet={(v) => set("gain", v)} />
             </>
           )}
           <FieldInput
